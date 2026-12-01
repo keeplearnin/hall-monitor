@@ -1745,3 +1745,19 @@ Six findings, all fixed on the branch. The code fixes are test-first.
 | 4. The panel demo crashed outside auto | Low | Fixed: the demo pins auto (`test_the_demo_builds_whatever_the_shipped_mode`) |
 | 5. The pages never showed the mode, so a shadow claim showed "—" as why it came to a person | Low | Fixed: the queue and case page name the mode |
 | 6. The report's payout tolerance ($1) differed from the override rule's ($0.005), and `would_auto` counting decided claims only wasn't said | Low | Fixed: the same tolerance, and the report's docstring says so |
+
+## Review 54 (day-one-drill): the day-one drill
+
+**Reviewer:** the `governance-reviewer` agent on the drill commits, with probe scripts that switched controls off and broke the drill's own assumptions. The change: a scripted drill that breaks what five day-one controls guard (HM-01, 03, 06, 08, 10) on the real claims pipeline, gateway and audit log, and checks in code that each caught it. It is published and gated, and the first-deployment page now shows evidence for every day-one control. Seven findings, all about the drill's evidence rather than the controls. All are fixed; the fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The HM-01 scenarios counted a crash loading the registry as "stopped for a person", without running a claim | Medium | Fixed: a load crash fails the scenario, and each must see the claim stopped with "hall pass refused" (`test_the_drill_fails_when_the_registry_crashes_at_load`) |
+| 2. The HM-03 "recorded" check showed only the drill's own logging: a pipeline that stopped logging refused tool calls still passed | Medium | Fixed: the scripted model asks for the tool, as a real one does, while the claim runs through the workflow, and the drill reads the gateway's answer back from the audit log the pipeline wrote (`test_the_drill_fails_when_refused_tool_calls_are_not_logged`) |
+| 3. The README said every day-one control has published evidence; for HM-05 and HM-17 it is from older agent versions | Medium | Fixed: the README says so |
+| 4. The "API error" scenario raised a plain ConnectionError, which takes the catch-all branch, not the API-error branch | Low | Fixed: it raises the SDK's `APIConnectionError` (no HTTP client needed), and the scenario expects "APIConnectionError from the model call" (`test_the_api_failure_scenario_is_a_real_api_error`) |
+| 5. `payment_recommended` could never be True for a stopped claim, so it proved nothing | Low | Fixed: replaced by whether the failed step's answer, or any later coverage or risk answer, was kept |
+| 6. With the audit key in the environment (the production setup) the HM-06 scenarios crashed copying a key file | Low | Fixed (`test_the_drill_runs_with_the_audit_key_in_the_environment`) |
+| 7. HM-01 and HM-08 had no switch-off tests, and "prompt changed" edited the approval, not the prompt sent | Low | Fixed: `test_the_drill_fails_when_approvals_are_not_checked` and `test_the_drill_fails_when_a_failed_step_routes_automatically`, and a new scenario edits the prompt in the code |
+
+Not changed: the drill imports two private helpers (`agentic_compare._client`, `stop_timing._registry_copy`), as the kill-switch drill does. Moving them to a shared module is a cleanup for later.

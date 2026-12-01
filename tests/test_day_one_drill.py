@@ -78,3 +78,66 @@ def test_the_drill_fails_when_the_gateway_ignores_scope(monkeypatch):
 
     monkeypatch.setattr(ToolGateway, "call", no_scope)
     assert "HM-03" in _failed(day_one_drill.run())
+
+
+# --- Review 54 --------------------------------------------------------------------------------
+
+
+def test_the_drill_fails_when_the_registry_crashes_at_load(monkeypatch):
+    """A crash isn't a refusal: the HM-01 scenarios must see the claim stopped by the hall pass."""
+    from hall_monitor import registry as registry_module
+
+    real = registry_module.Registry.from_dir.__func__
+
+    def crash(cls, path=registry_module.DEFAULT_REGISTRY_DIR):
+        if path.name in ("manifest_edited", "prompt_changed", "no_hall_pass"):
+            raise KeyError("broken")
+        return real(cls, path)
+
+    monkeypatch.setattr(registry_module.Registry, "from_dir", classmethod(crash))
+    assert "HM-01" in _failed(day_one_drill.run())
+
+
+def test_the_drill_fails_when_approvals_are_not_checked(monkeypatch):
+    from hall_monitor.registry import Registry
+
+    def unchecked(self, agent_id, *, prompt_sha256=None):
+        return self.get(agent_id)
+
+    monkeypatch.setattr(Registry, "require", unchecked)
+    assert "HM-01" in _failed(day_one_drill.run())
+
+
+def test_the_drill_fails_when_refused_tool_calls_are_not_logged(monkeypatch):
+    """The gateway scenarios read the refusal back from the audit log the pipeline wrote."""
+    from hall_monitor.claims import recorder
+
+    real = recorder.TriageRecorder.__call__
+
+    def drop_refused(self, event, item):
+        if event == "tool_call" and not item.allowed:
+            return None
+        return real(self, event, item)
+
+    monkeypatch.setattr(recorder.TriageRecorder, "__call__", drop_refused)
+    assert "HM-03" in _failed(day_one_drill.run())
+
+
+def test_the_drill_fails_when_a_failed_step_routes_automatically(monkeypatch):
+    from hall_monitor.claims import pipeline
+    from hall_monitor.claims.models import Route, RoutingDecision
+
+    monkeypatch.setattr(
+        pipeline, "route_stopped", lambda *a, **k: RoutingDecision(route=Route.AUTO, reasons=[])
+    )
+    assert "HM-08" in _failed(day_one_drill.run())
+
+
+def test_the_api_failure_scenario_is_a_real_api_error():
+    row = next(r for r in PUBLISHED["scenarios"] if "API error at intake" in r["scenario"])
+    assert row["observed"]["stop_kind"] == "APIConnectionError from the model call"
+
+
+def test_the_drill_runs_with_the_audit_key_in_the_environment(monkeypatch):
+    monkeypatch.setenv("HALL_MONITOR_AUDIT_KEY", "drill-test-key")
+    assert day_one_drill.run()["summary"]["failed"] == 0
