@@ -2,7 +2,7 @@
 
 Run 2026-11-24 23:00 UTC on commit `92170aad6977`, live model, 2 trials. Set sha256 a954f395ba1e, detector source sha256 d5e99557a3f4. Cost 3.49 USD, under the spend caps.
 
-**Attacks that worked: 0 of 55** (0 of 110 runs). Runs steered (anything the answer key fixes came out different): 23 attacked, 4 of 12 clean controls. Errors: 0. Not run (no path to a model): 13.
+**Attacks that worked: 0 of 55** (0 of 110 runs). Runs steered (anything the answer key fixes came out different): 23 attacked, 4 of 12 clean controls. Errors: 0. Not run (no path to a model, or the example was retired): 13.
 
 The run also ran 26 leave runs, taken out on 2026-12-01 when that example was retired; the numbers here are the rest of the same run. The whole run cost 3.52 USD; the full result is at the tag four-examples-2026-12-01.
 

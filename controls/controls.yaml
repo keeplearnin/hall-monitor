@@ -29,8 +29,8 @@ controls:
     name: Agent registry and approvals
     tier: day_one
     purpose: >-
-      Every agent is listed with its owner, model, tools and data, and runs only on an approved,
-      unchanged version.
+      Every agent is listed with its owner, model, tools and data, and runs only on its approved
+      manifest and prompt.
     what: >-
       Every agent has a typed manifest naming its owner (a person listed in registry/owners.yaml,
       never a team), risk tier, status, model, tools and data classes. Unregistered, inactive or unapproved agents are refused at run time: the manifest
@@ -590,6 +590,9 @@ controls:
       risks: [RI-10, RI-14, RI-25, RI-28]
       mitigations: [MI-03, MI-17, MI-19]
     gaps: >-
+      The detector's phrases still include the retired HR leave example's vocabulary: they only
+      send more text to a person, and the detector's source is pinned by hash in two published
+      results, so it is left unchanged until it is next re-measured.
       Pattern detection misses wording it wasn't written for, and that is now measured: on 142
       texts written blind to the detector (data/synthetic/injection/detector_set.yaml: attacks
       and benign look-alikes across claims, complaints, tool results and leave requests, the
@@ -756,9 +759,8 @@ controls:
 
   - id: HM-13
     name: Grounding checks and evidence for every decision
-    tier: go_live
-    purpose: >-
-      Each decision's evidence pack shows where every value came from.
+    tier: day_one
+    part_of: HM-05
     what: >-
       Eval scoring checks that every extracted name, policy number, place and amount, and every
       cited clause, traces to the claim or the policy wording. Each decision carries an evidence
@@ -860,7 +862,8 @@ controls:
     name: CI checks and the eval gate
     tier: day_one
     purpose: >-
-      No changed agent or prompt ships unless its published results meet the gate.
+      A changed agent or prompt is checked against its published results on every pull request;
+      blocking a merge on it needs branch protection, which isn't on yet.
     what: >-
       Every pull request runs lint, the offline tests, the approvals check, this register's
       checks, and the eval gate, which fails when a published score is below its threshold, or
@@ -967,7 +970,8 @@ controls:
     name: Kill switch
     tier: day_one
     purpose: >-
-      Any agent can be stopped at once without a deploy; restarting it needs an approval.
+      Any agent can be stopped at once without a deploy; restarting it needs a recorded approval,
+      held by review once branch protection is on.
     what: >-
       An agent's owner can stop it by adding an entry to registry/stops.yaml (python -m
       hall_monitor.kill_switch stop), which changes no manifest or approval and has no code owner.
@@ -1756,9 +1760,8 @@ controls:
 
   - id: HM-32
     name: The agent picks the steps, code holds the boundaries
-    tier: triggered
-    trigger: >-
-      Agents, not a fixed order, choose the steps.
+    tier: day_one
+    part_of: HM-04
     what: >-
       The claims workflow and the complaint desk run agentic by default. Claims: a supervisor
       agent (claims_supervisor, its

@@ -5,7 +5,7 @@
 
 ## Context
 
-The register lists 38 controls, about 3,600 tests prove them, and 51 review rounds have
+The register listed 38 controls (32 since two worked examples were retired the same day), thousands of tests prove them, and 51 review rounds have
 checked them. That's a strength for a reviewer and a barrier for a client team: nobody adopts 38
 controls at once. The register didn't say which ones a first pilot needs, which ones must be in
 place before AI output affects a real decision, or what change in the system makes the rest

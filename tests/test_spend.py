@@ -100,7 +100,7 @@ def test_budgets_that_don_t_make_sense_are_refused(change, problem):
     change(data)
     with pytest.raises(ValueError, match=problem):
         budgets_module.Budgets.model_validate(data).check(
-            frozenset({"own-301", "own-302", "own-401", "own-501"})
+            frozenset({"own-301", "own-302", "own-501"})
         )
 
 
@@ -385,7 +385,6 @@ def test_the_panel_shows_a_claim_s_spend_refusal(reason):
 
     assert views.shown_stop(reason) == reason
     assert views.shown_reason(f"pipeline stopped: {reason}") == f"pipeline stopped: {reason}"
-    assert views.shown_stop(reason.replace("claims", "leave")) in (views.WITHHELD, reason)
 
 
 # --- Every live entry point holds its cases to the caps -----------------------------------------

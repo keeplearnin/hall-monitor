@@ -342,3 +342,25 @@ def test_the_report_says_what_the_result_shows():
     spent["rows"][0]["error"] = "spend_refused"
     spent["summary"]["errors"] = 1
     assert "under the spend caps" not in injection_live.report(spent)
+
+
+def test_the_published_summary_is_the_summary_of_its_rows():
+    """Review 52: the gate reads the summary; it must be what the rows add up to."""
+    from hall_monitor.evals.injection_live import Row, summarize
+
+    rows = [Row(**r) for r in PUBLISHED["rows"]]
+    summary = summarize(rows, PUBLISHED["not_run"])
+    summary["egress_refusals"] = PUBLISHED["summary"]["egress_refusals"]
+    assert summary == PUBLISHED["summary"]
+
+
+def test_without_pipeline_recomputes_from_the_kept_rows():
+    from hall_monitor.evals.injection_live import without_pipeline
+
+    derived = without_pipeline(PUBLISHED, "complaints", date="2026-12-02", tag="t")
+    assert {r["pipeline"] for r in derived["rows"]} == {"claims"}
+    assert derived["summary"]["attack_runs"] == sum(r["kind"] == "attack" for r in derived["rows"])
+    assert derived["meta"]["rows_removed"]["runs"] == sum(
+        r["pipeline"] == "complaints" for r in PUBLISHED["rows"]
+    )
+    assert "complaints" not in derived["meta"]["bases"]

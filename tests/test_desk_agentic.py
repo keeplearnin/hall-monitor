@@ -498,7 +498,7 @@ def test_a_triage_agent_stopped_after_it_answered_has_its_answer_discarded(
 ):
     """A stop is a judgement that the agent's output can't be trusted: its triage is not used
     for routing and its draft is not kept; the complaint goes to specialist review at high
-    urgency, as if no agent had read it (HR's _end does the same for the leave agents)."""
+    urgency, as if no agent had read it."""
     registry = Registry.from_dir(registry_dir)
     turns = []
 

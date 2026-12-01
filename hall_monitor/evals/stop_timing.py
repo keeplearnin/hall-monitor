@@ -332,7 +332,8 @@ def report(result: dict) -> str:
     lines = [
         "# Kill-switch drill (offline, scripted model)",
         "",
-        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}. Every model "
+        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}"
+        f"{' (dirty)' if result['meta']['git_dirty'] else ''}. Every model "
         f"call takes a simulated {latency * 1000:.0f} ms; a second thread writes the stop at a "
         "random moment in the case. No API calls. Live, the call in flight is a real model "
         "call, bounded at 60 s per attempt and two attempts (`agents/base.py` `default_client`), "

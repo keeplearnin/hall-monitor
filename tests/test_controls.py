@@ -178,14 +178,33 @@ def test_the_first_deployment_page_is_current_and_names_missing_evidence():
     for c in CONTROLS:
         assert f"[{c['id']}](controls.md#{c['id'].lower()})" in page, c["id"]
 
-    def evidenced(c):  # with the controls folded into it, as the page's table counts them
-        group = [c] + [x for x in CONTROLS if x.get("part_of") == c["id"]]
-        return any(not e.startswith("pending:") for x in group for e in x["evidence"])
+    # Each day-one row's evidence, judged independently of the page with the gate's own check.
+    import json
 
-    day_one = [c for c in CONTROLS if c["tier"] == "day_one" and "part_of" not in c]
-    line = next(x for x in page.splitlines() if x.startswith("**Published evidence"))
-    assert all(c["id"] in line for c in day_one if not evidenced(c)), line
-    assert not any(c["id"] in line for c in day_one if evidenced(c)), line
+    from hall_monitor.evals.gate import stale_agents
+    from hall_monitor.registry import load_approvals
+
+    approvals = load_approvals()
+
+    def state(c):
+        group = [c] + [x for x in CONTROLS if x.get("part_of") == c["id"]]
+        refs = [e for x in group for e in x["evidence"] if not e.startswith("pending:")]
+        current = False
+        for ref in refs:
+            results = ROOT / Path(ref).parent / "results.json"
+            if not results.exists() or not stale_agents(json.loads(results.read_text()), approvals):
+                current = True
+        return "yes" if current else ("older" if refs else "none")
+
+    lines = page.splitlines()
+    none_line = next(x for x in lines if x.startswith("**Published evidence missing"))
+    older_line = next(x for x in lines if x.startswith("**Published evidence only from older"))
+    for c in (c for c in CONTROLS if c["tier"] == "day_one" and "part_of" not in c):
+        row = next(x for x in lines if x.startswith(f"| [{c['id']}]"))
+        expected = {"yes": "| yes |", "older": "older agent versions only", "none": "none yet"}
+        assert expected[state(c)] in row, (c["id"], row)
+        assert (c["id"] in none_line) == (state(c) == "none"), c["id"]
+        assert (c["id"] in older_line) == (state(c) == "older"), c["id"]
 
 
 def test_generated_doc_is_current():

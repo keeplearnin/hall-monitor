@@ -1692,3 +1692,31 @@ Eight findings and one smaller one, all fixed on the branch. The code fixes are 
 | 7. HM-33 still said 12 hex digits beside 16 | Low | Fixed |
 | 8. "No third-party package's build code runs" overstated it: the project is still built, by hatchling, whose own dependencies aren't pinned | Low | Fixed in HM-17, ADR 0037 and the workflow comment, and listed as a gap |
 | 9. An HR request for more information sent again is refused as already recorded, not returned, but the docs implied every resend gets the recorded result | Low | Stated in HM-23, ADR 0037 and the README |
+
+## Review 52 (register-tiers): register tiers, and two worked examples
+
+**Reviewer:** the `governance-reviewer` agent on the whole branch, comparing it with main in a scratch worktree. The changes:
+- Every register control gets a tier, and `docs/first-deployment.md` is generated from them (ADR 0038).
+- The HR leave and partner claims examples are retired: removed from main, kept at the tag `four-examples-2026-12-01`.
+- The register goes to 32 controls, the docs describe two examples, the live injection result keeps the same run's claims and complaint rows, and the scripted results are republished.
+
+The reviewer confirmed these hold:
+- The approvals diff is only the removals plus the budgets digest.
+- No NIST or FINOS ID lost its mapping.
+- The derived injection result matches a fresh derivation from the tag's full result in every key.
+- No claims or complaint panel test was removed.
+
+Ten findings, all fixed on the branch. The code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. `audit verify` stopped checking leave evidence packs and signed leave decisions, so a changed pack or erased record in a log written before 2026-12-01 passed | Medium | Fixed: both event names are kept as legacy entries, and verify checks them (`test_verify_still_checks_a_retired_example_s_pack_and_signed_record`) |
+| 2. The first-deployment page said "yes" to published evidence that was all scored on older agent versions | Medium | Fixed: each piece of evidence is checked with the gate's own staleness rule, and the page says "older agent versions only" and lists those controls apart; the test checks each row independently |
+| 3. Three day-one purposes read as guarantees their gaps contradict: the gate blocking a merge, a restart needing approval, an "unchanged version" | Medium | Fixed: reworded to what holds today (branch protection named), and the page says to read purposes with gaps |
+| 4. The executive briefing PDF and Word file still described leave | Medium | Fixed: rebuilt from the edited page with the documented commands |
+| 5. Nothing tested the derived injection result's summary against its rows | Medium | Added (`test_the_published_summary_is_the_summary_of_its_rows`, `test_without_pipeline_recomputes_from_the_kept_rows`) |
+| 6. HM-32 was tiered "triggered" though both examples run agentic by default; HM-13 was go-live though the day-one approval gate signs over its pack | Low | Fixed: HM-32 is folded into HM-04, and HM-13 into HM-05 |
+| 7. The kill-switch drill was published from a dirty tree, and its report didn't say so | Low | Fixed: both scripted reports print "(dirty)" when it applies, and both were republished from a clean tree |
+| 8. "Not run (no path to a model): 13" counted the retired leave attacks, and the README and business summary stated "0 of 55" without the removed rows | Low | Fixed: relabelled, and both docs say the run's leave rows, where one attack worked, were taken out |
+| 9. ADR 0038 gave 38 controls | Low | Fixed |
+| 10. Leftover comments and tests named leave. Neither the HM-09 entry nor the detector said why the detector keeps HR phrases | Low | Fixed. HM-09 now says the phrases stay because the detector's source hash is pinned by two published results |

@@ -431,7 +431,8 @@ def report(result: dict) -> str:
     lines = [
         "# Agentic path against the fixed path (offline, scripted)",
         "",
-        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}, "
+        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}"
+        f"{' (dirty)' if result['meta']['git_dirty'] else ''}, "
         f"{result['meta']['claims']} synthetic claims. Specialists answer from the answer key; "
         "the supervisor is a scripted policy. No model was called, so this measures code's "
         "bounds, not a live supervisor's judgement.",

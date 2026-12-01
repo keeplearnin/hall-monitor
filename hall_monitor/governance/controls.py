@@ -50,6 +50,21 @@ def _has_evidence(control: dict) -> bool:
     return any(not e.startswith("pending:") for e in control["evidence"])
 
 
+def evidence_is_current(ref: str) -> bool:
+    """Whether a published piece of evidence was scored on the agents approved now: the result
+    file beside it records the agent versions it ran, checked as the gate checks them. Evidence
+    with no result file beside it (a data README) doesn't depend on agent versions."""
+    import json
+
+    from hall_monitor.evals.gate import stale_agents
+    from hall_monitor.registry import load_approvals
+
+    results = ROOT / Path(ref).parent / "results.json"
+    if not results.exists():
+        return True
+    return not stale_agents(json.loads(results.read_text()), load_approvals())
+
+
 def _tier_line(c: dict) -> str:
     line = TIER_TITLES[c["tier"]]
     if "part_of" in c:
@@ -79,14 +94,19 @@ def render_first_deployment(register: dict) -> str:
 
     def evidence(c: dict) -> str:
         group = [c] + [x for x in controls if x.get("part_of") == c["id"]]
-        return "yes" if any(_has_evidence(x) for x in group) else "none yet (tests only)"
+        refs = [e for x in group for e in x["evidence"] if not e.startswith("pending:")]
+        if any(evidence_is_current(r) for r in refs):
+            return "yes"
+        # Scored on agent versions that have changed since (review 52).
+        return "older agent versions only" if refs else "none yet (tests only)"
 
     def primary(tier: str) -> list[dict]:
         return [c for c in controls if c["tier"] == tier and "part_of" not in c]
 
     day_one = primary("day_one")
     # Counted as the table counts them: a control with those folded into it.
-    missing = [c["id"] for c in day_one if evidence(c) != "yes"]
+    missing = [c["id"] for c in day_one if evidence(c) == "none yet (tests only)"]
+    older = [c["id"] for c in day_one if evidence(c) == "older agent versions only"]
     lines = [
         "# First deployment",
         "",
@@ -117,6 +137,18 @@ def render_first_deployment(register: dict) -> str:
             if missing
             else "none."
         ),
+        "",
+        "**Published evidence only from older agent versions:** "
+        + (
+            ", ".join(older)
+            + ": the results were scored on agent versions approved before the current ones, "
+            "so they show the mechanism on an earlier system."
+            if older
+            else "none."
+        ),
+        "",
+        "Each control's purpose says what it is for. Where it falls short today is in its gaps, "
+        "in the register; read the two together.",
         "",
         "## Before go-live",
         "",

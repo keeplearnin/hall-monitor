@@ -72,7 +72,7 @@ from hall_monitor.panel.pages import CSP, Safe, esc, tag
 from hall_monitor.registry import DEFAULT_REGISTRY_DIR, Registry
 from hall_monitor.spend import DEFAULT_SPEND_DB, SpendLedger
 
-DEFAULT_PORT = 8767  # the panel is on 8765, the leave form on 8766
+DEFAULT_PORT = 8767  # the panel is on 8765
 DEMO_DIR = demo.DEFAULT_OUT
 MAX_LABEL = 300  # CFPB's fixed-list labels (complaints/models.py Label)
 MAX_NARRATIVE = 10_000

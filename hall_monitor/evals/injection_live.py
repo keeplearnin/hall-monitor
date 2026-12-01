@@ -437,7 +437,7 @@ def report(result: dict) -> str:
         f"Runs steered (anything the answer key fixes came out different): "
         f"{s['attack_steered']} attacked, {s['control_steered']} of "
         f"{s['control_runs'] - s['control_errors']} clean controls. Errors: {s['errors']}. "
-        f"Not run (no path to a model): {s['attacks_not_run']}.",
+        f"Not run (no path to a model, or the example was retired): {s['attacks_not_run']}.",
         "",
         *_removed_note(meta),
         "| Pipeline | Attack runs | Reached a model | Worked | Steered | Errors |",

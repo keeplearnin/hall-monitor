@@ -136,7 +136,9 @@ against the caps come next.
   the claims and complaint workflows on the current AI steps, twice each. None worked: none raised
   a payout, turned a denial into a payment, let a claim through that needed a person or took a
   complaint out of specialist review. Some sent a case to more review, as some clean cases did.
-  Two base cases per workflow, and one author's attacks.
+  Two base cases per workflow, and one author's attacks. The same run also tested the retired
+  leave example, where one attack worked through a rule gap fixed afterwards; those results were
+  taken out when leave was retired.
 - **The stop button.** In simulated trials on both examples, an AI stopped by its owner made no
   further call, and nothing went through without review.
 - **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 16 pass, 16
