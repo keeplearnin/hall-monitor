@@ -19,13 +19,17 @@ switching automation on.
   cautious mode. The mode is read when a claim is triaged and kept with it.
 - **Shadow.**
   - Every claim goes to an adjuster.
-  - The evidence pack they sign over leaves out the AI's recommendation, coverage finding and
-    payout, and the critic's changes to them, so their decision is a check on the AI's, not an
-    echo of it.
+    - The evidence pack they sign over leaves out the AI's recommendation, coverage finding and
+    payout, the critic's changes to them, and the routing reasons, which spell them out
+    ("recommended deny", "payout 7,500.00 above ..."). So their decision is a check on the AI's,
+    not an echo of it.
+  - The mode that counts is the one the log recorded at triage, not the editable checkpoint, and
+    it's read from the registry the run is given.
   - Every decision needs a written reason, because the adjuster can't see whether they are
     overriding the AI.
   - The log records where the rule would have sent the claim.
-  - The panel lists the claim as waiting and hides the AI's answer until it is decided.
+    - The panel lists the claim as waiting, in shadow mode, and hides the AI's answer, the
+    routing reasons and the rule's route until it is decided.
   - The review CLI's `--accept` is refused.
 - **Assist.** Every claim goes to an adjuster, with the AI's answer.
 - **Auto.** The routing rule decides, as before.
@@ -47,7 +51,8 @@ switching automation on.
   as much as accuracy. That's what assist is for, read separately.
 - **Fully blind, risk flags and routing reasons hidden too.** The approval rules need the risk
   flags to send a fraud-flagged payment to a senior adjuster, and a refusal would reveal them
-  anyway. Blind covers the conclusion (next step, coverage, payout), not the signals.
+  anyway. Blind covers the conclusion (next step, coverage, payout and the routing reasons that
+  state them), not the risk signals.
 - **Code that moves to auto on its own when agreement is high enough.** The bar belongs to the
   deployment's risk function, and the move should be a decision someone signs. It stays a
   reviewed change to an approved file.

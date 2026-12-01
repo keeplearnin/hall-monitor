@@ -47,7 +47,7 @@ from hall_monitor.governance.audit import (
     canonical,
     sha256,
 )
-from hall_monitor.registry import Registry
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR, Registry
 from hall_monitor.spend import SpendLedger
 from hall_monitor.tools.gateway import ToolGateway
 
@@ -97,7 +97,8 @@ def build_graph(
             # The same receipts under a new claim ID go to a person (review finding 7).
             documents_seen=recorder.documents_seen,
         )
-        mode = rollout_mode or approved_mode()
+        # The setting of the registry this run was given (review 53), approved there.
+        mode = rollout_mode or approved_mode(registry.directory or DEFAULT_REGISTRY_DIR)
         would_route = result.routing.route.value
         pack = build_evidence_pack(result, claim, blind=mode is RolloutMode.SHADOW)
         digest = audit.put_evidence(pack)
@@ -132,13 +133,23 @@ def build_graph(
 
     def route(state: ClaimState) -> str:
         # Only in auto mode does the rule's automatic route stand; shadow and assist send every
-        # claim to a person. A state saved before the setting existed ran in auto.
-        auto_mode = state.get("rollout_mode", RolloutMode.AUTO.value) == RolloutMode.AUTO.value
+        # claim to a person. The mode is the one the log recorded at triage, not the
+        # checkpoint's, which isn't tamper-evident (review 53).
+        auto_mode = _logged_mode(audit, state["claim"]["claim_id"]) == RolloutMode.AUTO.value
         is_auto = state["result"]["routing"]["route"] == Route.AUTO.value
         return "auto" if auto_mode and is_auto else "review"
 
     def auto(state: ClaimState) -> ClaimState:
         result = TriageResult.model_validate(state["result"])
+        # The automatic path pays only what the log says it may: a claim triaged in auto, on
+        # the result recorded at triage (review 53).
+        if _logged_mode(audit, result.claim_id) != RolloutMode.AUTO.value or sha256(
+            result.model_dump_json()
+        ) != audit.result_hash(result.claim_id):
+            raise ValueError(
+                f"{result.claim_id}'s saved state doesn't match the audit log; a person must "
+                "decide it"
+            )
         final = final_auto(result, state["evidence_sha256"])
         try:
             audit.append(
@@ -179,7 +190,7 @@ def build_graph(
                 result,
                 state["evidence_sha256"],
                 adjusters,
-                blind=state.get("rollout_mode") == RolloutMode.SHADOW.value,
+                blind=_logged_mode(audit, claim_id) == RolloutMode.SHADOW.value,
             )
         except (DecisionRejected, EvidenceChanged, ValueError) as exc:
             reason = _rejection(exc)
@@ -238,6 +249,16 @@ def _signed_as_sent(claim_id: str, decision: AdjusterDecision) -> bool:
         return False
     message = signing.decision_message(claim_id, decision.model_dump(mode="json"))
     return signing.verify(message, decision.signature, adjuster.public_key)
+
+
+def _logged_mode(audit: AuditLog, claim_id: str) -> str:
+    """The rollout mode the log recorded when the claim was triaged. A log written before the
+    setting existed recorded none, and those claims ran in auto."""
+    for entry in audit.entries(claim_id):
+        if entry["event"] == "evidence_pack":
+            payload = entry["payload"] if isinstance(entry["payload"], dict) else {}
+            return payload.get("rollout_mode", RolloutMode.AUTO.value)
+    return RolloutMode.SHADOW.value  # nothing recorded: the most cautious
 
 
 def _already_decided(claim_id: str) -> str:
@@ -398,7 +419,10 @@ class ClaimWorkflow:
                 "evidence": stored if stored is not None else values["evidence"],
                 "evidence_sha256": logged or values["evidence_sha256"],
                 "evidence_problem": problem,
-                "routing_reasons": values["result"]["routing"]["reasons"],
+                # Blind in shadow: the reasons spell out the AI's answer (review 53).
+                "routing_reasons": []
+                if (stored or values["evidence"]).get("blind")
+                else values["result"]["routing"]["reasons"],
                 "previous_decision_rejected": values.get("rejected"),
             }
         if "result" not in values and self.audit.has(claim_id, "evidence_pack"):

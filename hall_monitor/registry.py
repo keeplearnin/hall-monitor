@@ -251,6 +251,11 @@ class Registry:
             owners=frozenset(p["id"] for p in load_owners(path / OWNERS_FILENAME)),
         )
 
+    @property
+    def directory(self) -> Path | None:
+        """The directory the registry was read from (None when built in memory)."""
+        return None if self._stops_path is None else self._stops_path.parent
+
     def get(self, agent_id: str) -> AgentManifest:
         try:
             return self._manifests[agent_id]

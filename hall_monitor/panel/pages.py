@@ -439,11 +439,23 @@ def _case_rows(cases: list[dict]) -> Iterable[tuple]:
         )
 
 
+def _why(c: dict) -> str:
+    """Why a claim is with a person: the rule's reasons, or the rollout mode that sends every
+    claim to one (in shadow, the reasons are withheld until it is decided)."""
+    mode = c.get("rollout_mode")
+    reasons = "; ".join(c["routing_reasons"])
+    if mode == "shadow":
+        return "shadow mode: every claim goes to a person" + (f" ({reasons})" if reasons else "")
+    if mode == "assist":
+        return "assist mode: every claim goes to a person" + (f" ({reasons})" if reasons else "")
+    return reasons or "—"
+
+
 def queue_page(queue: list[dict], *, demo: bool) -> str:
     rows = (
         (
             case_link(c["claim_id"]),
-            "; ".join(c["routing_reasons"]) or "—",
+            _why(c),
             c["recommended_next_step"] or "—",
             usd(c["covered_amount"]),
             c["rejected_decisions"] or "",
@@ -508,7 +520,13 @@ def case_page(trace: dict, *, demo: bool) -> str:
     facts = [
         ("State", state_badge(c["state"])),
         ("Route", c["route"] or "—"),
-        ("Routing reasons", "; ".join(c["routing_reasons"]) or "none"),
+        ("Rollout mode", c.get("rollout_mode") or "auto"),
+        (
+            "Routing reasons",
+            _why(c)
+            if c.get("rollout_mode") in ("shadow", "assist")
+            else ("; ".join(c["routing_reasons"]) or "none"),
+        ),
         ("Stopped", c["stopped_reason"] or "no"),
         ("AI recommends", f"{c['recommended_next_step'] or '—'}, {usd(c['covered_amount'])}"),
         ("Decided by", c["decided_by"] or "not yet"),

@@ -142,9 +142,11 @@ class DecisionRejected(ValueError):
 
 
 # What the AI concluded, left out of a blind pack (shadow mode, claims/rollout.py): its
-# recommendation, its coverage finding and payout, and the critic's changes to them. The risk
-# flags stay: they decide who may approve a payment.
-AI_JUDGEMENT = ("coverage", "recommendation", "critic_changes")
+# recommendation, its coverage finding and payout, the critic's changes to them, and the
+# routing reasons, which spell them out ("recommended deny", "payout 7,500.00 above ...") and
+# whose absence says the rule would pay (review 53). The risk level and flags stay: they decide
+# who may approve a payment.
+AI_JUDGEMENT = ("coverage", "recommendation", "critic_changes", "routing_reasons")
 
 
 def build_evidence_pack(

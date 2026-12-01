@@ -564,10 +564,14 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
             case["route"] = route if route in ("auto", "adjuster") else None
             if case["rollout_mode"] in ("shadow", "assist"):
                 case["rule_route"], case["route"] = case["route"], "adjuster"
-            case["routing_reasons"] = standing["routing_reasons"]
             if not _blind(case):
+                case["routing_reasons"] = standing["routing_reasons"]
                 case["recommended_next_step"] = standing.get("recommended_next_step")
                 case["covered_amount"] = _number(standing.get("covered_amount"))
+            else:
+                # The reasons, and where the rule would have sent it, spell out the AI's answer
+                # (review 53): shown once the claim is decided.
+                case["rule_route"] = None
             case["stopped_reason"] = standing["stopped_reason"]
         if case["decided_by"]:
             case["state"] = "decided"
@@ -611,7 +615,9 @@ def cases(src: Sources) -> list[dict]:
 
 
 ROLLOUT_MODES = ("shadow", "assist", "auto")
-AI_ANSWER = ("recommended_next_step", "covered_amount")
+# For a blind claim, what the AI-derived entries keep: hashes, costs and counts only.
+BLIND_EVENTS = ("triage_result", "revision", "evidence_pack", "supervisor_step", "critic_review")
+BLIND_SAFE = frozenset({"result_sha256", "evidence_sha256", "rollout_mode", "cost_usd", "models"})
 
 
 def _blind(case: dict) -> bool:
@@ -621,9 +627,9 @@ def _blind(case: dict) -> bool:
 
 
 def _hide_ai_answer(event: str, payload: dict, case: dict) -> dict:
-    if event != "triage_result" or not _blind(case):
+    if event not in BLIND_EVENTS or not _blind(case):
         return payload
-    return {k: v for k, v in payload.items() if k not in AI_ANSWER}
+    return {k: v for k, v in payload.items() if k in BLIND_SAFE}
 
 
 def review_queue(src: Sources) -> list[dict]:

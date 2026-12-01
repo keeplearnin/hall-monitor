@@ -1720,3 +1720,28 @@ Ten findings, all fixed on the branch. The code fixes are test-first.
 | 8. "Not run (no path to a model): 13" counted the retired leave attacks, and the README and business summary stated "0 of 55" without the removed rows | Low | Fixed: relabelled, and both docs say the run's leave rows, where one attack worked, were taken out |
 | 9. ADR 0038 gave 38 controls | Low | Fixed |
 | 10. Leftover comments and tests named leave. Neither the HM-09 entry nor the detector said why the detector keeps HR phrases | Low | Fixed. HM-09 now says the phrases stay because the detector's source hash is pinned by two published results |
+
+## Review 53 (claims-shadow-mode): shadow, assist and auto
+
+**Reviewer:** the `governance-reviewer` agent on the shadow-mode commit, with scratch scripts that ran all 36 synthetic claims in shadow and edited checkpoints. The change is a claims rollout mode approved like the budgets (ADR 0039, HM-39):
+- shadow sends every claim to an adjuster deciding blind;
+- assist sends every claim to an adjuster with the AI's answer;
+- auto lets the rule decide.
+
+An agreement report comes from the log. The reviewer confirmed these hold:
+- `route()` pays automatically only when both mode and rule say so;
+- no approval rule depends on the hidden answer;
+- `--accept` can't be bypassed;
+- the report holds no IDs;
+- CODEOWNERS covers the new file.
+
+Six findings, all fixed on the branch. The code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The AI's answer still reached a blind adjuster in 19 of 36 claims: the routing reasons spell it out ("recommended deny", "payout 7,500.00 above ..."), and an empty list or a rule route of auto says "it would pay". The panel showed both, and the trace showed them in the revision and evidence entries. The README, HM-39 and ADR 0039 said blind | High | Fixed: a blind pack and `status()` drop the routing reasons. On the panel, a blind claim shows no reasons and no rule route, and its trace keeps only hashes, costs and the mode for AI-derived entries until decided (`test_a_blind_pack_and_panel_hold_no_ai_conclusion`). The reviewer's script finds no leak across the 36 claims |
+| 2. The mode was always read from the shipped `registry/`, so a run given another registry with shadow approved still paid automatically | High | Fixed: read from the run's registry (`Registry.directory`; `test_the_mode_is_read_from_the_registry_the_run_is_given`) |
+| 3. An edited checkpoint could take a shadow claim out of shadow: paid automatically, or decided without a reason. The report then counted it as waiting | Medium | Fixed: routing, the automatic path and the blind rule read the mode the log recorded. The automatic path refuses a result that isn't the logged one. The report counts `decided_outside_mode` (`test_an_edited_checkpoint_cant_take_a_shadow_claim_out_of_shadow`, `test_the_report_counts_a_shadow_claim_decided_by_anyone_but_an_adjuster`) |
+| 4. The panel demo crashed outside auto | Low | Fixed: the demo pins auto (`test_the_demo_builds_whatever_the_shipped_mode`) |
+| 5. The pages never showed the mode, so a shadow claim showed "—" as why it came to a person | Low | Fixed: the queue and case page name the mode |
+| 6. The report's payout tolerance ($1) differed from the override rule's ($0.005), and `would_auto` counting decided claims only wasn't said | Low | Fixed: the same tolerance, and the report's docstring says so |

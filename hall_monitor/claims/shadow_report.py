@@ -5,9 +5,13 @@
 
 For the claims triaged in shadow or assist mode (claims/rollout.py), it compares each
 adjuster's decision with the AI's: the same next step, and the same decision with the payout
-within a dollar. The number that matters most for moving on to auto is would_auto_changed: the
+to the cent. The number that matters most for moving on to auto is would_auto_changed: the
 claims the routing rule would have paid automatically where the adjuster decided differently.
 Each of those is a claim auto mode would have got wrong, as far as the adjuster is right.
+
+would_auto counts decided claims only; claims still waiting are counted apart.
+decided_outside_mode counts claims triaged in shadow or assist that something other than an
+adjuster decided: it should be 0, and anything else is a failure to look into.
 
 In shadow the adjuster didn't see the AI's answer, so agreement there is a fair check on it; in
 assist they did, so agreement can be anchoring as much as accuracy. Read the two apart.
@@ -29,7 +33,7 @@ from hall_monitor.claims.rollout import RolloutMode
 from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
 
 MODES = (RolloutMode.SHADOW.value, RolloutMode.ASSIST.value)
-PAYOUT_TOLERANCE_USD = 1.0
+PAYOUT_TOLERANCE_USD = 0.005  # as the override rule counts a different payout (approval.py)
 
 
 def _same(final: dict) -> tuple[bool, bool]:
@@ -56,10 +60,8 @@ def agreement(audit: AuditLog) -> dict:
             continue
         if entry["event"] == "evidence_pack" and payload.get("rollout_mode") in MODES:
             triaged[entry["claim_id"]] = payload
-        elif entry["event"] == "final_decision" and str(payload.get("decided_by", "")).startswith(
-            "adjuster:"
-        ):
-            finals[entry["claim_id"]] = payload
+        elif entry["event"] == "final_decision" and entry["claim_id"] not in finals:
+            finals[entry["claim_id"]] = payload  # the first one stands
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for claim_id, pack in triaged.items():
         c = counts[pack["rollout_mode"]]
@@ -67,6 +69,11 @@ def agreement(audit: AuditLog) -> dict:
         final = finals.get(claim_id)
         if final is None:
             c["waiting"] += 1
+            continue
+        if not str(final.get("decided_by", "")).startswith("adjuster:"):
+            # In shadow or assist only an adjuster decides; anything else is a failure to look
+            # into (review 53), not agreement.
+            c["decided_outside_mode"] += 1
             continue
         c["decided"] += 1
         step, whole = _same(final)
@@ -89,6 +96,7 @@ def agreement(audit: AuditLog) -> dict:
             "would_auto": c["would_auto"],
             "would_auto_changed": c["would_auto_changed"],
             "would_auto_changed_rate": _rate(c["would_auto_changed"], c["would_auto"]),
+            "decided_outside_mode": c["decided_outside_mode"],
         }
     return report
 

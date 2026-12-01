@@ -227,7 +227,8 @@ def test_the_panel_queues_a_shadow_claim_the_rule_would_pay_and_hides_the_ai_s_a
     _submit(db, "claim_001")
     src, case = _panel_case(db, "claim_001")
     assert case["state"] == "waiting for a person" and case["route"] == "adjuster"
-    assert case["rule_route"] == "auto" and case["rollout_mode"] == "shadow"
+    # Where the rule would have sent it says what the AI concluded: hidden until decided.
+    assert case["rule_route"] is None and case["rollout_mode"] == "shadow"
     assert case["recommended_next_step"] is None and case["covered_amount"] is None
     assert "claim_001" in {c["claim_id"] for c in views.review_queue(src)}
     trace = views.case_trace(src, "claim_001")
@@ -269,3 +270,96 @@ def test_the_review_cli_refuses_to_accept_an_answer_the_adjuster_wasn_t_shown(
     assert code == 1 and "shadow" in capsys.readouterr().err
     with _open(db) as workflow:
         assert workflow.status("claim_001")["state"] == "waiting_for_adjuster"
+
+
+# --- Review 53 ------------------------------------------------------------------------------
+
+LEAKS = ("recommended", "payout", "nothing covered", "covered_amount", "would_route")
+
+
+@pytest.mark.parametrize("claim_id", ["claim_004", "claim_028", "claim_001"])
+def test_a_blind_pack_and_panel_hold_no_ai_conclusion(db, claim_id):
+    """The routing reasons spell out the AI's answer ("recommended deny", "payout 7,500.00
+    above ..."), and an empty list or a rule route of auto says "the AI would pay"."""
+    import json
+
+    from hall_monitor.panel import views
+
+    status = _submit(db, claim_id)
+    assert "routing_reasons" not in status["evidence"] and not status.get("routing_reasons")
+    src, case = _panel_case(db, claim_id)
+    assert case["routing_reasons"] == [] and case["rule_route"] is None
+    queued = next(c for c in views.review_queue(src) if c["claim_id"] == claim_id)
+    trace = views.case_trace(src, claim_id)
+    for shown in (case, queued):
+        assert shown["recommended_next_step"] is None and shown["covered_amount"] is None
+    seen = json.dumps([status["evidence"], queued["routing_reasons"], trace["entries"]]).lower()
+    leaked = [word for word in LEAKS if word in seen]
+    assert not leaked, leaked
+
+
+def test_the_mode_is_read_from_the_registry_the_run_is_given(db, tmp_path):
+    registry_dir = _registry_copy(tmp_path)
+    path = registry_dir / rollout.ROLLOUT_FILENAME
+    path.write_text("claims: shadow\n")
+    approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text())
+    approvals["rollout"] = {"digest": rollout.load_rollout(path).digest()}
+    (registry_dir / APPROVALS_FILENAME).write_text(yaml.safe_dump(approvals))
+    registry = Registry.from_dir(registry_dir)
+    client = fake_client(outputs_from_truth(load_ground_truth("claim_001")))
+    with open_workflow(
+        db,
+        audit_db=db.with_name("audit.sqlite"),
+        registry=registry,
+        gateway=claims_gateway(registry),
+        wording=WORDING,
+        client=client,
+    ) as workflow:
+        assert workflow.submit(CLAIMS["claim_001"])["state"] == "waiting_for_adjuster"
+
+
+def test_an_edited_checkpoint_cant_take_a_shadow_claim_out_of_shadow(db):
+    """The log records the mode, and the log is what counts: an edit to the checkpoint can't
+    let a claim be paid automatically, or decided without a reason."""
+    _submit(db, "claim_001")
+    with _open(db) as workflow:
+        config = workflow._config("claim_001")
+        workflow.app.update_state(config, {"rollout_mode": "auto"}, as_node="triage")
+        try:
+            workflow.app.invoke(None, config)
+        except Exception:
+            pass
+        assert workflow.status("claim_001")["state"] != "decided"
+        assert not any(e["event"] == "final_decision" for e in workflow.audit.entries("claim_001"))
+    truth = load_ground_truth("claim_001")
+    rejected = _decide(
+        db,
+        "claim_001",
+        adjuster_id="adj-201",
+        next_step=NextStep.PAY,
+        payout_usd=truth.coverage.covered_amount,
+    )
+    assert rejected["state"] != "decided"
+
+
+def test_the_report_counts_a_shadow_claim_decided_by_anyone_but_an_adjuster(db):
+    from hall_monitor.claims.approval import audit_payload, final_auto
+    from hall_monitor.claims.models import TriageResult
+    from hall_monitor.claims.shadow_report import agreement
+
+    _submit(db, "claim_001")
+    with _open(db) as workflow:
+        values = workflow.app.get_state(workflow._config("claim_001")).values
+        final = final_auto(TriageResult.model_validate(values["result"]), values["evidence_sha256"])
+        payload = audit_payload(final, workflow.audit.keyed_hash(final.reason))
+        workflow.audit.append("claim_001", "final_decision", "auto", payload)
+        report = agreement(workflow.audit)
+    assert report["shadow"]["decided_outside_mode"] == 1
+
+
+def test_the_demo_builds_whatever_the_shipped_mode(tmp_path, monkeypatch):
+    from hall_monitor.claims import workflow as workflow_module
+    from hall_monitor.panel import demo
+
+    monkeypatch.setattr(workflow_module, "approved_mode", lambda *a, **k: RolloutMode.SHADOW)
+    demo.build(tmp_path / "demo")

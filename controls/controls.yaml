@@ -2235,18 +2235,24 @@ controls:
       approved by digest like the budgets (python -m hall_monitor.approvals), and a file that
       can't be read, isn't valid or isn't the approved version counts as shadow. The mode is
       read when a claim is triaged and kept with it, so a change doesn't move a claim already
-      waiting. In shadow and assist, every claim goes to an adjuster, and the log's evidence_pack
-      entry records the mode and where the rule would have sent the claim. In shadow, the
-      evidence pack the adjuster signs over leaves out the AI's recommendation, coverage finding
-      and payout and the critic's changes to them; every decision needs a written reason,
-      since the adjuster can't see whether it overrides the AI; the panel shows the claim as
-      waiting for a person, lists it in the review queue, and doesn't show the AI's next step or
-      amount until it is decided; and the review CLI refuses --accept, which would take an
-      answer the adjuster wasn't shown. In assist the adjuster sees the AI's answer. In auto the
+      waiting: routing, the automatic path and the blind rule all read the mode the log
+      recorded, not the checkpoint, and the automatic path also refuses a result that isn't the
+      one logged. The setting is read from the registry the run is given. In shadow and assist,
+      every claim goes to an adjuster, and the log's evidence_pack entry records the mode and
+      where the rule would have sent the claim. In shadow, the evidence pack the adjuster signs
+      over leaves out the AI's recommendation, coverage finding and payout, the critic's
+      changes to them, and the routing reasons, which spell them out; every decision needs a
+      written reason, since the adjuster can't see whether it overrides the AI; the panel shows
+      the claim as waiting for a person in shadow mode, lists it in the review queue, and shows
+      none of the AI's answer, routing reasons or the rule's route (its trace keeps only hashes,
+      costs and the mode for the triage, revision, evidence and supervisor entries) until it is
+      decided; and the review CLI refuses --accept, which would take an answer the adjuster
+      wasn't shown. In assist the adjuster sees the AI's answer. In auto the
       routing rule decides (HM-04). python -m hall_monitor.claims.shadow_report reads the log and
       reports, per mode, the claims decided and waiting, how many decisions had the AI's next
-      step, and the same payout within a dollar, and would_auto_changed: claims the rule would
-      have paid automatically where the adjuster decided differently. It reports counts and
+      step, and the same payout to the cent, would_auto_changed (decided claims the rule would
+      have paid automatically where the adjuster decided differently) and decided_outside_mode
+      (claims decided by anything but an adjuster, which should be 0). It reports counts and
       rates only, no claim ID or text. The repo ships auto, so the demo and the published evals
       run as before; registry/rollout.yaml and the runbook say a deployment starts in shadow.
     status: built
@@ -2275,9 +2281,10 @@ controls:
       No shadow run has been made: there is no agreement result, and nothing in code holds the
       move from shadow to auto to an agreement bar. Changing the mode is a reviewed approval,
       and the bar is for the deployment to agree with its risk function. Blind covers the AI's
-      recommendation, coverage and payout only: the pack still shows the extraction, the risk
-      level and flags (they decide who may approve a payment) and the routing reasons, so the
-      adjuster can still be anchored by them, and anyone who reads the audit log's
+      recommendation, coverage, payout and routing reasons: the pack still shows the extraction,
+      the risk level, flags and reasoning (they decide who may approve a payment), so the
+      adjuster can still be anchored by them, and a refusal for want of a senior adjuster says
+      the claim is flagged, and anyone who reads the audit log's
       triage_result entries or the traces directly sees the AI's answer. Agreement takes the
       adjuster's decision as the reference, so a shared mistake counts as agreement. The mode
       applies to claims only: the complaint desk has no automatic route, since every complaint
