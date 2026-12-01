@@ -374,7 +374,7 @@ _SHOWN_FIELDS = {
         "cost_usd",
         "models",
     },
-    "evidence_pack": {"evidence_sha256", "result_sha256"},
+    "evidence_pack": {"evidence_sha256", "result_sha256", "rollout_mode", "would_route"},
     # Codes, counts and amounts only (ADR 0028): the path the supervisor took.
     "supervisor_step": set(SupervisorStep.model_fields),
     "decision_rejected": {"submitted_hmac"},
@@ -523,6 +523,10 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
                 "payout_usd": None,
                 "overrode_ai": False,
                 "rejected_decisions": 0,
+                # The rollout mode it was triaged under, and where the rule would have sent it
+                # (claims/rollout.py); in shadow or assist every claim waits for a person.
+                "rollout_mode": None,
+                "rule_route": None,
                 "last_seq": e["seq"],
             },
         )
@@ -537,6 +541,8 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
         elif event == "evidence_pack" and claim_id not in packs:  # once per claim
             case["evidence"] = True
             packs[claim_id] = (e["seq"], shown.get("result_sha256"))
+            mode = shown.get("rollout_mode")
+            case["rollout_mode"] = mode if mode in ROLLOUT_MODES else None
         elif event == "decision_rejected":
             case["rejected_decisions"] += 1
         elif event == "final_decision" and case["decided_by"] is None:  # the first one stands
@@ -556,9 +562,12 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
         if standing is not None:
             route = standing.get("route")
             case["route"] = route if route in ("auto", "adjuster") else None
+            if case["rollout_mode"] in ("shadow", "assist"):
+                case["rule_route"], case["route"] = case["route"], "adjuster"
             case["routing_reasons"] = standing["routing_reasons"]
-            case["recommended_next_step"] = standing.get("recommended_next_step")
-            case["covered_amount"] = _number(standing.get("covered_amount"))
+            if not _blind(case):
+                case["recommended_next_step"] = standing.get("recommended_next_step")
+                case["covered_amount"] = _number(standing.get("covered_amount"))
             case["stopped_reason"] = standing["stopped_reason"]
         if case["decided_by"]:
             case["state"] = "decided"
@@ -601,6 +610,22 @@ def cases(src: Sources) -> list[dict]:
     return sorted(_cases(_claims_only(entries)).values(), key=lambda c: c["claim_id"])
 
 
+ROLLOUT_MODES = ("shadow", "assist", "auto")
+AI_ANSWER = ("recommended_next_step", "covered_amount")
+
+
+def _blind(case: dict) -> bool:
+    """A claim triaged in shadow and not yet decided: the adjuster decides without the AI's
+    answer, so no page shows it until then (claims/rollout.py)."""
+    return case["rollout_mode"] == "shadow" and not case["decided_by"]
+
+
+def _hide_ai_answer(event: str, payload: dict, case: dict) -> dict:
+    if event != "triage_result" or not _blind(case):
+        return payload
+    return {k: v for k, v in payload.items() if k not in AI_ANSWER}
+
+
 def review_queue(src: Sources) -> list[dict]:
     """Claims the routing rule sent to a person that nobody has decided, as the audit log
     records them. Deciding stays in the review CLI, where the adjuster sees the evidence and
@@ -624,15 +649,16 @@ def case_trace(src: Sources, claim_id: str) -> dict | None:
         }
     if not entries:
         return None
+    case = _cases(entries)[claim_id]
     shown = [
         {k: e[k] for k in ("seq", "recorded_at", "event", "actor", "entry_hash")}
-        | {"payload": shown_payload(e["event"], e["payload"])}
+        | {"payload": _hide_ai_answer(e["event"], shown_payload(e["event"], e["payload"]), case)}
         for e in entries
     ]
     return {
         "claim_id": claim_id,
         "kind": "claim",
-        "case": _cases(entries)[claim_id],
+        "case": case,
         "entries": shown,
         "problem": problem,
     }

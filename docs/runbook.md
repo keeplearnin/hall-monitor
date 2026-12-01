@@ -93,6 +93,29 @@ hall_monitor.approvals` and get the diff reviewed. Until the new digest is appro
 file lists an ID twice or a limit that isn't a finite number above 0, every adjuster decision
 is rejected (HM-05); claims keep waiting, nothing is decided wrongly.
 
+## Rolling out claims (shadow, assist, auto)
+
+`registry/rollout.yaml` says how far claims routing is trusted (HM-39, ADR 0039). Start a
+deployment in shadow, and move on only when the agreement report meets the bar your risk
+function set:
+
+```bash
+uv run python -m hall_monitor.claims.shadow_report     # agreement, per mode, from the audit log
+```
+
+Watch `would_auto_changed`: claims the rule would have paid automatically where the adjuster
+decided otherwise. To change the mode, edit `claims:` in `registry/rollout.yaml`, then record the
+approval and have it reviewed like any approval:
+
+```bash
+uv run python -m hall_monitor.approvals
+```
+
+Until the change is approved, claims run in shadow. Claims already triaged keep the mode they
+were triaged under. In shadow, adjusters decide from `python -m hall_monitor.claims.review show`,
+which prints the blind pack; `--accept` is refused there, so give `--next-step`, `--payout` and
+`--reason`.
+
 ## Spending limits (budgets and caps)
 
 `registry/budgets.yaml` sets each workflow's case budget (steps, USD, seconds), its daily and

@@ -37,6 +37,7 @@ from hall_monitor.claims.approval import (
 from hall_monitor.claims.models import ClaimSubmission, Route, TriageResult
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.recorder import TriageRecorder
+from hall_monitor.claims.rollout import RolloutMode, approved_mode
 from hall_monitor.governance import signing
 from hall_monitor.governance.audit import (
     DEFAULT_AUDIT_DB,
@@ -61,6 +62,8 @@ class ClaimState(TypedDict, total=False):
     evidence_sha256: str
     rejected: str | None
     final: dict
+    # The rollout mode the claim was triaged under (claims/rollout.py); kept with the claim.
+    rollout_mode: str
 
 
 def build_graph(
@@ -73,7 +76,11 @@ def build_graph(
     critic: bool = True,
     model_routing: bool = False,
     spend: SpendLedger | None = None,
+    rollout_mode: RolloutMode | None = None,
 ) -> StateGraph:
+    """rollout_mode overrides the approved setting (tests); by default it is read, approved,
+    from registry/rollout.yaml when each claim is triaged."""
+
     def run_triage(state: ClaimState) -> ClaimState:
         claim = ClaimSubmission.model_validate(state["claim"])
         recorder = TriageRecorder(audit, claim.claim_id)
@@ -90,7 +97,9 @@ def build_graph(
             # The same receipts under a new claim ID go to a person (review finding 7).
             documents_seen=recorder.documents_seen,
         )
-        pack = build_evidence_pack(result, claim)
+        mode = rollout_mode or approved_mode()
+        would_route = result.routing.route.value
+        pack = build_evidence_pack(result, claim, blind=mode is RolloutMode.SHADOW)
         digest = audit.put_evidence(pack)
         try:
             # Once per claim, with the result it was built from: a second run of the same
@@ -99,7 +108,13 @@ def build_graph(
                 claim.claim_id,
                 "evidence_pack",
                 "pipeline",
-                {"evidence_sha256": digest, "result_sha256": sha256(result.model_dump_json())},
+                {
+                    "evidence_sha256": digest,
+                    "result_sha256": sha256(result.model_dump_json()),
+                    # Where the rule sent it, and the mode that decides whether that stands.
+                    "rollout_mode": mode.value,
+                    "would_route": would_route,
+                },
                 once=True,
             )
         except AlreadyRecorded:
@@ -112,10 +127,15 @@ def build_graph(
             "evidence": pack,
             "evidence_sha256": evidence_sha256(pack),
             "rejected": None,
+            "rollout_mode": mode.value,
         }
 
     def route(state: ClaimState) -> str:
-        return "auto" if state["result"]["routing"]["route"] == Route.AUTO.value else "review"
+        # Only in auto mode does the rule's automatic route stand; shadow and assist send every
+        # claim to a person. A state saved before the setting existed ran in auto.
+        auto_mode = state.get("rollout_mode", RolloutMode.AUTO.value) == RolloutMode.AUTO.value
+        is_auto = state["result"]["routing"]["route"] == Route.AUTO.value
+        return "auto" if auto_mode and is_auto else "review"
 
     def auto(state: ClaimState) -> ClaimState:
         result = TriageResult.model_validate(state["result"])
@@ -154,7 +174,13 @@ def build_graph(
                 ) from None
             _check_evidence(audit, claim_id, state, result)
             decision = AdjusterDecision.model_validate(submitted)
-            adjuster = validate_decision(decision, result, state["evidence_sha256"], adjusters)
+            adjuster = validate_decision(
+                decision,
+                result,
+                state["evidence_sha256"],
+                adjusters,
+                blind=state.get("rollout_mode") == RolloutMode.SHADOW.value,
+            )
         except (DecisionRejected, EvidenceChanged, ValueError) as exc:
             reason = _rejection(exc)
             audit.append(

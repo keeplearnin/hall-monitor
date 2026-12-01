@@ -92,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.accept:
             evidence = status["evidence"]
+            if evidence.get("blind"):
+                print(
+                    f"{args.claim_id} was triaged in shadow mode: the AI's answer isn't shown, so "
+                    "there is none to accept; give --next-step, --payout and --reason",
+                    file=sys.stderr,
+                )
+                return 1
             next_step = NextStep(evidence["recommendation"]["next_step"])
             payout = evidence["coverage"]["covered_amount"] if next_step is NextStep.PAY else 0.0
         else:

@@ -30,6 +30,7 @@ from hall_monitor.claims.agents import (
     supervisor,
 )
 from hall_monitor.claims.approval import adjusters_digest, load_adjusters
+from hall_monitor.claims.rollout import load_rollout
 from hall_monitor.complaints import supervisor as complaint_supervisor
 from hall_monitor.complaints import triage_agent
 from hall_monitor.kill_switch import STOPS_FILENAME, load_stops
@@ -112,6 +113,8 @@ if __name__ == "__main__":
             "budgets": {"digest": load_budgets().digest()},
             # Who may decide claims and their authority limits: approved by digest too.
             "adjusters": {"digest": adjusters_digest(load_adjusters())},
+            # How far claims routing is trusted (shadow, assist, auto; HM-39).
+            "rollout": {"digest": load_rollout().digest()},
         },
         sort_keys=True,
     )

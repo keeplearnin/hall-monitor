@@ -45,3 +45,5 @@ agents:
     version: 0.4.0
 budgets:
   digest: d46020484092b361559d3f818e112c79ffdf191cb01f3d52e37e8d19ebe969a2
+rollout:
+  digest: a7a4f33d7dbd713993f853ff256fbf840625f61192f6d6c1cea8459693964340

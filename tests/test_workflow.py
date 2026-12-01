@@ -217,7 +217,7 @@ def test_a_claim_whose_triage_crashed_can_be_restarted_on_request(db, monkeypatc
 
     real = workflow_module.build_evidence_pack
 
-    def crash(*args):
+    def crash(*args, **kwargs):
         raise RuntimeError("process died mid-triage")
 
     monkeypatch.setattr(workflow_module, "build_evidence_pack", crash)
@@ -345,12 +345,12 @@ def test_two_runs_of_the_same_claim_at_once_pay_it_once(db, monkeypatch):
     real = workflow_module.build_evidence_pack
     nested = []
 
-    def other_run_finishes_first(*args):
+    def other_run_finishes_first(*args, **kwargs):
         if not nested:
             nested.append(True)
             with _open(db.with_name("other-checkpoints.sqlite"), "claim_001") as other:
                 assert other.submit(CLAIMS["claim_001"])["state"] == "decided"
-        return real(*args)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr(workflow_module, "build_evidence_pack", other_run_finishes_first)
     with pytest.raises(ValueError, match="already"):
@@ -527,12 +527,12 @@ def test_two_runs_of_a_claim_for_review_leave_it_decidable(db, monkeypatch):
     real = workflow_module.build_evidence_pack
     nested = []
 
-    def other_run_finishes_first(*args):
+    def other_run_finishes_first(*args, **kwargs):
         if not nested:
             nested.append(True)
             with _open(winner, "claim_004") as other:
                 assert other.submit(CLAIMS["claim_004"])["state"] == "waiting_for_adjuster"
-        return real(*args)
+        return real(*args, **kwargs)
 
     winner = db.with_name("other-checkpoints.sqlite")  # another worker, same audit log
     monkeypatch.setattr(workflow_module, "build_evidence_pack", other_run_finishes_first)
@@ -938,7 +938,7 @@ def test_known_limit_a_restarted_triage_calls_every_agent_again(db, monkeypatch)
 
     real = workflow_module.build_evidence_pack
 
-    def crash(*args):
+    def crash(*args, **kwargs):
         raise RuntimeError("process died after the agents ran")
 
     def workflow_with(client):
