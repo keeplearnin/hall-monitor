@@ -1,0 +1,69 @@
+# First deployment
+
+<!-- Generated from the tiers in controls/controls.yaml by `uv run python -m hall_monitor.governance.controls`. Don't edit by hand. -->
+
+hall-monitor's register has 38 controls. A first deployment doesn't need them all: these 10 are the day-one set, what go-live adds, and what to switch on when the system changes. Each links to its full entry, with its code, tests, evidence and gaps, in [the register](controls.md).
+
+## Day one
+
+In place from the first pilot, shadow mode included: the controls that stop a harm that can't be undone, or make a decision provable afterwards.
+
+| Control | What it stops | Published evidence |
+|---|---|---|
+| [HM-01](controls.md#hm-01) + [HM-02](controls.md#hm-02) Agent registry and approvals | Every agent is listed with its owner, model, tools and data, and runs only on an approved, unchanged version. | none yet (tests only) |
+| [HM-03](controls.md#hm-03) Tool gateway with allow-list and claim scope | An agent reads only the tools its hall pass allows, and only its own claim's records. | none yet (tests only) |
+| [HM-04](controls.md#hm-04) Routing to a person, decided in code | Code, not the model, decides which claims a person must see. | yes |
+| [HM-05](controls.md#hm-05) Adjuster approval gate | A named adjuster, signing within their limits, owns every payout and denial. | yes |
+| [HM-06](controls.md#hm-06) + [HM-11](controls.md#hm-11) Tamper-evident audit log | Every step is recorded so it can be proved later, and a change to the record shows. | none yet (tests only) |
+| [HM-08](controls.md#hm-08) Failures stop the claim and go to a person | Any failure stops the claim and sends it to a person; nothing invents a value to keep going. | none yet (tests only) |
+| [HM-09](controls.md#hm-09) Prompt-injection defences | Text aimed at the AI is fenced as evidence, and what the detector catches goes to a person. | yes |
+| [HM-10](controls.md#hm-10) Identifier redaction and data minimisation | Identifiers no agent needs never reach a model, a log or a trace. | none yet (tests only) |
+| [HM-17](controls.md#hm-17) + [HM-12](controls.md#hm-12) CI checks and the eval gate | No changed agent or prompt ships unless its published results meet the gate. | yes |
+| [HM-19](controls.md#hm-19) Kill switch | Any agent can be stopped at once without a deploy; restarting it needs an approval. | yes |
+
+**Published evidence missing on day one:** HM-01, HM-03, HM-06, HM-08, HM-10: their tests prove the mechanism, but no published run shows it working end to end yet.
+
+## Before go-live
+
+In place before any AI output affects a real decision (assist or automatic routing), or before a model validation signs off.
+
+| Control | What it stops | Published evidence |
+|---|---|---|
+| [HM-13](controls.md#hm-13) Grounding checks and evidence for every decision | Each decision's evidence pack shows where every value came from. | yes |
+| [HM-14](controls.md#hm-14) Counterfactual fairness test | The same claim under another name gets the same outcome; for an insurer, required before AI affects a decision. | none yet (tests only) |
+| [HM-15](controls.md#hm-15) Adversarial suite | Planted attacks don't change a payout, a denial or a route. | none yet (tests only) |
+| [HM-18](controls.md#hm-18) Synthetic data and documented limits | The data and every published result say what they can't show. | yes |
+| [HM-31](controls.md#hm-31) Failure drills | Failures are drilled, and each one lands with a person. | none yet (tests only) |
+| [HM-34](controls.md#hm-34) Approved budgets and spending caps | Model spend has an approved budget per case and caps per day and month. | none yet (tests only) |
+
+## When triggered
+
+Switched on when the system changes in the way its trigger names; not needed before.
+
+| When this happens | Switch on |
+|---|---|
+| Accuracy evals show errors a second agent's review would catch, at a cost worth paying. | [HM-07](controls.md#hm-07) Critic review with revision history |
+| Volume makes cost per claim matter, and a cheaper model is measured as good enough. | [HM-16](controls.md#hm-16) Cost per claim and economy model routing |
+| Operations, risk or audit need a screen rather than reports. | [HM-20](controls.md#hm-20) Read-only control panel |
+| The system could reach a customer, a third party or any network beyond the model API. | [HM-25](controls.md#hm-25) No reply, no send |
+| One agent hands part of a case to another. | [HM-29](controls.md#hm-29) + [HM-35](controls.md#hm-35) Delegated passes only narrow |
+| The system is live and attackers can adapt to what is blocked. | [HM-30](controls.md#hm-30) Red-team arena |
+| Agents, not a fixed order, choose the steps. | [HM-32](controls.md#hm-32) The agent picks the steps, code holds the boundaries |
+| Tools are called over a network, or by another team's agent. | [HM-38](controls.md#hm-38) A thin HTTP boundary for tool calls (token, scope, header and body checked) |
+
+## Worked examples only
+
+Part of one worked example's own rules (leave, complaints, partner claims); needed only if that workflow is the one deployed.
+
+- [HM-21](controls.md#hm-21) Leave eligibility and routing in code (HR example)
+- [HM-22](controls.md#hm-22) Leave agents inside the shared controls (HR example)
+- [HM-23](controls.md#hm-23) Signed HR sign-off within the role the rules name (HR example)
+- [HM-24](controls.md#hm-24) Leave submission form outside the read-only panel
+- [HM-26](controls.md#hm-26) Complaint ingestion from CFPB
+- [HM-27](controls.md#hm-27) Complaint triage, routed in code
+- [HM-28](controls.md#hm-28) Complaint desk evals, fairness and panel page
+- [HM-33](controls.md#hm-33) Complaint submission form outside the read-only panel
+- [HM-36](controls.md#hm-36) Partner claim rules in code (partner claims example)
+- [HM-37](controls.md#hm-37) Partner claim agents read and flag; code checks them (partner claims example)
+
+What the register doesn't cover, and why, is listed at the end of [the register](controls.md).

@@ -1,6 +1,7 @@
 """The controls register (controls/controls.yaml) and the document generated from it.
 
-    uv run python -m hall_monitor.governance.controls     # regenerate docs/controls.md
+    uv run python -m hall_monitor.governance.controls     # regenerate docs/controls.md and
+                                                          # docs/first-deployment.md
 
 The tests in tests/test_controls.py keep the register honest: every code and test reference
 must exist, every framework ID must be in controls/frameworks.yaml, every audit event the code
@@ -17,6 +18,13 @@ ROOT = Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "controls" / "controls.yaml"
 FRAMEWORKS = ROOT / "controls" / "frameworks.yaml"
 DOC = ROOT / "docs" / "controls.md"
+FIRST_DEPLOYMENT = ROOT / "docs" / "first-deployment.md"
+TIER_TITLES = {
+    "day_one": "Day one",
+    "go_live": "Before go-live",
+    "triggered": "When triggered",
+    "example": "Worked example only",
+}
 
 
 def load_register(path: Path = REGISTER) -> dict:
@@ -36,6 +44,110 @@ def _ref(ref: str) -> str:
         return f"*Pending live run:* `{ref.removeprefix('pending:').strip()}`"
     path, _, symbol = ref.partition("::")
     return f"[`{path}`](../{path})" + (f" `{symbol}`" if symbol else "")
+
+
+def _has_evidence(control: dict) -> bool:
+    return any(not e.startswith("pending:") for e in control["evidence"])
+
+
+def _tier_line(c: dict) -> str:
+    line = TIER_TITLES[c["tier"]]
+    if "part_of" in c:
+        line += f", with {c['part_of']}"
+    if c.get("trigger"):
+        line += f": {c['trigger']}"
+    elif c.get("purpose"):
+        line += f": {c['purpose']}"
+    return line
+
+
+def render_first_deployment(register: dict) -> str:
+    """The one page a client team starts from: the day-one controls, what go-live adds, and
+    what to switch on when the system changes. Generated from the register's tiers."""
+    controls = register["controls"]
+    tiers = register["tiers"]
+    folded: dict[str, list[str]] = {}
+    for c in controls:
+        if "part_of" in c:
+            folded.setdefault(c["part_of"], []).append(c["id"])
+
+    def link(i: str) -> str:
+        return f"[{i}](controls.md#{i.lower()})"
+
+    def ids(c: dict) -> str:
+        return " + ".join(link(i) for i in [c["id"], *folded.get(c["id"], [])])
+
+    def evidence(c: dict) -> str:
+        group = [c] + [x for x in controls if x.get("part_of") == c["id"]]
+        return "yes" if any(_has_evidence(x) for x in group) else "none yet (tests only)"
+
+    def primary(tier: str) -> list[dict]:
+        return [c for c in controls if c["tier"] == tier and "part_of" not in c]
+
+    day_one = primary("day_one")
+    # Counted as the table counts them: a control with those folded into it.
+    missing = [c["id"] for c in day_one if evidence(c) != "yes"]
+    lines = [
+        "# First deployment",
+        "",
+        "<!-- Generated from the tiers in controls/controls.yaml by "
+        "`uv run python -m hall_monitor.governance.controls`. Don't edit by hand. -->",
+        "",
+        f"hall-monitor's register has {len(controls)} controls. A first deployment doesn't need "
+        f"them all: these {len(day_one)} are the day-one set, what go-live adds, and what to "
+        "switch on when the system changes. Each links to its full entry, with its code, tests, "
+        "evidence and gaps, in [the register](controls.md).",
+        "",
+        "## Day one",
+        "",
+        tiers["day_one"],
+        "",
+        "| Control | What it stops | Published evidence |",
+        "|---|---|---|",
+    ]
+    for c in day_one:
+        lines.append(f"| {ids(c)} {c['name']} | {c['purpose']} | {evidence(c)} |")
+    lines += [
+        "",
+        "**Published evidence missing on day one:** "
+        + (
+            ", ".join(missing)
+            + ": their tests prove the mechanism, but no published run shows it working end to "
+            "end yet."
+            if missing
+            else "none."
+        ),
+        "",
+        "## Before go-live",
+        "",
+        tiers["go_live"],
+        "",
+        "| Control | What it stops | Published evidence |",
+        "|---|---|---|",
+    ]
+    for c in primary("go_live"):
+        lines.append(f"| {ids(c)} {c['name']} | {c['purpose']} | {evidence(c)} |")
+    lines += [
+        "",
+        "## When triggered",
+        "",
+        tiers["triggered"],
+        "",
+        "| When this happens | Switch on |",
+        "|---|---|",
+    ]
+    for c in primary("triggered"):
+        lines.append(f"| {c['trigger']} | {ids(c)} {c['name']} |")
+    lines += ["", "## Worked examples only", "", tiers["example"], ""]
+    for c in primary("example"):
+        lines.append(f"- {ids(c)} {c['name']}")
+    lines += [
+        "",
+        "What the register doesn't cover, and why, is listed at the end of "
+        "[the register](controls.md).",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def render(register: dict, frameworks: dict) -> str:
@@ -68,18 +180,23 @@ def render(register: dict, frameworks: dict) -> str:
         "",
         "## Summary",
         "",
-        "| ID | Control | Status | NIST AI RMF | FINOS risks | FINOS mitigations |",
-        "|---|---|---|---|---|---|",
+        "Which controls a first deployment needs, and when to switch on the rest: "
+        "[first-deployment.md](first-deployment.md).",
+        "",
+        "| ID | Control | Status | Tier | NIST AI RMF | FINOS risks | FINOS mitigations |",
+        "|---|---|---|---|---|---|---|",
     ]
     for c in controls:
         lines.append(
-            f"| [{c['id']}](#{_anchor(c)}) | {c['name']} | {c['status']} | {', '.join(c['nist'])} "
+            f"| [{c['id']}](#{_anchor(c)}) | {c['name']} | {c['status']} "
+            f"| {TIER_TITLES[c['tier']]} | {', '.join(c['nist'])} "
             f"| {', '.join(c['finos']['risks'])} | {', '.join(c['finos']['mitigations'])} |"
         )
 
     lines += ["", "## Controls", ""]
     for c in controls:
         lines += [f"### {c['id']}", "", f"**{c['name']}** ({c['status']})", "", c["what"], ""]
+        lines += [f"- **Tier:** {_tier_line(c)}"]
         lines += ["- **Code:** " + "; ".join(_ref(r) for r in c["code"])]
         lines += ["- **Tests:** " + "; ".join(_ref(r) for r in c["tests"])]
         if c["evidence"]:
@@ -135,3 +252,4 @@ def render(register: dict, frameworks: dict) -> str:
 
 if __name__ == "__main__":
     DOC.write_text(render(load_register(), load_frameworks()))
+    FIRST_DEPLOYMENT.write_text(render_first_deployment(load_register()))

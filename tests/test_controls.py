@@ -7,7 +7,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from hall_monitor.governance.controls import DOC, ROOT, load_frameworks, load_register, render
+from hall_monitor.governance.controls import (
+    DOC,
+    FIRST_DEPLOYMENT,
+    ROOT,
+    load_frameworks,
+    load_register,
+    render,
+    render_first_deployment,
+)
 
 REGISTER = load_register()
 FRAMEWORKS = load_frameworks()
@@ -125,6 +133,60 @@ def test_audit_events_are_all_mapped():
     assert _audit_events_in_code() == mapped
     ids = {c["id"] for c in CONTROLS}
     assert all(set(v) <= ids for v in REGISTER["audit_events"].values())
+
+
+# --- Tiers: a first deployment, and when to switch on the rest ---------------------------------
+
+TIERS = REGISTER["tiers"]
+BY_ID = {c["id"]: c for c in CONTROLS}
+
+
+def test_the_tiers_are_the_four_described():
+    assert list(TIERS) == ["day_one", "go_live", "triggered", "example"]
+    assert all(isinstance(t, str) and t.strip() for t in TIERS.values())
+
+
+@pytest.mark.parametrize("control", CONTROLS, ids=lambda c: c["id"])
+def test_every_control_has_a_tier_and_says_why_or_when(control):
+    tier = control.get("tier")
+    assert tier in TIERS
+    if tier in ("day_one", "go_live") and "part_of" not in control:
+        assert control.get("purpose", "").strip(), "say what it stops, in a line"
+    assert bool(control.get("trigger", "").strip()) == (tier == "triggered")
+    if "part_of" in control:
+        parent = BY_ID[control["part_of"]]
+        assert parent["tier"] == tier and "part_of" not in parent
+
+
+def test_the_day_one_set_stays_small():
+    """The promise to a client: at most ten controls on day one (entries folded into another
+    with part_of count with it)."""
+    primary = [c for c in CONTROLS if c["tier"] == "day_one" and "part_of" not in c]
+    assert 8 <= len(primary) <= 10, [c["id"] for c in primary]
+
+
+def test_no_worked_example_s_own_control_is_needed_on_day_one():
+    examples = {"HM-21", "HM-22", "HM-23", "HM-24", "HM-26", "HM-27", "HM-28", "HM-33"}
+    examples |= {"HM-36", "HM-37"}
+    assert {c["id"] for c in CONTROLS if c["tier"] == "example"} == examples
+
+
+def test_the_first_deployment_page_is_current_and_names_missing_evidence():
+    page = render_first_deployment(REGISTER)
+    assert FIRST_DEPLOYMENT.read_text() == page, (
+        "docs/first-deployment.md is stale: uv run python -m hall_monitor.governance.controls"
+    )
+    for c in CONTROLS:
+        assert f"[{c['id']}](controls.md#{c['id'].lower()})" in page, c["id"]
+
+    def evidenced(c):  # with the controls folded into it, as the page's table counts them
+        group = [c] + [x for x in CONTROLS if x.get("part_of") == c["id"]]
+        return any(not e.startswith("pending:") for x in group for e in x["evidence"])
+
+    day_one = [c for c in CONTROLS if c["tier"] == "day_one" and "part_of" not in c]
+    line = next(x for x in page.splitlines() if x.startswith("**Published evidence"))
+    assert all(c["id"] in line for c in day_one if not evidenced(c)), line
+    assert not any(c["id"] in line for c in day_one if evidenced(c)), line
 
 
 def test_generated_doc_is_current():

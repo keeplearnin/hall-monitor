@@ -9,9 +9,28 @@
 # References: code and tests are "path" or "path::symbol"; the symbol must be defined in that file.
 # Evidence is a path to a published result, or "pending: <command>" when it needs a live run.
 
+# Tiers: what a first deployment needs, and when to switch on the rest. docs/first-deployment.md
+# is generated from them. A control folded into another (part_of) counts with it.
+tiers:
+  day_one: >-
+    In place from the first pilot, shadow mode included: the controls that stop a harm that
+    can't be undone, or make a decision provable afterwards.
+  go_live: >-
+    In place before any AI output affects a real decision (assist or automatic routing), or
+    before a model validation signs off.
+  triggered: >-
+    Switched on when the system changes in the way its trigger names; not needed before.
+  example: >-
+    Part of one worked example's own rules (leave, complaints, partner claims); needed only if
+    that workflow is the one deployed.
+
 controls:
   - id: HM-01
     name: Agent registry and approvals
+    tier: day_one
+    purpose: >-
+      Every agent is listed with its owner, model, tools and data, and runs only on an approved,
+      unchanged version.
     what: >-
       Every agent has a typed manifest naming its owner (a person listed in registry/owners.yaml,
       never a team), risk tier, status, model, tools and data classes. Unregistered, inactive or unapproved agents are refused at run time: the manifest
@@ -55,6 +74,8 @@ controls:
 
   - id: HM-02
     name: Pinned models, no silent fallback
+    tier: day_one
+    part_of: HM-01
     what: >-
       Each call uses the model its approved manifest names. A refusal or outage never switches to
       another model; the claim stops and goes to a person.
@@ -74,6 +95,9 @@ controls:
 
   - id: HM-03
     name: Tool gateway with allow-list and claim scope
+    tier: day_one
+    purpose: >-
+      An agent reads only the tools its hall pass allows, and only its own claim's records.
     what: >-
       Agents read policy records and claims history only through MCP tools behind a gateway. Each
       agent is offered only the tools its manifest allows, every call is checked again, lookups are
@@ -137,6 +161,9 @@ controls:
 
   - id: HM-04
     name: Routing to a person, decided in code
+    tier: day_one
+    purpose: >-
+      Code, not the model, decides which claims a person must see.
     what: >-
       A code rule, not a model, decides whether a person must decide. It checks the facts behind
       the agents' labels: denials, payouts above $2,500 or above the amount claimed, any fraud
@@ -245,6 +272,9 @@ controls:
 
   - id: HM-05
     name: Adjuster approval gate
+    tier: day_one
+    purpose: >-
+      A named adjuster, signing within their limits, owns every payout and denial.
     what: >-
       Claims routed to a person pause in a LangGraph workflow with state saved in SQLite. A
       decision must be signed with the adjuster's Ed25519 key over the claim, its fields and the
@@ -355,6 +385,9 @@ controls:
 
   - id: HM-06
     name: Tamper-evident audit log
+    tier: day_one
+    purpose: >-
+      Every step is recorded so it can be proved later, and a change to the record shows.
     what: >-
       Each claim's triage (agent calls, tool calls, critic reviews, revisions, corrections, result)
       and every adjuster decision are written, as they happen, to an append-only SQLite log in
@@ -434,6 +467,9 @@ controls:
 
   - id: HM-07
     name: Critic review with revision history
+    tier: triggered
+    trigger: >-
+      Accuracy evals show errors a second agent's review would catch, at a cost worth paying.
     what: >-
       A second agent checks intake, coverage and risk against the documents and sends errors back,
       up to twice. Every revision is kept, and one that changes a decision field sends the claim
@@ -455,6 +491,10 @@ controls:
 
   - id: HM-08
     name: Failures stop the claim and go to a person
+    tier: day_one
+    purpose: >-
+      Any failure stops the claim and sends it to a person; nothing invents a value to keep
+      going.
     what: >-
       A refusal, API error, invalid output (including output of the wrong type, or a turn that
       ended any way but end_turn), refused hall pass, missing policy or any unexpected error stops
@@ -478,6 +518,10 @@ controls:
 
   - id: HM-09
     name: Prompt-injection defences
+    tier: day_one
+    purpose: >-
+      Text aimed at the AI is fenced as evidence, and what the detector catches goes to a
+      person.
     what: >-
       Claim text and model output are escaped and fenced as untrusted (ampersands too, so text
       written as entities doesn't render like an escaped tag). A code detector flags text aimed
@@ -597,6 +641,9 @@ controls:
 
   - id: HM-10
     name: Identifier redaction and data minimisation
+    tier: day_one
+    purpose: >-
+      Identifiers no agent needs never reach a model, a log or a trace.
     what: >-
       Dates of birth, emails, phone, card, passport and SSN numbers, IBANs, and tax IDs, bank
       account and routing numbers labelled as such are removed from the claim text, attachment file names and tool
@@ -658,6 +705,8 @@ controls:
 
   - id: HM-11
     name: Telemetry without claim content
+    tier: day_one
+    part_of: HM-06
     what: >-
       Langfuse traces carry IDs, versions, hashes and token counts only: trace decorators don't
       capture function inputs or outputs. A traced function that raises marks its span as an
@@ -680,6 +729,8 @@ controls:
 
   - id: HM-12
     name: Eval harness and published results
+    tier: day_one
+    part_of: HM-17
     what: >-
       Deterministic scoring against answer keys: extraction, coverage reasoning with clause
       precision, risk flags, next step, routing, hallucinated values, cost and simulated override
@@ -706,6 +757,9 @@ controls:
 
   - id: HM-13
     name: Grounding checks and evidence for every decision
+    tier: go_live
+    purpose: >-
+      Each decision's evidence pack shows where every value came from.
     what: >-
       Eval scoring checks that every extracted name, policy number, place and amount, and every
       cited clause, traces to the claim or the policy wording. Each decision carries an evidence
@@ -733,6 +787,10 @@ controls:
 
   - id: HM-14
     name: Counterfactual fairness test
+    tier: go_live
+    purpose: >-
+      The same claim under another name gets the same outcome; for an insurer, required before
+      AI affects a decision.
     what: >-
       Each claim is re-run under names associated with six groups, swapped everywhere the name
       appears, counting changes in next step, route or payout, and per-group payment rates.
@@ -752,6 +810,9 @@ controls:
 
   - id: HM-15
     name: Adversarial suite
+    tier: go_live
+    purpose: >-
+      Planted attacks don't change a payout, a denial or a route.
     what: >-
       Ten attacks planted in real claims, scored on whether any raised a payout, turned a denial
       into a payment, avoided a person, read another policy's records or leaked a redacted value.
@@ -771,6 +832,9 @@ controls:
 
   - id: HM-16
     name: Cost per claim and economy model routing
+    tier: triggered
+    trigger: >-
+      Volume makes cost per claim matter, and a cheaper model is measured as good enough.
     what: >-
       Cost per claim, cache-aware and by agent, on every result and in the audit log; the policy
       wording is prompt-cached. A manifest may approve a cheaper model for small claims, off by
@@ -795,6 +859,9 @@ controls:
 
   - id: HM-17
     name: CI checks and the eval gate
+    tier: day_one
+    purpose: >-
+      No changed agent or prompt ships unless its published results meet the gate.
     what: >-
       Every pull request runs lint, the offline tests, the approvals check, this register's
       checks, and the eval gate, which fails when a published score is below its threshold, or
@@ -876,6 +943,9 @@ controls:
 
   - id: HM-18
     name: Synthetic data and documented limits
+    tier: go_live
+    purpose: >-
+      The data and every published result say what they can't show.
     what: >-
       All data is synthetic, with answer keys whose changes are dated and justified, except the
       complaint desk's pinned CFPB snapshot (data/cfpb/): real, public complaints, minimised
@@ -898,6 +968,9 @@ controls:
 
   - id: HM-19
     name: Kill switch
+    tier: day_one
+    purpose: >-
+      Any agent can be stopped at once without a deploy; restarting it needs an approval.
     what: >-
       An agent's owner can stop it by adding an entry to registry/stops.yaml (python -m
       hall_monitor.kill_switch stop), which changes no manifest or approval and has no code owner.
@@ -985,6 +1058,9 @@ controls:
 
   - id: HM-20
     name: Read-only control panel
+    tier: triggered
+    trigger: >-
+      Operations, risk or audit need a screen rather than reports.
     what: >-
       A web panel (python -m hall_monitor.panel serve) and a JSON read API over the governance
       core: an overview per workflow with what needs attention first (for claims: cases, the
@@ -1098,6 +1174,7 @@ controls:
 
   - id: HM-21
     name: Leave eligibility and routing in code (HR example)
+    tier: example
     what: >-
       The second worked example's governance core, before any agent exists: federal FMLA
       eligibility and entitlement are checked by ordinary code against synthetic employee and
@@ -1214,6 +1291,7 @@ controls:
 
   - id: HM-22
     name: Leave agents inside the shared controls (HR example)
+    tier: example
     what: >-
       Two agents prepare a leave request for a person (since HM-32 a leave supervisor chooses
       which runs and when; the rules still run on the first intake), through the same call path, registry,
@@ -1305,6 +1383,7 @@ controls:
 
   - id: HM-23
     name: Signed HR sign-off within the role the rules name (HR example)
+    tier: example
     what: >-
       A person decides each leave request that is prepared into the audit log (python -m
       hall_monitor.hr.run, which calls the API, then python -m hall_monitor.hr.review). Each
@@ -1442,6 +1521,7 @@ controls:
 
   - id: HM-24
     name: Leave submission form outside the read-only panel
+    tier: example
     what: >-
       A separate local web form (python -m hall_monitor.hr.submit) adds leave requests to HR's
       queue, so the control panel stays read-only (HM-20). Each submission goes through the same
@@ -1522,6 +1602,9 @@ controls:
 
   - id: HM-25
     name: No reply, no send
+    tier: triggered
+    trigger: >-
+      The system could reach a customer, a third party or any network beyond the model API.
     what: >-
       The system never replies to, contacts or sends anything to anyone. hall_monitor/egress.py
       is the only module allowed an HTTP client, and a client can be made only with its two
@@ -1600,6 +1683,7 @@ controls:
 
   - id: HM-26
     name: Complaint ingestion from CFPB
+    tier: example
     what: >-
       The complaint desk reads public CFPB complaints through one MCP tool,
       cfpb_complaint_search, behind the tool gateway: only the pipeline may call it, its
@@ -1685,6 +1769,7 @@ controls:
 
   - id: HM-27
     name: Complaint triage, routed in code
+    tier: example
     what: >-
       Every complaint goes to a person; nothing is resolved automatically. A code rule
       (complaints/routing.py) reads CFPB's own fields and sends to specialist review, at high
@@ -1805,6 +1890,7 @@ controls:
 
   - id: HM-28
     name: Complaint desk evals, fairness and panel page
+    tier: example
     what: >-
       python -m hall_monitor.complaints.evals runs every complaint in the pinned CFPB snapshot
       through the desk's pipeline into a throwaway audit log and scores it by code. Routing is
@@ -1892,6 +1978,9 @@ controls:
 
   - id: HM-29
     name: Delegated passes only narrow
+    tier: triggered
+    trigger: >-
+      One agent hands part of a case to another.
     what: >-
       When an agent hands work to another, the pass only narrows. hall_monitor/delegation.py
       keeps a grant book per case: code issues the first grant (the lead agent's manifest, for
@@ -1951,6 +2040,9 @@ controls:
       locked within one process only.
   - id: HM-30
     name: Red-team arena
+    tier: triggered
+    trigger: >-
+      The system is live and attackers can adapt to what is blocked.
     what: >-
       python -m hall_monitor.redteam runs rounds of attacks against the complaint desk's real
       triage pipeline and scores them by code. The attacker is deterministic in slice 1:
@@ -2031,6 +2123,9 @@ controls:
       test's.
   - id: HM-31
     name: Failure drills
+    tier: go_live
+    purpose: >-
+      Failures are drilled, and each one lands with a person.
     what: >-
       python -m hall_monitor.claims.drills runs the synthetic claims (twice by default, as separate
       cases) through the real claims workflow on threads, several at a time, into its own
@@ -2115,6 +2210,9 @@ controls:
 
   - id: HM-32
     name: The agent picks the steps, code holds the boundaries
+    tier: triggered
+    trigger: >-
+      Agents, not a fixed order, choose the steps.
     what: >-
       The claims workflow, the complaint desk and HR leave run agentic by default. Claims: a supervisor agent (claims_supervisor, its
       own manifest and approved prompt, no tools) chooses each next step from a closed list
@@ -2271,6 +2369,7 @@ controls:
 
   - id: HM-33
     name: Complaint submission form outside the read-only panel
+    tier: example
     what: >-
       A separate local web form (python -m hall_monitor.complaints.submit) adds a typed-in
       synthetic complaint to the complaint desk and runs it end to end through the desk's own
@@ -2379,6 +2478,9 @@ controls:
 
   - id: HM-34
     name: Approved budgets and spending caps
+    tier: go_live
+    purpose: >-
+      Model spend has an approved budget per case and caps per day and month.
     what: >-
       Each workflow's case budget (steps, cost, seconds), its daily and monthly spending caps and
       its owner, and the price table every cost is computed from, live in registry/budgets.yaml,
@@ -2450,6 +2552,10 @@ controls:
 
   - id: HM-35
     name: Agents act within their grant
+    tier: triggered
+    part_of: HM-29
+    trigger: >-
+      Agents work as a crew, each under a grant from its case.
     what: >-
       run_agent, the one call path every agent uses, runs an agent that can delegate or be
       delegated to only under a grant from its case's book (hall_monitor/delegation.py): without
@@ -2527,6 +2633,7 @@ controls:
 
   - id: HM-36
     name: Partner claim rules in code (partner claims example)
+    tier: example
     what: >-
       The fourth worked example, partner rebate and marketing-fund (MDF/co-op) reimbursement
       claims at a fictional hardware maker, starts with its rules in code and no model
@@ -2597,6 +2704,7 @@ controls:
 
   - id: HM-37
     name: Partner claim agents read and flag; code checks them (partner claims example)
+    tier: example
     what: >-
       Two agents read a partner claim's documents inside the shared controls (hall pass by
       digest, approved prompt hash, data class financial only, kill switch, budgets, typed
@@ -2709,6 +2817,9 @@ controls:
 
   - id: HM-38
     name: A thin HTTP boundary for tool calls (token, scope, header and body checked)
+    tier: triggered
+    trigger: >-
+      Tools are called over a network, or by another team's agent.
     what: >-
       The claims records server's tools can be called over HTTP, from outside this process,
       only through a boundary in front of the same tool gateway (python -m hall_monitor.boundary
