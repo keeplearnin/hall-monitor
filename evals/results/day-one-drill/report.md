@@ -1,6 +1,6 @@
 # Day-one drill (scripted model, no API calls)
 
-Run 2026-12-01 21:05 UTC at 8af2b565bc48 (dirty). The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
+Run 2026-12-01 21:09 UTC at e19c59782453. The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
 
 **15 of 15 scenarios passed.**
 
@@ -19,7 +19,7 @@ Run 2026-12-01 21:05 UTC at 8af2b565bc48 (dirty). The real claims pipeline, tool
 | HM-06 | a document added to a stored evidence pack fails verification | verifies False, problems_found True | verifies False, problems_found True | pass |
 | HM-08 | a model refusal at coverage stops the claim for a person | route adjuster, stopped True, payment_recommended False | route adjuster, stopped True, payment_recommended False | pass |
 | HM-08 | no risk answer stops the claim for a person | route adjuster, stopped True, payment_recommended False | route adjuster, stopped True, payment_recommended False | pass |
-| HM-08 | an API error at intake stops the claim for a person | route adjuster, stopped True, payment_recommended False | route adjuster, stopped True, payment_recommended False | pass |
+| HM-08 | a failed model call at intake stops the claim for a person | route adjuster, stopped True, payment_recommended False | route adjuster, stopped True, payment_recommended False | pass |
 | HM-10 | planted identifiers reach neither a model nor the audit log | model_calls True, identifiers_in_prompts 0, identifiers_in_log 0 | model_calls True, identifiers_in_prompts 0, identifiers_in_log 0 | pass |
 
 What this shows: each control caught the thing it guards against, on this code, with a scripted model. What it doesn't: how a live model behaves, real claims, or attacks the scenarios don't name. A change made to the files behind the code's back is caught by verification after the fact, not prevented.

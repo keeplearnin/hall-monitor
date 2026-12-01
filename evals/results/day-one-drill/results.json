@@ -207,7 +207,7 @@
     },
     {
       "control": "HM-08",
-      "scenario": "an API error at intake stops the claim for a person",
+      "scenario": "a failed model call at intake stops the claim for a person",
       "expected": {
         "route": "adjuster",
         "stopped": true,
@@ -237,9 +237,9 @@
     }
   ],
   "meta": {
-    "run_at": "2026-12-01 21:05 UTC",
-    "git_commit": "8af2b565bc482b80d7ccc0d684b4b9401043a795",
-    "git_dirty": true,
+    "run_at": "2026-12-01 21:09 UTC",
+    "git_commit": "e19c597824533a245ea6bb9d80da58d1477affa1",
+    "git_dirty": false,
     "mode": "scripted-drill",
     "agents": [
       {
