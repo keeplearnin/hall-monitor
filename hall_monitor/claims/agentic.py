@@ -56,7 +56,7 @@ from hall_monitor.claims.agents.supervisor import (
     _Risk,
     run_supervisor,
 )
-from hall_monitor.claims.amounts import source_text
+from hall_monitor.claims.amounts import documents_text, source_text
 from hall_monitor.claims.models import (
     ClaimSubmission,
     CoverageAssessment,
@@ -542,6 +542,7 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             tool_result_signals=held,
             policy=state.policy,
             claim_text=source_text(ctx.claim),
+            documents_text=documents_text(ctx.claim),
         )
         if reasons:
             routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons + routing.reasons)

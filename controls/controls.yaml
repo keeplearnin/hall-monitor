@@ -216,6 +216,9 @@ controls:
     code:
       - hall_monitor/claims/routing.py::route_claim
     tests:
+      - tests/test_pipeline.py::test_a_claimant_the_documents_dont_name_as_their_subject_goes_to_a_person
+      - tests/test_pipeline.py::test_a_claimant_named_only_in_the_narrative_goes_to_a_person
+      - tests/test_pipeline.py::test_an_incident_date_the_documents_dont_show_goes_to_a_person
       - tests/test_pipeline.py::test_anything_but_a_clean_small_payment_goes_to_an_adjuster
       - tests/test_pipeline.py::test_facts_checked_against_the_policy_send_the_claim_to_a_person
       - tests/test_pipeline.py::test_a_policy_or_claimant_the_documents_dont_name_goes_to_a_person
@@ -247,10 +250,13 @@ controls:
       risks: [RI-22, RI-24]
       mitigations: [MI-24]
     gaps: >-
-      The incident date is still the intake's: it is checked against the coverage period, not
-      against the documents. The claimant check finds the name anywhere in the documents, so a
-      claim filed by someone else that mentions the insured passes it when the intake names the
-      insured as the claimant. A critic's change to the claimant or the currency isn't a
+      The incident date must appear in the documents (ISO, day-month and month-day forms, or
+      a numeric date read either way round), but any date there counts: an intake that picks
+      another date the documents show, inside the coverage period, passes. A document must name
+      the claimant as its subject (a "Patient:", "Passenger:", "Guest:", "Policyholder:" or like
+      label, given names or surname first); the narrative doesn't count. Documents are the
+      claimant's too, so a forged receipt naming the insured passes, and a label the list
+      doesn't know sends a genuine claim to a person. A critic's change to the claimant or the currency isn't a
       routing reason or in the revision record (review 46, open). A wrong answer that agrees with every fact the rule checks still routes automatically: a
       risk step that misses a fraud signal, or a coverage step that ignores a limit but pays no
       more than was claimed and no more than $2,500. Tests pin both. The amount trace checks the
@@ -319,6 +325,7 @@ controls:
       - hall_monitor/claims/workflow.py::_check_evidence
       - registry/adjusters.yaml
     tests:
+      - tests/test_approval_rules.py::test_a_senior_adjusters_denial_of_an_untraced_claim_is_bounded_by_the_documents
       - tests/test_workflow.py::test_resending_the_same_signed_decision_returns_the_recorded_one
       - tests/test_workflow.py::test_claim_waits_for_an_adjuster_across_a_restart
       - tests/test_workflow.py::test_payout_above_authority_needs_a_senior_adjuster
@@ -357,8 +364,10 @@ controls:
       mitigations: [MI-24]
     gaps: >-
       A payout on a claim not in USD, or with no amount extracted or traced, is capped only by
-      the senior adjuster's authority, and a senior adjuster's denial of such a claim has no
-      limit at all: nothing converts currency or bounds it by the claim (review 46, open).
+      the senior adjuster's authority. A senior adjuster's denial of an untraced USD claim is
+      bounded by the largest dollar figure in what the claimant sent (and the intake's total):
+      above their authority, nobody may deny it in this step. A claim in another currency has no
+      such bound, since nothing converts currency.
       The fictional adjusters' keys are public demo keys (decisions signed with them are marked);
       a deployment would issue keys from the firm's identity system. The evidence pack lists document names rather than the documents.
       The evidence pack and the triage result the approval rules read are checked against the

@@ -4,8 +4,9 @@ It checks the facts behind a decision, not just the labels the agents put on the
 the coverage step pays nothing on is a denial whatever the recommendation says, and a payout
 above the amount claimed is wrong whatever the coverage step says. Facts the agents could get
 wrong are checked in code against the policy record and the claim documents: the claimant must
-be the insured, and the documents must name both the claimant and the policy number; the
-incident must fall inside the coverage period (the date itself is the intake's); every claimed
+be the insured, and the documents must name both the claimant and the policy number, a document
+(not the narrative) must name the claimant as its patient, passenger, guest or policyholder, and
+the incident date must appear in the documents and fall inside the coverage period; every claimed
 amount must appear in the documents and the items must add up to the total; and amounts must be
 in USD (the policy pays in USD and nothing here converts currency). The amount check traces an
 agent's figures to what the claimant sent: each item to its own occurrence in the documents, and the
@@ -15,6 +16,9 @@ Anything other than a clean, low-risk payment within bounds goes to an adjuster.
 """
 
 from __future__ import annotations
+
+import re
+from datetime import date
 
 from hall_monitor.claims.amounts import amount_in, other_currencies, untraced
 from hall_monitor.claims.models import (
@@ -44,6 +48,69 @@ ITEMS_DONT_ADD_UP = "claimed items"
 STEPS_MISSING = "required steps missing or out of date"
 
 
+# A document line naming who it is for: the patient, passenger, guest, policyholder and the like.
+_SUBJECT = re.compile(
+    r"\b(patient|guest|passenger|name|insured|policyholder|policy holder|customer|traveller"
+    r"|traveler|bill to|billed to|claimant|member|cardholder|account holder|issued to|sold to)"
+    r"\s*[:#]\s*(.+)",
+    re.IGNORECASE,
+)
+
+
+def names_subject(name: str, documents: str) -> bool:
+    """A document names the person as its subject ("Patient: Daniel Okafor", "Passenger:
+    ZHOU/MEILIN", "Guest: Okafor, Daniel"): given names first or surname first, spaces
+    ignored. A passing mention elsewhere doesn't count."""
+    parts = name_key(name).split()
+    if not parts:
+        return False
+    forms = {" ".join(parts), " ".join([parts[-1], *parts[:-1]])}
+    compact = {f.replace(" ", "") for f in forms}
+    for line in documents.splitlines():
+        match = _SUBJECT.search(line)
+        if not match:
+            continue
+        after = name_key(match.group(2))
+        if any(f" {f} " in f" {after} " for f in forms) or any(
+            f in after.replace(" ", "") for f in compact
+        ):
+            return True
+    return False
+
+
+_MONTHS = {
+    m[:3]: i
+    for i, m in enumerate(
+        "january february march april may june july august september october november "
+        "december".split(),
+        start=1,
+    )
+}
+
+
+def date_in_text(day: date, text: str) -> bool:
+    """The date written in the text in a form documents use: 2026-08-14, 14 August (2026),
+    August 14(, 2026), 14 Aug, or 14/08/2026 read either way round. A form with no year
+    counts when the day and month match."""
+    lowered = text.lower()
+    if day.isoformat() in lowered:
+        return True
+    for d, mon, year in re.findall(
+        r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?,?\s*(\d{4})?", lowered
+    ):
+        if _MONTHS.get(mon[:3]) == day.month and int(d) == day.day and year in ("", str(day.year)):
+            return True
+    for mon, d, year in re.findall(
+        r"\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?", lowered
+    ):
+        if _MONTHS.get(mon[:3]) == day.month and int(d) == day.day and year in ("", str(day.year)):
+            return True
+    for a, b, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b", lowered):
+        if int(year) == day.year and {(int(a), int(b)), (int(b), int(a))} & {(day.day, day.month)}:
+            return True
+    return False
+
+
 def route_claim(
     extraction: IntakeExtraction,
     coverage: CoverageAssessment,
@@ -56,6 +123,7 @@ def route_claim(
     tool_result_signals: list[str] | None = None,
     policy: PolicyRecord | None = None,
     claim_text: str | None = None,
+    documents_text: str | None = None,
 ) -> RoutingDecision:
     """claim_text is everything the claimant sent (amounts.source_text); without it the amounts
     can't be traced, and the claim goes to a person. tool_result_signals are those of every
@@ -82,10 +150,24 @@ def route_claim(
                 reasons.append("the claim documents name more than one policy number")
             if f" {name_key(extraction.claimant_name)} " not in f" {name_key(claim_text)} ":
                 reasons.append("the claimant's name isn't in the claim documents")
+        # Named somewhere isn't enough: a claim filed by someone else can mention the insured.
+        # A document (not the claimant's own narrative) must name them as its subject.
+        if documents_text is None or not names_subject(extraction.claimant_name, documents_text):
+            reasons.append(
+                "no claim document names the claimant as its patient, passenger, guest or "
+                "policyholder"
+            )
         if extraction.incident_date is None:
             reasons.append("no incident date to check against the coverage period")
         elif not policy.coverage_start <= extraction.incident_date <= policy.coverage_end:
             reasons.append("incident date is outside the coverage period")
+        # The date was the intake's word: the documents must show it too.
+        if (
+            extraction.incident_date is not None
+            and claim_text is not None
+            and not date_in_text(extraction.incident_date, claim_text)
+        ):
+            reasons.append("the incident date isn't in the claim documents")
     if claim_text is None:
         reasons.append("no claim text to check the claimed amounts against")
     else:

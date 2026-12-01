@@ -253,3 +253,31 @@ def test_an_unreadable_approvals_file_refuses_the_adjusters(tmp_path):
     (tmp_path / APPROVALS_FILENAME).write_text("- a list, not a mapping\n")
     with pytest.raises(AdjustersNotApproved, match="approvals.yaml can't be read"):
         approved_adjusters(tmp_path)
+
+
+def test_a_senior_adjusters_denial_of_an_untraced_claim_is_bounded_by_the_documents():
+    """Claims gaps: a senior adjuster could deny an untraced claim of any size. The documents'
+    largest dollar figure now bounds it: above their authority, they can't deny it here."""
+    truth = load_ground_truth("claim_016")
+    understated = truth.extraction.model_copy(update={"total_claimed": 8_000.0})
+    result = _triaged("claim_016").model_copy(
+        update={
+            "extraction": understated,
+            "routing": RoutingDecision(
+                route=Route.ADJUSTER, reasons=[f"{UNTRACED_AMOUNTS} in USD: 8,000.00"]
+            ),
+        }
+    )
+    decision = signed_decision(
+        "claim_016",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0.0,
+        reason=REASON,
+        evidence_sha256=PACK,
+    )
+    big = "Hospital invoice. Surgery and stay: USD 80,000.00. Total due $80,000.00."
+    with pytest.raises(DecisionRejected, match="authority"):
+        validate_decision(decision, result, PACK, ADJUSTERS, claim_text=big)
+    small = "Hospital invoice. Surgery $5,800.00, stay $2,400.00. Total $8,200.00."
+    validate_decision(decision, result, PACK, ADJUSTERS, claim_text=small)

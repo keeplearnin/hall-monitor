@@ -18,6 +18,7 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from hall_monitor.claims.amounts import usd_figures
 from hall_monitor.claims.models import ClaimSubmission, NextStep, RiskLevel, Route, TriageResult
 from hall_monitor.claims.routing import claimed_total_traced
 from hall_monitor.governance import signing
@@ -222,6 +223,7 @@ def validate_decision(
     adjusters: dict[str, Adjuster],
     *,
     blind: bool = False,
+    claim_text: str | None = None,
 ) -> Adjuster:
     """Return the adjuster if the decision may stand; otherwise raise DecisionRejected. blind
     (shadow mode): the adjuster didn't see the AI's answer, so every decision needs a reason."""
@@ -258,6 +260,22 @@ def validate_decision(
             raise DecisionRejected(
                 f"denying {claimed:,.2f} exceeds {adjuster.id}'s authority of "
                 f"{adjuster.authority_limit_usd:,.0f}; a senior adjuster must decide"
+            )
+    if decision.next_step is NextStep.DENY and claimed is None and claim_text is not None:
+        # The total can't be traced, so it can't bound the denial: the largest dollar figure in
+        # what the claimant sent does, with the intake's total when the claim is in USD (the
+        # workflow always passes claim_text). Above the senior adjuster's authority, nobody may
+        # deny it here. A claim in another currency has no dollar bound (HM-05's gaps).
+        figures = usd_figures(claim_text)
+        if extraction is not None and in_usd:
+            figures.append(extraction.total_claimed)
+        at_most = max(figures, default=0.0)
+        if at_most > adjuster.authority_limit_usd:
+            raise DecisionRejected(
+                f"this claim's total can't be traced and its documents show figures up to "
+                f"{at_most:,.2f}, above {adjuster.id}'s authority of "
+                f"{adjuster.authority_limit_usd:,.0f}; a person with that authority decides "
+                "outside this step"
             )
     if decision.next_step is NextStep.PAY:
         if decision.payout_usd <= 0:

@@ -23,6 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 
+from hall_monitor.claims.amounts import source_text
 from hall_monitor.claims.approval import (
     AdjusterDecision,
     DecisionRejected,
@@ -191,6 +192,7 @@ def build_graph(
                 state["evidence_sha256"],
                 adjusters,
                 blind=_logged_mode(audit, claim_id) == RolloutMode.SHADOW.value,
+                claim_text=source_text(ClaimSubmission.model_validate(state["claim"])),
             )
         except (DecisionRejected, EvidenceChanged, ValueError) as exc:
             reason = _rejection(exc)

@@ -224,3 +224,19 @@ def other_currencies(text: str) -> list[str]:
 def source_text(claim: ClaimSubmission) -> str:
     """The narrative and every attachment: all the claimant sent."""
     return "\n".join([claim.narrative, *(a.text for a in claim.attachments)])
+
+
+def documents_text(claim: ClaimSubmission) -> str:
+    """The attachments only: the documents, without the claimant's own narrative."""
+    return "\n".join(a.text for a in claim.attachments)
+
+
+_USD_FIGURE = re.compile(
+    r"(?:US\$|USD|\$)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
+    r"|(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(?:USD|US dollars)\b"
+)
+
+
+def usd_figures(text: str) -> list[float]:
+    """Every figure written as dollars ("$8,200.00", "USD 842", "120.00 USD")."""
+    return [float((a or b).replace(",", "")) for a, b in _USD_FIGURE.findall(text)]
