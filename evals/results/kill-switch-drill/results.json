@@ -1,8 +1,8 @@
 {
   "meta": {
-    "run_at": "2026-12-01 20:04 UTC",
-    "git_commit": "d43aa37b59fa3fe9c1defa952113a89cbd14e105",
-    "git_dirty": true,
+    "run_at": "2026-12-01 20:25 UTC",
+    "git_commit": "da5537054cd6e2b96f001a8bbe0bce2a9de49057",
+    "git_dirty": false,
     "mode": "scripted-latency",
     "latency_s": 0.05,
     "trials": 20,
@@ -58,9 +58,9 @@
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.0346,
-        "p95": 0.0547,
-        "max": 0.1623
+        "median": 0.0371,
+        "p95": 0.0541,
+        "max": 0.1655
       }
     },
     {
@@ -79,9 +79,9 @@
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.0262,
-        "p95": 0.0518,
-        "max": 0.0619
+        "median": 0.026,
+        "p95": 0.0521,
+        "max": 0.0631
       }
     },
     {
@@ -100,9 +100,9 @@
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.034,
-        "p95": 0.0498,
-        "max": 0.05
+        "median": 0.0358,
+        "p95": 0.0527,
+        "max": 0.0536
       }
     },
     {
@@ -121,9 +121,9 @@
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.024,
-        "p95": 0.0512,
-        "max": 0.0576
+        "median": 0.0242,
+        "p95": 0.0575,
+        "max": 0.0582
       }
     }
   ],
@@ -138,7 +138,7 @@
     "specialist_stops_after_it_answered": 23,
     "calls_after_stop_on_used_agent": 0,
     "max_other_agents_calls_after_stop": 0,
-    "max_time_to_stop_s": 0.1623,
+    "max_time_to_stop_s": 0.1655,
     "latency_s": 0.05
   }
 }
