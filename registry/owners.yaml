@@ -8,12 +8,6 @@ owners:
   - id: own-302
     name: Sam Lindqvist
     role: Fraud analytics lead
-  - id: own-401
-    name: Priya Natarajan
-    role: HR leave operations lead
   - id: own-501
     name: Morgan Adeyemi
     role: Complaint desk lead (simulated company)
-  - id: own-601
-    name: Dana Whitfield
-    role: Channel marketing operations lead (simulated vendor)

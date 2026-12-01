@@ -125,11 +125,14 @@ def evidence_body(pack: dict) -> str:
 
 
 TRIGGERS = tuple(_TRIGGER_SQL)
-# Entries that point at stored evidence: a claim's pack, a leave request's (hr/signoff.py), and
-# a never-sent draft (complaints/drafts.py).
-EVIDENCE_EVENTS = ("evidence_pack", "leave_evidence", "draft_stored")
-# Entries that point at a stored signed record by a keyed hash of its SHA-256 (decision_hmac):
-# an HR leave decision (hr/signoff.decide). verify finds the record by that hash.
+# Entries that point at stored evidence: a claim's pack, a never-sent draft
+# (complaints/drafts.py), and, in a log written before the HR leave example was retired
+# (2026-12-01), a leave request's pack. Nothing writes that one now; verify still checks it, so
+# an old log's packs can't be changed unnoticed (review 52).
+EVIDENCE_EVENTS = ("evidence_pack", "draft_stored", "leave_evidence")
+# Entries that point at a stored signed record by a keyed hash of its SHA-256 (decision_hmac),
+# which verify finds by that hash: the retired HR example's signed leave decisions, in logs
+# written before 2026-12-01. Kept for the same reason.
 RECORD_EVENTS = ("leave_decision",)
 
 

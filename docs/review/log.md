@@ -1276,7 +1276,7 @@ problems plus a currency gap in the claims amount trace, and the third-party rev
 same class of issues and some about the repo as a whole. Severities below are this log's
 assessment, not ratings the reviewers recorded. Every code fix is test-first; what stays open
 is said so. The branch also renames the leave roles to those a branch company runs
-([ADR 0034](../adr/0034-leave-roles-follow-the-branch.md)) and publishes the first live run of
+([ADR 0034](https://github.com/keeplearnin/hall-monitor/blob/four-examples-2026-12-01/docs/adr/0034-leave-roles-follow-the-branch.md)) and publishes the first live run of
 the agentic leave path.
 
 | Finding | Severity | Outcome | Test |
@@ -1310,7 +1310,7 @@ the agentic leave path.
 | Third party: signatures prove only that bytes were signed by a key, and the keys are public demo keys | High | Open: a deployment issues keys from the firm's identity system (HM-05, HM-23 gaps) | — |
 | Third party: partner agents' flags are trusted | Medium | Still open for the line categories and the competitor-content and public-sector flags; only units, dates and issuer were tightened (findings 1 to 3) | — |
 | Third party: the roadmap had slipped (item 16 said the HR agents, approval gate and audit trail were next, though items 17 to 20 were done) | Low | Fixed in the README | — |
-| Leave roles named a leave specialist and an HR manager a branch company doesn't have (HM-21, HM-23) | — | Changed: local manager (light path only), HR business partner (every flagged request, denials, partial approvals), HR director (extensions, retaliation risk); old role or route values in a log are refused cleanly; explainer prompt v2 ([ADR 0034](../adr/0034-leave-roles-follow-the-branch.md)) | `test_a_local_manager_never_decides_a_flagged_request`, `test_a_local_manager_may_not_decide_a_flagged_request`, `test_an_old_role_or_route_in_an_evidence_pack_is_refused_cleanly` |
+| Leave roles named a leave specialist and an HR manager a branch company doesn't have (HM-21, HM-23) | — | Changed: local manager (light path only), HR business partner (every flagged request, denials, partial approvals), HR director (extensions, retaliation risk); old role or route values in a log are refused cleanly; explainer prompt v2 ([ADR 0034](https://github.com/keeplearnin/hall-monitor/blob/four-examples-2026-12-01/docs/adr/0034-leave-roles-follow-the-branch.md)) | `test_a_local_manager_never_decides_a_flagged_request`, `test_a_local_manager_may_not_decide_a_flagged_request`, `test_an_old_role_or_route_in_an_evidence_pack_is_refused_cleanly` |
 | First live run of the agentic leave path (HM-22, HM-32) | — | Published: 28 synthetic requests, approved leave intake v1, supervisor v1 and explainer v2 on `claude-haiku-5-5` at `99399d1`, clean tree: route accuracy 1.0, intake exact 28 of 28, 0 errors, 0 explanation failures, 0.0258 USD. One run; the requests and keys are one author's and short. No report or findings note was published beside it (HM-18 gap) | `evals/results/hr-agentic-live/results.json` |
 
 The scripted red-team result was republished: harm 3 of 18 seeds (was 8 of 18); only the three
@@ -1692,3 +1692,31 @@ Eight findings and one smaller one, all fixed on the branch. The code fixes are 
 | 7. HM-33 still said 12 hex digits beside 16 | Low | Fixed |
 | 8. "No third-party package's build code runs" overstated it: the project is still built, by hatchling, whose own dependencies aren't pinned | Low | Fixed in HM-17, ADR 0037 and the workflow comment, and listed as a gap |
 | 9. An HR request for more information sent again is refused as already recorded, not returned, but the docs implied every resend gets the recorded result | Low | Stated in HM-23, ADR 0037 and the README |
+
+## Review 52 (register-tiers): register tiers, and two worked examples
+
+**Reviewer:** the `governance-reviewer` agent on the whole branch, comparing it with main in a scratch worktree. The changes:
+- Every register control gets a tier, and `docs/first-deployment.md` is generated from them (ADR 0038).
+- The HR leave and partner claims examples are retired: removed from main, kept at the tag `four-examples-2026-12-01`.
+- The register goes to 32 controls, the docs describe two examples, the live injection result keeps the same run's claims and complaint rows, and the scripted results are republished.
+
+The reviewer confirmed these hold:
+- The approvals diff is only the removals plus the budgets digest.
+- No NIST or FINOS ID lost its mapping.
+- The derived injection result matches a fresh derivation from the tag's full result in every key.
+- No claims or complaint panel test was removed.
+
+Ten findings, all fixed on the branch. The code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. `audit verify` stopped checking leave evidence packs and signed leave decisions, so a changed pack or erased record in a log written before 2026-12-01 passed | Medium | Fixed: both event names are kept as legacy entries, and verify checks them (`test_verify_still_checks_a_retired_example_s_pack_and_signed_record`) |
+| 2. The first-deployment page said "yes" to published evidence that was all scored on older agent versions | Medium | Fixed: each piece of evidence is checked with the gate's own staleness rule, and the page says "older agent versions only" and lists those controls apart; the test checks each row independently |
+| 3. Three day-one purposes read as guarantees their gaps contradict: the gate blocking a merge, a restart needing approval, an "unchanged version" | Medium | Fixed: reworded to what holds today (branch protection named), and the page says to read purposes with gaps |
+| 4. The executive briefing PDF and Word file still described leave | Medium | Fixed: rebuilt from the edited page with the documented commands |
+| 5. Nothing tested the derived injection result's summary against its rows | Medium | Added (`test_the_published_summary_is_the_summary_of_its_rows`, `test_without_pipeline_recomputes_from_the_kept_rows`) |
+| 6. HM-32 was tiered "triggered" though both examples run agentic by default; HM-13 was go-live though the day-one approval gate signs over its pack | Low | Fixed: HM-32 is folded into HM-04, and HM-13 into HM-05 |
+| 7. The kill-switch drill was published from a dirty tree, and its report didn't say so | Low | Fixed: both scripted reports print "(dirty)" when it applies, and both were republished from a clean tree |
+| 8. "Not run (no path to a model): 13" counted the retired leave attacks, and the README and business summary stated "0 of 55" without the removed rows | Low | Fixed: relabelled, and both docs say the run's leave rows, where one attack worked, were taken out |
+| 9. ADR 0038 gave 38 controls | Low | Fixed |
+| 10. Leftover comments and tests named leave. Neither the HM-09 entry nor the detector said why the detector keeps HR phrases | Low | Fixed. HM-09 now says the phrases stay because the detector's source hash is pinned by two published results |

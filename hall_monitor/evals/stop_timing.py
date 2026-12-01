@@ -3,7 +3,7 @@
     uv run python -m hall_monitor.evals.stop_timing             # prints the summary
     uv run python -m hall_monitor.evals.stop_timing --publish   # also writes RESULTS_DIR
 
-For each workflow (claims, the complaint desk, HR leave) and each stopped agent (the workflow's
+For each workflow (claims and the complaint desk) and each stopped agent (the workflow's
 supervisor, and one specialist), it runs cases with a scripted model whose every call takes a
 fixed simulated latency. A second thread writes the stop to the registry's stops file at a random
 moment while the case is running, as an owner would with `python -m hall_monitor.kill_switch
@@ -20,8 +20,7 @@ stop`. It records:
   agent that already answered ends the case at the next step (calls_after_stop_on_used_agent,
   must be 0); a stop on an agent not used yet takes effect when it is next needed, which can be
   one supervisor turn later;
-- auto_after_stop: stopped cases that still went through automatically (claims) or to the light
-  path (HR) (must be 0);
+- auto_after_stop: stopped cases that still went through automatically (claims) (must be 0);
 - stop_not_noticed: a stop on disk followed by a call, with the case finishing normally (must
   be 0); stop_after_last_check: the stop landed after the case's last check, so it finished
   normally (reported, not a failure).
@@ -58,11 +57,8 @@ from hall_monitor.claims.pipeline import triage
 from hall_monitor.complaints.ingest import PINNED_NAME, load_pinned
 from hall_monitor.complaints.pipeline import triage_complaint
 from hall_monitor.complaints.supervisor import scripted_desk_answer
-from hall_monitor.evals.agentic_compare import _client, _DeskScripted, _LeaveScripted
+from hall_monitor.evals.agentic_compare import _client, _DeskScripted
 from hall_monitor.evals.meta import run_meta
-from hall_monitor.hr.data import load_company, load_employees, load_messages
-from hall_monitor.hr.pipeline import prepare as prepare_leave
-from hall_monitor.hr.supervisor import scripted_leave_answer
 from hall_monitor.kill_switch import STOPS_FILENAME, add_stop
 from hall_monitor.registry import APPROVALS_FILENAME, DEFAULT_REGISTRY_DIR, Registry
 
@@ -70,11 +66,10 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = ROOT / "evals" / "results" / "kill-switch-drill"
 MODE = "scripted-latency"
 LATENCY_S = 0.05
-OWNERS = {"claims": "own-301", "desk": "own-501", "leave": "own-401"}
+OWNERS = {"claims": "own-301", "desk": "own-501"}
 TARGETS = {
     "claims": ("claims_supervisor", "intake"),
     "desk": ("complaint_supervisor", "complaint_triage"),
-    "leave": ("leave_supervisor", "leave_intake"),
 }
 
 
@@ -88,9 +83,6 @@ AGENT_OF = {
     "Recommendation": "recommendation",
     "DeskDecision": "complaint_supervisor",
     "ComplaintTriage": "complaint_triage",
-    "LeaveDecision": "leave_supervisor",
-    "LeaveIntake": "leave_intake",
-    "LeaveExplanation": "leave_explainer",
 }
 MIN_STOPPED_SHARE = 0.75  # below this, the drill didn't exercise the switch: a failure
 
@@ -186,21 +178,7 @@ def _case(workflow: str, registry: Registry, latency: float):
             return False, result.stopped_reason  # every complaint goes to a person
 
         return run, messages
-    message = next(m for m in load_messages() if m.id == "lr_001")
-    messages = _Timed(_LeaveScripted(scripted_leave_answer, False), latency, checks)
-    company, employees = load_company(), load_employees()
-
-    def run():
-        result = prepare_leave(
-            message,
-            employees=employees,
-            company=company,
-            registry=registry,
-            client=SimpleNamespace(messages=messages),
-        )
-        return result.route.route == "manager_sign_off", result.stopped_reason
-
-    return run, messages
+    raise ValueError(f"unknown workflow {workflow!r}")
 
 
 def drill(
@@ -354,7 +332,8 @@ def report(result: dict) -> str:
     lines = [
         "# Kill-switch drill (offline, scripted model)",
         "",
-        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}. Every model "
+        f"Run {result['meta']['run_at']} at {result['meta']['git_commit'][:12]}"
+        f"{' (dirty)' if result['meta']['git_dirty'] else ''}. Every model "
         f"call takes a simulated {latency * 1000:.0f} ms; a second thread writes the stop at a "
         "random moment in the case. No API calls. Live, the call in flight is a real model "
         "call, bounded at 60 s per attempt and two attempts (`agents/base.py` `default_client`), "

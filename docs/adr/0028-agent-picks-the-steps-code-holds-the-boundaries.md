@@ -1,6 +1,6 @@
 # ADR 0028: The agent picks the steps; code holds the boundaries
 
-- **Status:** Accepted (claims, the complaint desk and HR leave)
+- **Status:** Accepted (claims and the complaint desk; HR leave until it was retired on 2026-12-01)
 - **Control:** [HM-32](../controls.md#hm-32)
 
 ## Context
@@ -49,7 +49,7 @@ not used here. If a supervisor is ever given tools, its specialist calls should 
   checks its own on every model and tool call. The kill-switch drill
   (`evals/stop_timing.py`, [results](../../evals/results/kill-switch-drill/report.md)) found
   that the first version re-checked used agents only at routing, so a stopped specialist's case
-  ran on; fixed in all three workflows.
+  ran on; fixed in every workflow that ran agentic then.
 - **Final routing stays in code.** Finishing is a request. Code checks the required evidence
   (intake with a policy found, coverage, risk, the critic when it's on, and the
   recommendation, each computed on the latest inputs) and then runs the same `route_claim`, with
@@ -96,42 +96,13 @@ or hand off to specialist review. Code holds the rest:
 - **Logged:** each choice as `supervisor_step` in the complaint's scope, and the path on the
   routed entry, shown in the desk page's complaint table.
 
-## HR leave
+## HR leave (retired)
 
-The `leave_supervisor` (Haiku, no tools, health data only: it sees the leave-reason code)
-chooses among six actions: run the intake agent, ask for one independent re-check of the
-intake, run the rules (code), run the explanation agent, finish, or hand off to HR review.
-Every request is still for a person to sign, and code still names the route and the role.
-
-- **No shopping for an answer.** The rules always run on the first intake. A re-check is
-  allowed only before the rules run; if the two intakes disagree, `intake_disagreed` sends the
-  request to HR review. A re-check after the rules ran is refused.
-- **It can only add review.** A hand-off adds `supervisor_handed_off` and keeps the code's
-  reasons and role. A request routed before the rules ran (a finish or hand-off before them, a
-  refusal loop, a failure) gets `assessment_skipped`, whose role is HR director: without the
-  rules nobody knows which role they would name. The offline eval found that without this, 9 of
-  28 requests would have gone to the least senior role (then a leave specialist) where the rules
-  name a more senior one. The fixed path gives a request whose intake failed to an HR business
-  partner (`pipeline_stopped`); since [ADR 0034](0034-leave-roles-follow-the-branch.md) no
-  reason names the local manager, so that request no longer goes to the least senior role, but
-  only the agentic path escalates a request the rules never ran on to a director.
-- **The note stays advisory.** Finishing without it keeps the route and says why; a failed note
-  is recorded, never a stop.
-- **Refusals, budgets (8 steps, 0.02 USD, 120 s, an unpriced cost) and the kill switch** send
-  the request to HR review as `supervisor_failed`; an intake failure is `pipeline_stopped`.
-  Only an intake-call failure before any intake answered leaves the request with no evidence
-  pack, to be prepared again, as on the fixed path. Every ending the supervisor chose and every
-  failure of the supervisor stores the pack, so a hand-off or a broken supervisor never keeps a
-  request from HR (review 25 found a hand-off before intake left the request unsignable).
-- **The note's agent is advisory at finish too:** a stop on the explanation agent after it
-  answered drops the note and keeps the route.
-- **The person signing sees how it was prepared:** the evidence pack holds the mode, the
-  supervisor's path and, when two intakes disagreed, the re-check's intake to compare.
-- **Interrupted runs** (a killed process) leave the request "being prepared", with no pack, as
-  on the fixed path; preparing it again draws a new intake. Only someone who can kill the
-  process can do that, and the log shows both attempts.
-- **Logged:** each choice as `supervisor_step` in the request's scope, and the mode and path on
-  `leave_prepared`, shown in the panel's case trace.
+The HR leave example ran a leave supervisor under the same rules until it was retired on
+2026-12-01: the rules always ran on the first intake, a re-check or hand-off could only add
+review, and a request routed before the rules ran went to the most senior role. Its section of
+this record, and its code, are at the tag
+[`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01).
 
 ## Where determinism was traded away
 
@@ -146,8 +117,6 @@ Every request is still for a person to sign, and code still names the route and 
 - **On the desk**, a live supervisor may ask for re-checks (more cost, and a disagreement sends
   the complaint to specialist review) or hand off; it can't give a complaint less review than
   the fixed order did, which the offline eval checks on all 500 pinned complaints.
-- **On HR leave**, a live supervisor may re-check the intake or hand off; a disagreement or an
-  early end sends the request to HR review, at the most senior role if the rules never ran.
 - **What stays deterministic** is everything that decides an outcome: preconditions, budgets,
   the required-evidence check, routing and the audit record.
 
@@ -167,7 +136,8 @@ Every request is still for a person to sign, and code still names the route and 
 
 The claims workflow runs agentic by default (the workflow, the CLI, the drills and the panel's
 demo data), and so does the complaint desk (its CLI, evals, the red-team arena and the demo
-data), and so does HR leave (its CLI, evals, the submission form and the demo data); the
+data); the
 offline fakes, drills, arena and scripted stand-ins answer the supervisors with the
 old order as a scripted policy. Published live eval results were scored on the fixed path with earlier agent versions;
-no live run of any supervisor has been made, so their choices are unmeasured.
+no live accuracy run of either supervisor has been made (they ran live only in the injection
+eval), so their choices are unmeasured.

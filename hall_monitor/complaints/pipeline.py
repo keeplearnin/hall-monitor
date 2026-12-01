@@ -13,8 +13,9 @@ the complaint to specialist review with the reason agent_failed, and never inven
 A draft that promises an outcome, contact or a deadline, or carries any way to reach someone, is
 not kept; the log records why.
 
-Audit entries are scoped "cfpb-<complaint id>", so they can't collide with claims or leave
-requests. They carry IDs, hashes, codes and costs; never the summary or the draft's text.
+Audit entries are scoped "cfpb-<complaint id>", so they can't collide with claims (or, in
+a log written before 2026-12-01, the retired leave example's requests). They carry IDs,
+hashes, codes and costs; never the summary or the draft's text.
 """
 
 from __future__ import annotations

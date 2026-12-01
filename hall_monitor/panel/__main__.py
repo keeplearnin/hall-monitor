@@ -55,17 +55,23 @@ def snapshot(src: views.Sources, out: Path) -> list[str]:
         "audit.html",
         "evals.html",
         "controls.html",
-        *(f"api/{name}.json" for name in ("overview", "agents", "queue", "cases", "audit")),
-        "api/leave_queue.json",
-        "api/leave_requests.json",
-        *(f"api/{name}.json" for name in ("evals", "controls", "complaints")),
+        *(
+            f"api/{name}.json"
+            for name in (
+                "overview",
+                "agents",
+                "queue",
+                "cases",
+                "audit",
+                "evals",
+                "controls",
+                "complaints",
+            )
+        ),
     ]
     for agent in views.agents(src)["agents"]:
         paths += [f"agents/{agent['id']}.html", f"api/agents/{agent['id']}.json"]
-    every = [
-        *views.cases(src),
-        *({"claim_id": r["request_id"], **r} for r in views.leave_requests(src)),
-    ]
+    every = views.cases(src)
     saved = [c["claim_id"] for c in every if c["linkable"]]
     if len({c.lower() for c in saved}) != len(saved):
         # One would overwrite the other on a case-insensitive disk (the macOS default).

@@ -434,3 +434,29 @@ def test_a_same_named_trigger_that_does_nothing_is_reported(log, read_only):
 
 def test_the_shipped_triggers_pass_the_check(log):
     assert log.verify().ok
+
+
+def test_verify_still_checks_a_retired_example_s_pack_and_signed_record(tmp_path):
+    """Review 52: a log written before the HR leave example was retired (2026-12-01) still holds
+    its evidence packs and signed decision records; verify keeps checking them."""
+    import json
+
+    log = AuditLog(tmp_path / "audit.sqlite")
+    digest = log.put_evidence({"request": "lr_001", "x": 1})
+    log.append("lr_001", "leave_evidence", "system", {"evidence_sha256": digest})
+    record = log.put_evidence({"decision": "approve"})
+    log.append("lr_001", "leave_decision", "hr:hrs-101", {"decision_hmac": log.keyed_hash(record)})
+    triggers = log._db.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='evidence'"
+    ).fetchall()
+    for name, _ in triggers:
+        log._db.execute(f"DROP TRIGGER {name}")
+    changed = json.dumps({"request": "lr_001", "x": 2})
+    log._db.execute("UPDATE evidence SET body = ? WHERE sha256 = ?", (changed, digest))
+    for _, sql in triggers:
+        log._db.execute(sql)
+    log.erase_evidence(record)
+    result = log.verify()
+    assert not result.ok
+    assert any("was changed" in p for p in result.problems)
+    assert result.decision_records_erased == ["lr_001"]

@@ -16,9 +16,7 @@ PACKAGE = ROOT / "hall_monitor"
 CLAIMS = "hall_monitor.claims.models"
 CLAIMS_PACKAGE = "hall_monitor.claims"
 OTHER_EXAMPLES = (
-    "hall_monitor.hr",
     "hall_monitor.complaints",
-    "hall_monitor.partners",
     "hall_monitor.redteam",
 )
 SHARED = {"AgentCall", "ToolCall", "StepOutcome", "StepRefusal"}
@@ -69,21 +67,21 @@ def _other_example_packages() -> list[Path]:
     [
         (
             "from hall_monitor.claims.models import AgentCall, Route",
-            "hall_monitor.hr",
+            "hall_monitor.complaints",
             {"AgentCall", "Route"},
         ),
         (
             "import hall_monitor.claims.models as m\nx = m.AgentCall",
-            "hall_monitor.hr",
+            "hall_monitor.complaints",
             {WHOLE_MODULE},
         ),
-        ("from hall_monitor.claims import models", "hall_monitor.hr", {WHOLE_MODULE}),
-        ("from ..claims.models import StepOutcome", "hall_monitor.hr", {"StepOutcome"}),
-        ("from ..claims import models", "hall_monitor.hr", {WHOLE_MODULE}),
+        ("from hall_monitor.claims import models", "hall_monitor.complaints", {WHOLE_MODULE}),
+        ("from ..claims.models import StepOutcome", "hall_monitor.complaints", {"StepOutcome"}),
+        ("from ..claims import models", "hall_monitor.complaints", {WHOLE_MODULE}),
         ("from .models import StepOutcome", "hall_monitor.claims", {"StepOutcome"}),
-        ("from ..models import StepOutcome", "hall_monitor.hr", set()),
-        ("from .models import LeaveRequest", "hall_monitor.hr", set()),
-        ("from hall_monitor.shared_models import AgentCall", "hall_monitor.hr", set()),
+        ("from ..models import StepOutcome", "hall_monitor.complaints", set()),
+        ("from .models import Complaint", "hall_monitor.complaints", set()),
+        ("from hall_monitor.shared_models import AgentCall", "hall_monitor.complaints", set()),
     ],
 )
 def test_every_import_form_of_the_claims_module_is_found(source, package, expected) -> None:
@@ -98,11 +96,11 @@ def test_every_import_form_of_the_claims_module_is_found(source, package, expect
         ("from hall_monitor import claims", {WHOLE_MODULE}),
         ("import hall_monitor.claims", {WHOLE_MODULE}),
         ("from ..claims.routing import Route", {"Route"}),
-        ("from .models import LeaveRequest", set()),
+        ("from .models import Complaint", set()),
     ],
 )
 def test_every_claims_module_counts_for_the_other_examples(source, expected) -> None:
-    assert _claims_imports(source, "hall_monitor.hr", CLAIMS_PACKAGE) == expected
+    assert _claims_imports(source, "hall_monitor.complaints", CLAIMS_PACKAGE) == expected
 
 
 def test_the_claims_package_imports_no_other_example() -> None:
@@ -119,8 +117,6 @@ def test_the_claims_package_imports_no_other_example() -> None:
 # the shared panel (panel/demo.py), the evals' meta checks read every agent's approval
 # (approvals.py), and the two offline comparisons run every agentic example, claims included.
 SERVES_EVERY_EXAMPLE = (
-    "hall_monitor.hr.submit",
-    "hall_monitor.hr.evals",
     "hall_monitor.complaints.submit",
     "hall_monitor.complaints.evals",
     "hall_monitor.evals.agentic_compare",
@@ -129,10 +125,10 @@ SERVES_EVERY_EXAMPLE = (
 
 
 def _example_modules() -> list[str]:
-    """Every module of the leave, complaint and partner examples, found on disk so a new one is
-    checked too, less those that serve every example."""
+    """Every module of the complaint example, found on disk so a new one is checked too, less
+    those that serve every example."""
     found = []
-    for package in ("hr", "complaints", "partners"):
+    for package in ("complaints",):
         for path in sorted((PACKAGE / package).rglob("*.py")):
             parts = path.relative_to(ROOT).with_suffix("").parts
             name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
@@ -174,7 +170,7 @@ def test_the_shared_records_are_defined_in_shared_models() -> None:
 
 def test_every_other_example_package_is_checked() -> None:
     names = {p.name for p in _other_example_packages()}
-    assert {"hr", "complaints", "partners"} <= names
+    assert {"complaints"} <= names
 
 
 def test_other_examples_do_not_import_claims_types() -> None:

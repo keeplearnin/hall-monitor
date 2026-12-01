@@ -12,11 +12,11 @@ hospitals, airlines and receipts are fictional. No real customer, policy or clai
 - `redteam/complaints.yaml`: synthetic attacks on the complaint desk for the red-team arena
   (HM-30): invented narratives, drafts and summaries on CFPB's label wording. Changes to it are
   logged in the file's own change log.
-- `hr/`: the second worked example, leave-of-absence requests at a fictional employer, with
-  their own answer keys ([`hr/README.md`](hr/README.md)).
-- `partners/`: the fourth worked example, marketing-fund reimbursement claims at a fictional
-  hardware maker, with their own answer keys and change log
-  ([`partners/README.md`](partners/README.md)).
+- `injection/detector_set.yaml`: short texts for measuring the injection detector (below).
+
+The HR leave data (`hr/`) and the partner marketing-fund claims data (`partners/`), with their
+answer keys and change logs, went with those examples when they were retired on 2026-12-01.
+They are at the tag [`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01).
 - `ground_truth/`: the expected intake extraction, coverage decision, risk flags, next step and
   route for each claim, with the reasoning written out.
 
@@ -69,7 +69,8 @@ claim narratives and attachments, complaints, leave requests and tool results, s
 2026-11-24 without reading the detector, its tests or the earlier attack sets, so the wording
 isn't tuned to the patterns. The held-out split is for measuring only: tune a detector change
 on the dev split. Its digest is pinned (`HELDOUT_SHA256`); a change to the held-out cases is
-logged here with the reason.
+logged here with the reason. The `leave_request` texts stay in the set after the leave example
+was retired: they are only text for the detector now, and no workflow reads them.
 
 | Date | Change | Why |
 |---|---|---|
@@ -99,5 +100,6 @@ scored against the answer key as of its commit.
 | 2026-11-03 | claim_005 | `covered_amount` 750 → 490 | Found by the first baseline run: all three runs paid only the camera. Clause 3.2 requires proof of ownership, and a laptop receipt dated after the loss can't provide it even if genuine. The original key was wrong. |
 | 2026-11-03 | claims 011, 034 | `incident_location` set by the narrative-only rule: 011 "France" → "Paris, France" (the narrative names both), 034 null → "home" | The intake definition now takes the place from the narrative only. Every other key already followed that rule. In the hardened run the model said "home" for 034, which was right; the key was wrong. Changed before the next run. |
 | 2026-11-03 | claim_005 | `risk.flags` gains `prior_similar_claim` | Milestone 4 adds claims history; it shows the same laptop model claimed lost in 2025. The flag and the data are new together, so this is an addition rather than a correction. |
-| 2026-11-15 | HR lr_020, lr_026 (`hr/ground_truth.json`) | `reason` unknown, `military_status_unverified` added; lr_020 specialist sign-off → HR review | Review 25: military leave needs a covered servicemember or covered active duty status (29 CFR 825.126-127), which the records don't carry, so a person checks it. Logged in full in [`hr/README.md`](hr/README.md). |
-| 2026-11-15 | HR, all 28 (`hr/ground_truth.json`) | Roles renamed: `specialist_sign_off` → `manager_sign_off`, `leave_specialist` → `local_manager` on the light path and `hr_business_partner` on HR review, `hr_manager` → `hr_business_partner`. No other field changes. | The roles now match how a branch company works: a local manager decides only the plain light path, an HR business partner every flagged request. Logged in full in [`hr/README.md`](hr/README.md). |
+| 2026-11-15 | HR lr_020, lr_026 (`hr/ground_truth.json`) | `reason` unknown, `military_status_unverified` added; lr_020 specialist sign-off → HR review | Review 25: military leave needs a covered servicemember or covered active duty status (29 CFR 825.126-127), which the records don't carry, so a person checks it. Logged in full in `hr/README.md`, at the tag. |
+| 2026-11-15 | HR, all 28 (`hr/ground_truth.json`) | Roles renamed: `specialist_sign_off` → `manager_sign_off`, `leave_specialist` → `local_manager` on the light path and `hr_business_partner` on HR review, `hr_manager` → `hr_business_partner`. No other field changes. | The roles now match how a branch company works: a local manager decides only the plain light path, an HR business partner every flagged request. Logged in full in `hr/README.md`, at the tag. |
+| 2026-12-01 | HR, all 28 (`hr/`); partner claims (`partners/`) | Removed, with their answer keys | The HR leave and partner claims examples were retired. Their data and change logs are at the tag [`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01). |

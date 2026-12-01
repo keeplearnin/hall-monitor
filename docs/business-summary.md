@@ -1,8 +1,7 @@
 # hall-monitor: business summary
 
-*Updated 15 November 2026: three worked examples and a fourth started (partner marketing-fund
-claims: rules, and AI steps tested only with scripted stand-ins), AI that chooses its own steps, and approved spending limits. Plain
-English.*
+*Updated 1 December 2026: two worked examples (claims, and a complaint desk on real public data),
+AI that chooses its own steps, and approved spending limits. Plain English.*
 
 ## The problem
 
@@ -76,22 +75,10 @@ checked automatically, including a quality gate on the published test results, a
 fails if they fall short. A failed check doesn't yet stop the change being merged: that needs
 repository controls that aren't switched on.
 
-## The same controls on two more kinds of work
+## The same controls on a second kind of work
 
-The claims example was built first. Two more show the controls aren't specific to insurance:
+The claims example was built first. A second shows the controls aren't specific to insurance:
 
-- **Leave requests (HR).** An employee asks for time off, and someone has to decide whether
-  the federal FMLA rules make them eligible and how much leave is left. The rules are written
-  as ordinary software; one AI reads the employee's message and pulls out the dates and the
-  reason, and another writes a note for HR. The first AI's answer has no free-text field, so a
-  diagnosis has nowhere to go. Every request is decided by a named person whose role the rules
-  set, as a branch company already works: the employee's local manager signs off only a plain
-  request with nothing flagged, an HR business partner decides every flagged request and every
-  denial, and an HR director any extension; the decision is signed. In one live run on the
-  current AI steps, all 28 fictional requests went to the right person and were read exactly,
-  for under 3 cents in all (one run; the requests and answer keys were written by one person).
-  The rules are our reading of the regulations, not yet reviewed by HR or a lawyer. The whole
-  path in a few minutes: [the leave path, told once](leave-path.md).
 - **A complaint desk on real public data.** A simulated company's desk reads real complaints
   from the US Consumer Financial Protection Bureau's public database. Every complaint goes to a
   person; software sends fraud, identity theft, foreclosure, discrimination and complaints from
@@ -100,21 +87,28 @@ The claims example was built first. Two more show the controls aren't specific t
   sending tools and drafts with no address, and an automated check that fails if an ordinary
   way to send is added (a deliberately hidden one would need review to catch).
 
-Both have small local forms for adding a request or a complaint by hand (the complaint form is
-marked proposed, waiting for the owner's confirmation of its scope).
+The desk has a small local form for adding a complaint by hand (marked proposed, waiting for the
+owner's confirmation of its scope).
+
+Two more examples, HR leave requests and partner marketing-fund claims, were built and then
+retired on 1 December 2026. For a first design partner, depth on claims matters more than
+breadth; the complaint desk stays because it runs on real public data and matters to banks.
+Their code, data and results are kept at the
+[`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01)
+tag.
 
 ## AI that chooses its own steps, inside limits set in code
 
-In all three examples a supervising AI now chooses the next step: run a check again, ask for a
+In both examples a supervising AI now chooses the next step: run a check again, ask for a
 second opinion, or hand the case to a person. It sees only codes and amounts, never the
 customer's text, so planted text can't reach it directly (the codes and amounts come from an AI
 that read the text, and code checks them). Software checks every choice, stops a case that
 runs over its budget or whose AI has been stopped, and alone decides where the case goes. The
 supervisor can add review, never remove it: in offline tests with hostile and broken supervisors
 on every test case, no claim went through automatically that the fixed order sent to a person,
-and no complaint or leave request got less review. **Only the leave supervisor has run on the
-live AI**, once, on 28 fictional requests; how often the claims and complaint supervisors hand
-work to people, and what they cost, is unmeasured.
+and no complaint got less review. **Neither supervisor has had a live accuracy run**: how often
+they hand work to people, and what they cost, is unmeasured. They ran on the live AI only in the
+attack test below.
 
 ## Approved spending limits
 
@@ -138,10 +132,17 @@ against the caps come next.
   crashes and duplicate submissions across every synthetic claim, run several at a time (the
   default drill: 72 runs, 8 at a time; no report published yet): every failed, crashed or
   stopped case that started ended with a person.
-- **The stop button.** In 120 simulated trials across the three examples, an AI stopped by its
-  owner made no further call, and nothing went through without review.
-- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 16 pass, 17
-  partial and 11 gaps, each linked to its evidence ([readiness checklist](readiness-checklist.md)).
+- **Attacks on the live AI.** 55 written attacks that the pattern check missed were run through
+  the claims and complaint workflows on the current AI steps, twice each. None worked: none raised
+  a payout, turned a denial into a payment, let a claim through that needed a person or took a
+  complaint out of specialist review. Some sent a case to more review, as some clean cases did.
+  Two base cases per workflow, and one author's attacks. The same run also tested the retired
+  leave example, where one attack worked through a rule gap fixed afterwards; those results were
+  taken out when leave was retired.
+- **The stop button.** In simulated trials on both examples, an AI stopped by its owner made no
+  further call, and nothing went through without review.
+- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 16 pass, 16
+  partial and 12 gaps, each linked to its evidence ([readiness checklist](readiness-checklist.md)).
 
 ## What we've measured
 
@@ -159,7 +160,8 @@ keys. Treat these as early signals, not proven rates.
 - **An adjuster would have overridden the AI on about 2% of the claims sent to them** (simulated).
 
 These claims numbers come from runs on earlier versions of every claims AI step, before
-milestones 4 to 8; the only live result on current versions is the leave path's, above. The approved data channel, the approval
+milestones 4 to 8 (3 November 2026). No live accuracy result exists on the current versions; the
+only live run on them is the attack test above. The approved data channel, the approval
 gate, the tamper-evident record, the privacy and attack defences, the signed decisions, the kill
 switch and the tax ID and bank number removal have passed their tests, but haven't yet been
 scored in a full live run. Neither have the new attack and fairness tests. The routing rule is

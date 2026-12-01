@@ -12,7 +12,7 @@
 
 ## Why this example
 
-The claims and HR examples run on synthetic data. A second worked example on public, real-time
+The claims example runs on synthetic data. A second worked example on public, real-time
 data shows the same controls holding up against input nobody wrote for them. The Consumer
 Financial Protection Bureau (CFPB) publishes its Consumer Complaint Database through a free,
 keyless, read-only API, updated daily, under CC0. It is financial services, the records are
@@ -186,7 +186,7 @@ The claims example must keep passing unchanged. The changes to shared code are:
 - No new data class (changed while building): a complaint is published, but it is still one
   person's account of their finances with a state and ZIP prefix, so the CFPB tool is declared
   as returning PII and financial data, and a complaint agent needs approval for both.
-- The panel gains a complaint desk page, read from the audit log alone, as the HR page is.
+- The panel gains a complaint desk page, read from the audit log alone.
 
 Everything else (hall pass, approvals, the hash-chained log, the kill switch, redaction, the
 injection scan, cost accounting, the eval gate) is used as it is.

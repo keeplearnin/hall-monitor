@@ -53,11 +53,19 @@ def test_relative_links_resolve(page):
             assert anchor in _headings(resolved), f"{target}: no anchor {anchor}"
 
 
+# ADRs retired with the HR leave and partner claims examples on 2026-12-01: their numbers stay
+# unused, and the index lists them, linking to the tag that keeps them.
+RETIRED_ADRS = {17, 18, 19, 20, 32, 33, 34}
+
+
 def test_adrs_are_numbered_in_order_and_indexed():
     numbers = [int(p.name[:4]) for p in ADRS]
-    assert numbers == list(range(1, len(ADRS) + 1))
+    assert numbers == sorted(numbers) and not set(numbers) & RETIRED_ADRS
+    assert sorted(set(numbers) | RETIRED_ADRS) == list(range(1, max(numbers) + 1))
     index = (DOCS / "adr" / "README.md").read_text()
     assert all(f"]({p.name})" in index for p in ADRS)
+    assert all(f"{n:04d}" in index for n in RETIRED_ADRS)
+    assert "four-examples-2026-12-01" in index
 
 
 @pytest.mark.parametrize("adr", ADRS, ids=lambda p: p.name[:4])

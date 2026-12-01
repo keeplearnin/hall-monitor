@@ -104,8 +104,6 @@ STATE_TONE = {
     "partial": "warn",
     "decided": "ok",
     "waiting for a person": "warn",
-    "waiting for HR": "warn",
-    "evidence pack erased or changed": "stop",
     "routed automatically, no decision recorded": "stop",
     "triaged, no decision recorded": "stop",
     "withheld": "muted",
@@ -147,10 +145,10 @@ def page(title: str, current: str, body: Safe, *, root: str = "", demo: bool = F
             tag(
                 "p",
                 tag("strong", "Demo data. "),
-                "Synthetic claims and leave requests answered by a scripted model from the "
-                "answer key, and public CFPB complaints from the pinned snapshot answered by a "
-                "scripted stand-in, not live model runs; costs are from the scripted token counts. "
-                "Adjusters and HR staff sign with public demo keys.",
+                "Synthetic claims answered by a scripted model from the answer key, and public "
+                "CFPB complaints from the pinned snapshot answered by a scripted stand-in, not "
+                "live model runs; costs are from the scripted token counts. Adjusters sign with "
+                "public demo keys.",
                 class_="banner demo",
             )
         )
@@ -223,22 +221,6 @@ def _attention(data: dict) -> Safe:
         items.append(
             (badge("queue", "warn"), f"{waiting} claims are waiting for a person.", "queue.html")
         )
-    leave = next((w["metrics"] for w in data["workflows"] if w["id"] == "hr_leave"), {})
-    if leave.get("waiting_for_hr"):
-        line = f"{leave['waiting_for_hr']} leave requests are waiting for HR."
-        items.append((badge("queue", "warn"), line, "queue.html"))
-    if leave.get("evidence_problems"):
-        line = (
-            f"{leave['evidence_problems']} leave requests have an evidence pack that was erased "
-            "or changed, so they can't be decided."
-        )
-        items.append((state_badge("fail"), line, "audit.html"))
-    if leave.get("stopped_before_the_rules"):
-        line = (
-            f"{leave['stopped_before_the_rules']} leave requests stopped before the rules ran; "
-            "prepare them again once the cause is fixed."
-        )
-        items.append((state_badge("fail"), line, "cases.html"))
     audit = data["audit"]
     if not audit["exists"]:
         items.append((badge("audit", "muted"), "No audit log yet.", "audit.html"))
@@ -310,50 +292,8 @@ def _claims_card(w: dict) -> Safe:
     )
 
 
-def _leave_card(w: dict) -> Safe:
-    m = w["metrics"]
-    review = f"{m['hr_review'] / m['prepared']:.0%}" if m["prepared"] else "—"
-    stats = [
-        ("Requests", m["requests"], False),
-        ("To HR review", f"{m['hr_review']} ({review})", False),
-        ("To local manager sign-off", m["manager_sign_off"], False),
-        ("Waiting for HR", m["waiting_for_hr"], True),
-        ("Approved", m["approved"], False),
-        ("Denied", m["denied"], False),
-        ("Extended", m["extended"], False),
-        ("Information asked for", m["information_requested"], False),
-        ("Decisions refused by the rules", m["refused_decisions"], False),
-        ("Stopped before the rules", m["stopped_before_the_rules"], True),
-        ("Text aimed at the AI", m["text_aimed_at_the_ai"], True),
-        ("Model cost", usd(m["cost_usd"]), False),
-    ]
-    return tag(
-        "section",
-        tag("h2", w["name"]),
-        badge(w["status"], "ok"),
-        tag(
-            "p",
-            "Every request is decided by a person: local manager sign-off is a draft the "
-            "employee's local manager signs; HR review goes to an HR business partner, or an HR "
-            "director for leave past the entitlement or a retaliation risk. The rules name the "
-            "least senior role that may decide.",
-            class_="lead",
-        ),
-        _tiles(stats),
-        tag("h3", "Why requests went to HR review (a request can have several reasons)"),
-        table(
-            ("Reason the rules gave", "Requests"),
-            m["reasons"],
-            "No request has been sent to HR review yet.",
-        ),
-        class_="card wide",
-    )
-
-
 def overview_page(data: dict) -> str:
-    cards = [
-        _claims_card(w) if w["id"] == "travel_claims" else _leave_card(w) for w in data["workflows"]
-    ]
+    cards = [_claims_card(w) for w in data["workflows"]]
     body = join([_attention(data), tag("div", *cards, class_="grid")])
     return page("Overview", "index.html", body, demo=data["demo"])
 
@@ -499,7 +439,7 @@ def _case_rows(cases: list[dict]) -> Iterable[tuple]:
         )
 
 
-def queue_page(queue: list[dict], leave: list[dict], *, demo: bool) -> str:
+def queue_page(queue: list[dict], *, demo: bool) -> str:
     rows = (
         (
             case_link(c["claim_id"]),
@@ -509,15 +449,6 @@ def queue_page(queue: list[dict], leave: list[dict], *, demo: bool) -> str:
             c["rejected_decisions"] or "",
         )
         for c in queue
-    )
-    leave_rows = (
-        (
-            case_link(r["request_id"]),
-            r["route"] or "—",
-            r["information_requested"] or "",
-            r["refused_decisions"] or "",
-        )
-        for r in leave
     )
     body = join(
         [
@@ -541,38 +472,12 @@ def queue_page(queue: list[dict], leave: list[dict], *, demo: bool) -> str:
                 rows,
                 "No claim is waiting for a person.",
             ),
-            tag("h2", "Leave requests"),
-            tag(
-                "p",
-                "Every leave request waits for a person. HR opens one with ",
-                tag("code", "python -m hall_monitor.hr.review show REQUEST_ID"),
-                " to read the message, the evidence and the reasons, and signs a decision; the "
-                "rules name the least senior role that may make it. The panel doesn't show a "
-                "request's reasons or the role it needs: together they could tell what it is "
-                "about.",
-                class_="lead",
-            ),
-            table(
-                ("Request", "Route", "Information asked for", "Refused decisions"),
-                leave_rows,
-                "No leave request is waiting for HR.",
-            ),
         ]
     )
     return page("Review queue", "queue.html", body, demo=demo)
 
 
-def cases_page(cases: list[dict], leave: list[dict], *, demo: bool) -> str:
-    leave_rows = (
-        (
-            case_link(r["request_id"]),
-            state_badge(r["state"]),
-            r["route"] or "—",
-            "—" if not r["decision"] else f"{r['decision']['outcome']} ({r['decision']['role']})",
-            usd(r["cost_usd"]),
-        )
-        for r in leave
-    )
+def cases_page(cases: list[dict], *, demo: bool) -> str:
     body = join(
         [
             tag("h2", "Claims"),
@@ -590,12 +495,6 @@ def cases_page(cases: list[dict], leave: list[dict], *, demo: bool) -> str:
                 _case_rows(cases),
                 "No claims in the audit log yet.",
             ),
-            tag("h2", "Leave requests"),
-            table(
-                ("Request", "State", "Route", "Decision", "Cost"),
-                leave_rows,
-                "No leave requests in the audit log yet.",
-            ),
         ]
     )
     return page("Cases", "cases.html", body, demo=demo)
@@ -606,26 +505,6 @@ def case_page(trace: dict, *, demo: bool) -> str:
         body = tag("p", state_badge("fail"), " ", trace["problem"], ".", class_="banner alert")
         return page(f"Case {trace['claim_id']}", "cases.html", body, root="../", demo=demo)
     c = trace["case"]
-    if trace.get("kind") == "leave":
-        decision = c["decision"] or {}
-        facts = [
-            ("State", state_badge(c["state"])),
-            ("Route", c["route"] or "—"),
-            ("Why", "shown to HR in the review CLI, not here"),
-            ("Stopped", c["stopped_reason"] or "no"),
-            ("Text aimed at the AI", "yes" if c["injection_flagged"] else "no"),
-            (
-                "Decision",
-                "not yet"
-                if not decision
-                else f"{decision.get('outcome')} by {decision.get('decided_by')} "
-                f"({decision.get('role')})",
-            ),
-            ("Information asked for", c["information_requested"]),
-            ("Refused decisions", c["refused_decisions"]),
-            ("Model cost", usd(c["cost_usd"])),
-        ]
-        return _trace_page(trace, facts, "request", "Leave request", demo)
     facts = [
         ("State", state_badge(c["state"])),
         ("Route", c["route"] or "—"),

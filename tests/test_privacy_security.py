@@ -597,9 +597,7 @@ def test_the_pipelines_use_the_bounded_client_when_none_is_passed(monkeypatch):
     """Review 26 re-check: only the factory was tested; a pipeline reverting to the SDK's
     default client would have passed."""
     import hall_monitor.claims.pipeline as claims_pipeline
-    import hall_monitor.hr.pipeline as hr_pipeline
     from hall_monitor.claims.data import iter_claims, load_ground_truth, load_policy_wording
-    from hall_monitor.hr.data import load_company, load_employees, load_messages
     from hall_monitor.registry import Registry
     from tests.fakes import TEST_REGISTRY_DIR, fake_client, outputs_from_truth
 
@@ -611,16 +609,10 @@ def test_the_pipelines_use_the_bounded_client_when_none_is_passed(monkeypatch):
         return fake_client(outputs_from_truth(load_ground_truth(claim.claim_id)))
 
     monkeypatch.setattr(claims_pipeline, "default_client", bounded)
-    monkeypatch.setattr(hr_pipeline, "default_client", bounded)
     registry = Registry.from_dir(TEST_REGISTRY_DIR)
     claims_pipeline.triage(claim, registry=registry, wording=load_policy_wording())
-    hr_pipeline.prepare(
-        load_messages()[0],
-        employees=load_employees(),
-        company=load_company(),
-        registry=registry,
-    )
-    assert len(used) == 2
+    # The complaint desk takes its client as a required argument (its egress-guarded one).
+    assert len(used) == 1
 
 
 # --- Review 25 fixes ----------------------------------------------------------------------------

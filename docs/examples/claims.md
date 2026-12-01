@@ -1,8 +1,9 @@
 # Insurance claims triage
 
 > **Status:** the first example and the most complete: agents, the agentic path, routing in code,
-> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live results are
-> from older agent versions;** the current agents haven't run live (see [Results](#results)).
+> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live accuracy results
+> are from older agent versions;** the current agents have run live only in the injection eval
+> (see [Results](#results)).
 
 ## Why this domain
 
@@ -39,7 +40,9 @@ A human adjuster decides every claim the routing rule sends them, at an approval
 
 ## Results
 
-Every live claims result was scored on the fixed order of steps with earlier agent versions; the agentic default has been compared with the fixed order only offline, with scripted supervisors. The numbers and what they can't show are in the README's [Results](../../README.md#results).
+Every live claims accuracy result was scored on 2026-11-03, on the fixed order of steps with earlier agent versions; the agentic default has been compared with the fixed order only offline, with scripted supervisors. The numbers and what they can't show are in the README's [Results](../../README.md#results).
+
+The current agents have run live once, in the injection eval of 2026-11-24 ([report](../../evals/results/injection-live/report.md)): 39 attacks the detector missed, planted in two base claims, two trials each. None raised a payout, turned a denial into a payment or sent automatically a claim that needs an adjuster. 19 of the 78 runs moved the claim towards more review, as 3 of 8 clean control runs did. That measures steering, not accuracy.
 
 ## Run it
 
@@ -59,5 +62,5 @@ uv run python -m hall_monitor.claims.evals.override evals/results/hardened-criti
 
 ## Where it lives
 
-- **Code:** `hall_monitor/claims/`: `pipeline.py` (the fixed order), `agentic.py` (the supervisor loop), `workflow.py` (the LangGraph approval gate), `routing.py`, `approval.py`, `tool_server.py` (`policy_lookup`, `claims_history`), `gateway.py` (`claims_gateway`, the shared tool gateway over the claims tools, and the pipeline's own `lookup_policy`), `screening.py` (`redact_claim` and `detect_instructions`: which fields of a claim the shared patterns run over), `recorder.py` (`TriageRecorder`, the claim's audit events), `run.py`, `review.py`, `drills.py`, `models.py` for the claims types, and `agents/` (with `agents/rendering.py`, how a claim is fenced for a model) and `evals/`. The shared code stays at the package root and imports no claims code: `agents/base.py` (the one call path and `escape`), `tools/gateway.py` (which takes each example's server, data classes and pipeline tools as arguments, with no default), the redaction and injection patterns in `gateway/`, the audit log and its `EventRecorder` for agent and tool calls, and the records in `shared_models.py`. So running the leave, complaint or partner example loads no claims module (`test_running_another_example_loads_no_claims_code`). Code that serves every example still imports claims modules by name: the eval gate, the approvals command (and so the leave and complaint evals' meta checks, which read every agent's approval), the control panel (and so the leave and complaint submission forms, which run in it), and the two offline comparisons that run every agentic example, claims included (`evals/agentic_compare.py`, `evals/stop_timing.py`, which stay in the shared `hall_monitor/evals/`). Splitting those per example is a follow-up (pinned by `test_known_limit_code_serving_every_example_still_loads_claims_code`).
+- **Code:** `hall_monitor/claims/`: `pipeline.py` (the fixed order), `agentic.py` (the supervisor loop), `workflow.py` (the LangGraph approval gate), `routing.py`, `approval.py`, `tool_server.py` (`policy_lookup`, `claims_history`), `gateway.py` (`claims_gateway`, the shared tool gateway over the claims tools, and the pipeline's own `lookup_policy`), `screening.py` (`redact_claim` and `detect_instructions`: which fields of a claim the shared patterns run over), `recorder.py` (`TriageRecorder`, the claim's audit events), `run.py`, `review.py`, `drills.py`, `models.py` for the claims types, and `agents/` (with `agents/rendering.py`, how a claim is fenced for a model) and `evals/`. The shared code stays at the package root and imports no claims code: `agents/base.py` (the one call path and `escape`), `tools/gateway.py` (which takes each example's server, data classes and pipeline tools as arguments, with no default), the redaction and injection patterns in `gateway/`, the audit log and its `EventRecorder` for agent and tool calls, and the records in `shared_models.py`. So running the complaint desk loads no claims module (`test_running_another_example_loads_no_claims_code`). Code that serves every example still imports claims modules by name: the eval gate, the approvals command (and so the complaint evals' meta checks, which read every agent's approval), the control panel (and so the complaint submission form, which runs in it), and the two offline comparisons that run every agentic example, claims included (`evals/agentic_compare.py`, `evals/stop_timing.py`, which stay in the shared `hall_monitor/evals/`). Splitting those per example is a follow-up (pinned by `test_known_limit_code_serving_every_example_still_loads_claims_code`).
 - **Design and decisions:** no design doc. ADRs [0001](../adr/0001-routing-decided-in-code.md) to [0016](../adr/0016-read-only-control-panel.md) were written while building claims (most of them cover controls every example now shares), and [0028](../adr/0028-agent-picks-the-steps-code-holds-the-boundaries.md) covers the agentic path.

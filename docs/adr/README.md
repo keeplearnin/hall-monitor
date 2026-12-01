@@ -23,10 +23,6 @@ system is built the way it is, and each links to the code and the control it sup
 | [0014](0014-signed-decisions-and-stored-evidence.md) | Adjuster decisions are signed, and evidence is stored by its hash | HM-05, HM-06 |
 | [0015](0015-kill-switch.md) | Stopping an agent needs no approval; restarting it does | HM-19 |
 | [0016](0016-read-only-control-panel.md) | The control panel reads the controls and changes nothing | HM-20 |
-| [0017](0017-leave-rules-in-code.md) | Leave eligibility and who decides are code, built before any agent | HM-21 |
-| [0018](0018-leave-agents-explain-code-decides.md) | The leave agents read and explain; code decides and a person signs | HM-22 |
-| [0019](0019-signed-hr-sign-off.md) | A person signs each leave decision, within the role the rules name | HM-23 |
-| [0020](0020-leave-submission-form.md) | Leave requests are added through a separate form, not the panel | HM-24 |
 | [0021](0021-no-reply-no-send.md) | The complaint desk never sends anything, enforced in code | HM-25 |
 | [0022](0022-cfpb-ingestion-and-snapshots.md) | Complaints come in through the gateway, minimised, with a snapshot of every pull | HM-26 |
 | [0023](0023-complaint-triage-routed-in-code.md) | Every complaint goes to a person; code chooses the queue, the agent only advises | HM-27 |
@@ -38,12 +34,24 @@ system is built the way it is, and each links to the code and the control it sup
 | [0029](0029-complaint-submission-form.md) | Typed-in complaints reach the desk through a separate form, not the panel | HM-33 |
 | [0030](0030-cost-governance-budgets-and-caps.md) | Cost governance: approved budgets and spending caps | HM-34 |
 | [0031](0031-agents-act-within-their-grant.md) | Agents act within their grant: spend is charged, and handoffs are a tool that starts a governed run | HM-35 |
-| [0032](0032-partner-claims-rules-decide.md) | Partner claims: the rules route, a person decides, nothing pays | HM-36 |
-| [0033](0033-partner-claim-agents-read-and-flag.md) | Partner claims: agents read and flag, code checks them, they never decide | HM-37 |
-| [0034](0034-leave-roles-follow-the-branch.md) | Leave roles follow the branch: local manager, HR business partner, director | HM-21, HM-23 |
 | [0035](0035-tool-results-are-screened.md) | Tool results are screened, and the gateway fails closed on scope and arguments | HM-03, HM-04, HM-09 |
 | [0036](0036-thin-http-boundary.md) | A thin HTTP boundary in front of the tool gateway: tokens, scope and header checked | HM-38 |
-| [0037](0037-safe-retries-and-a-pinned-ci.md) | Retries are safe (forms and decisions), and CI runs only what is pinned | HM-05, HM-17, HM-23, HM-24, HM-33 |
+| [0037](0037-safe-retries-and-a-pinned-ci.md) | Retries are safe (forms and decisions), and CI runs only what is pinned | HM-05, HM-17, HM-33 |
+| [0038](0038-register-tiers-for-a-first-deployment.md) | The register is tiered for a first deployment: day one, before go-live, when triggered | HM-01, HM-03, HM-04, HM-05, HM-06, HM-08, HM-09, HM-10, HM-17, HM-19 |
+
+## Retired
+
+Seven records belonged to two worked examples retired on 2026-12-01: HR leave of absence and
+partner marketing-fund claims. Their numbers aren't reused. They are at the tag
+[`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01), in `docs/adr/`:
+
+- 0017: Leave eligibility and who decides are code, built before any agent
+- 0018: The leave agents read and explain; code decides and a person signs
+- 0019: A person signs each leave decision, within the role the rules name
+- 0020: Leave requests are added through a separate form, not the panel
+- 0032: Partner claims: the rules route, a person decides, nothing pays
+- 0033: Partner claims: agents read and flag, code checks them, they never decide
+- 0034: Leave roles follow the branch: local manager, HR business partner, director
 
 New records take the next number. A decision that changes gets a new record that supersedes the
 old one; the old one stays, marked "Superseded by".

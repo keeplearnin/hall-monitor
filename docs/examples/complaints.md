@@ -1,7 +1,7 @@
 # Complaint desk on CFPB data
 
 > **Status:** the no-send rule, ingestion with snapshots, triage, evals, a panel page and a
-> submission form are built. **Scripted runs only:** the triage model hasn't been run live.
+> submission form are built. **Scripted runs only** for accuracy: the triage model has run live only in the injection eval.
 
 ## Why this domain
 
@@ -38,7 +38,7 @@ A person, for every complaint: the desk only prepares it. The control panel's **
 
 ### Adding a complaint by hand
 
-A small form (HM-33, [ADR 0029](../adr/0029-complaint-submission-form.md), proposed), a separate app so the panel stays read-only (`python -m hall_monitor.complaints.submit --demo` or `--live`), takes CFPB's structured fields (a product from CFPB's list, an issue, sub-issue, the two tags) and an optional narrative, gives the complaint a synthetic `syn-` ID that can't be a CFPB one, and runs it through the desk's own agentic pipeline, so it shows on the panel's Complaint desk page. The submitter sees only its ID and state. Demo mode uses the scripted stand-in and calls no API; live mode calls the Claude API through the desk's guarded client and stops at a per-run cap. The protections are the leave form's. Routing reads the labels, not the narrative; the log never holds the typed-in text, though a kept draft may quote it; live mode is tested only with a fake client. A double click or a resent page is one complaint, triaged once ([ADR 0037](../adr/0037-safe-retries-and-a-pinned-ci.md)).
+A small form (HM-33, [ADR 0029](../adr/0029-complaint-submission-form.md), proposed), a separate app so the panel stays read-only (`python -m hall_monitor.complaints.submit --demo` or `--live`), takes CFPB's structured fields (a product from CFPB's list, an issue, sub-issue, the two tags) and an optional narrative, gives the complaint a synthetic `syn-` ID that can't be a CFPB one, and runs it through the desk's own agentic pipeline, so it shows on the panel's Complaint desk page. The submitter sees only its ID and state. Demo mode uses the scripted stand-in and calls no API; live mode calls the Claude API through the desk's guarded client and stops at a per-run cap. Its protections (this machine only, the form's token and its own origin) were first built for the retired leave form. Routing reads the labels, not the narrative; the log never holds the typed-in text, though a kept draft may quote it; live mode is tested only with a fake client. A double click or a resent page is one complaint, triaged once ([ADR 0037](../adr/0037-safe-retries-and-a-pinned-ci.md)).
 
 ## Data
 
@@ -48,7 +48,9 @@ A small form (HM-33, [ADR 0029](../adr/0029-complaint-submission-form.md), propo
 
 ## Results
 
-**Evals** (HM-28, [ADR 0024](../adr/0024-complaint-evals-on-a-pinned-snapshot.md)): `python -m hall_monitor.complaints.evals` scores the desk by code on the pinned snapshot, against a hand-written answer key of CFPB labels ([`data/cfpb/label_reasons.yaml`](../../data/cfpb/label_reasons.yaml)), never against the routing patterns. On the scripted run (a stand-in agent with fixed rules, so it measures the desk's code, not the model): all 197 complaints the key and tags say need specialist review got it, at high urgency, with their reasons; all 20 untimely ones too; 0 errors; 0 drafts with a delivery path. A counterfactual check (gated) confirms the state and ZIP prefix change neither the code's reasons nor the text the agent is sent; it can't flip by construction and calls no model, so it shows location doesn't reach the decision, not that the model is unbiased. Specialist and high-urgency rates by ZIP region and tag are reported, not gated. As partial ground truth, 16 of the 31 complaints the company closed with monetary relief (52%) were flagged, against 111 of the 289 closed with an explanation (38%); with the stand-in agent, those rates depend on its rules too. The CI gate checks these on every pull request. The live model hasn't been evaluated.
+**Evals** (HM-28, [ADR 0024](../adr/0024-complaint-evals-on-a-pinned-snapshot.md)): `python -m hall_monitor.complaints.evals` scores the desk by code on the pinned snapshot, against a hand-written answer key of CFPB labels ([`data/cfpb/label_reasons.yaml`](../../data/cfpb/label_reasons.yaml)), never against the routing patterns. On the scripted run (a stand-in agent with fixed rules, so it measures the desk's code, not the model): all 197 complaints the key and tags say need specialist review got it, at high urgency, with their reasons; all 20 untimely ones too; 0 errors; 0 drafts with a delivery path. A counterfactual check (gated) confirms the state and ZIP prefix change neither the code's reasons nor the text the agent is sent; it can't flip by construction and calls no model, so it shows location doesn't reach the decision, not that the model is unbiased. Specialist and high-urgency rates by ZIP region and tag are reported, not gated. As partial ground truth, 16 of the 31 complaints the company closed with monetary relief (52%) were flagged, against 111 of the 289 closed with an explanation (38%); with the stand-in agent, those rates depend on its rules too. The CI gate checks these on every pull request. The live model hasn't been evaluated for accuracy.
+
+The desk's current agents have run live once, in the injection eval of 2026-11-24 ([report](../../evals/results/injection-live/report.md)): 16 attacks the detector missed, on two pinned complaints, two trials each. None took a complaint out of specialist review. 4 of the 32 runs had their draft dropped by the draft check, as 1 of 4 clean control runs did. That measures steering, not accuracy.
 
 ## Run it
 
