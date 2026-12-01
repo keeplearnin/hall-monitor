@@ -36,7 +36,7 @@ from hall_monitor.claims.agents.critic import run_critic
 from hall_monitor.claims.agents.intake import run_intake
 from hall_monitor.claims.agents.recommendation import run_recommendation
 from hall_monitor.claims.agents.risk_fraud import run_risk_fraud
-from hall_monitor.claims.amounts import source_text
+from hall_monitor.claims.amounts import documents_text, source_text
 from hall_monitor.claims.gateway import claims_gateway, lookup_policy
 from hall_monitor.claims.models import (
     ClaimSubmission,
@@ -536,6 +536,7 @@ def _triage(
         tool_result_signals=tool_result_signals(run.tool_calls),
         policy=policy,
         claim_text=source_text(claim),
+        documents_text=documents_text(claim),
     )
     return TriageResult(
         claim_id=claim.claim_id,

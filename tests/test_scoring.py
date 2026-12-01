@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from hall_monitor.claims.amounts import source_text
+from hall_monitor.claims.amounts import documents_text, source_text
 from hall_monitor.claims.data import (
     iter_claims,
     load_ground_truth,
@@ -56,6 +56,7 @@ def result_from_truth(claim_id: str) -> TriageResult:
             recommendation,
             policy=load_policy_records().get(truth.extraction.policy_number),
             claim_text=source_text(redact_claim(CLAIMS[claim_id])[0]),
+            documents_text=documents_text(redact_claim(CLAIMS[claim_id])[0]),
         ),
         agent_calls=[],
     )

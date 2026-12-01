@@ -637,6 +637,19 @@ def test_every_reason_the_code_generates_is_shown(tmp_path, demo_data):
         claim_text="no amounts here",
     ).reasons
     reasons += route_claim(extraction, coverage, risk, recommendation).reasons
+    # An incident date the documents don't show, and documents that don't name the claimant.
+    dated = extraction.model_copy(update={"incident_date": truth.extraction.incident_date})
+    reasons += route_claim(
+        dated,
+        coverage,
+        risk,
+        recommendation,
+        policy=policy,
+        claim_text="no dates",
+        documents_text="",
+    ).reasons
+    assert any("incident date isn't" in r for r in reasons)
+    assert any("no claim document names" in r for r in reasons)
     reasons += route_duplicate_documents(route_stopped("unexpected KeyError")).reasons
     assert len(reasons) > 15
     assert [r for r in reasons if views.shown_reason(r) != r] == []
@@ -812,3 +825,16 @@ def test_tool_result_reasons_are_counted_as_one_kind():
         for codes in (["override_instructions"], ["addresses_the_ai", "override_instructions"])
     }
     assert kinds == {"a tool result addresses the AI"}
+
+
+def test_the_denial_bound_refusal_is_shown_not_withheld():
+    message = (
+        "this claim's total can't be traced and its documents show figures up to 80,000.00, "
+        "above adj-201's authority of 25,000; a person with that authority decides outside "
+        "this step"
+    )
+    assert views._template(message, views._REJECTION_RE) == message
+    assert (
+        views._template("the saved claim isn't the one submitted", views._REJECTION_RE)
+        == "the saved claim isn't the one submitted"
+    )

@@ -258,6 +258,8 @@ _REASONS = (
     r"claimant is not the insured named on the policy",
     r"the policy number isn't in the claim documents",
     r"the claimant's name isn't in the claim documents",
+    r"no claim document names the claimant as its patient, passenger, guest or policyholder",
+    r"the incident date isn't in the claim documents",
     r"the claim documents name more than one policy number",
     r"no incident date to check against the coverage period",
     r"incident date is outside the coverage period",
@@ -302,6 +304,10 @@ _REJECTIONS = (
     r"the evidence pack recorded at triage is no longer stored",
     r"evidence pack [0-9a-f]+ was changed after it was stored",
     r"the claim was already decided",
+    rf"this claim's total can't be traced and its documents show figures up to {_N}, above "
+    rf"[\w-]+'s authority of {_N}; a person with that authority decides outside this step",
+    r"the saved claim isn't the one submitted",
+    r"in shadow mode every decision needs a reason of at least \d+ characters",
 )
 _REASON_RE = re.compile("|".join(_REASONS))
 _STOP_RE = re.compile(_STOP)

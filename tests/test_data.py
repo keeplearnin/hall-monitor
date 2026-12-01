@@ -2,7 +2,7 @@
 
 import pytest
 
-from hall_monitor.claims.amounts import source_text
+from hall_monitor.claims.amounts import documents_text, source_text
 from hall_monitor.claims.data import (
     DATA_DIR,
     iter_claims,
@@ -54,6 +54,7 @@ def test_route_follows_routing_rule(claim):
         recommendation,
         policy=policy,
         claim_text=source_text(redact_claim(claim)[0]),
+        documents_text=documents_text(redact_claim(claim)[0]),
     )
     assert routing.route == truth.route, routing.reasons
 

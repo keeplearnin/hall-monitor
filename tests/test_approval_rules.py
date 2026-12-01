@@ -253,3 +253,77 @@ def test_an_unreadable_approvals_file_refuses_the_adjusters(tmp_path):
     (tmp_path / APPROVALS_FILENAME).write_text("- a list, not a mapping\n")
     with pytest.raises(AdjustersNotApproved, match="approvals.yaml can't be read"):
         approved_adjusters(tmp_path)
+
+
+def test_a_senior_adjusters_denial_of_an_untraced_claim_is_bounded_by_the_documents():
+    """Claims gaps: a senior adjuster could deny an untraced claim of any size. The documents'
+    largest dollar figure now bounds it: above their authority, they can't deny it here."""
+    truth = load_ground_truth("claim_016")
+    understated = truth.extraction.model_copy(update={"total_claimed": 8_000.0})
+    result = _triaged("claim_016").model_copy(
+        update={
+            "extraction": understated,
+            "routing": RoutingDecision(
+                route=Route.ADJUSTER, reasons=[f"{UNTRACED_AMOUNTS} in USD: 8,000.00"]
+            ),
+        }
+    )
+    decision = signed_decision(
+        "claim_016",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0.0,
+        reason=REASON,
+        evidence_sha256=PACK,
+    )
+    big = "Hospital invoice. Surgery and stay: USD 80,000.00. Total due $80,000.00."
+    with pytest.raises(DecisionRejected, match="authority"):
+        validate_decision(decision, result, PACK, ADJUSTERS, claim_text=big)
+    small = "Hospital invoice. Surgery $5,800.00, stay $2,400.00. Total $8,200.00."
+    validate_decision(decision, result, PACK, ADJUSTERS, claim_text=small)
+
+
+# --- Review 55 ----------------------------------------------------------------------------------
+
+
+def _untraced(currency: str = "USD", total: float = 8_000.0) -> TriageResult:
+    truth = load_ground_truth("claim_016")
+    understated = truth.extraction.model_copy(update={"total_claimed": total, "currency": currency})
+    return _triaged("claim_016").model_copy(
+        update={
+            "extraction": understated,
+            "routing": RoutingDecision(
+                route=Route.ADJUSTER, reasons=[f"{UNTRACED_AMOUNTS} in USD: 8,000.00"]
+            ),
+        }
+    )
+
+
+def _senior_denial():
+    return signed_decision(
+        "claim_016",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0.0,
+        reason=REASON,
+        evidence_sha256=PACK,
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Total due: 80,000 dollars", "All amounts in USD.\nSurgery and stay: 80,000.00"],
+    ids=["in-words", "bare-under-usd-header"],
+)
+def test_a_denial_is_bounded_by_figures_written_in_words_or_under_a_usd_header(text):
+    with pytest.raises(DecisionRejected, match="authority"):
+        validate_decision(_senior_denial(), _untraced(), PACK, ADJUSTERS, claim_text=text)
+
+
+def test_a_denial_of_a_claim_in_another_currency_isnt_bounded_by_its_dollar_signs():
+    """HK$, C$ and the like are other currencies; a claim in one has no dollar bound."""
+    text = "Total due HK$80,000.00"
+    validate_decision(_senior_denial(), _untraced("HKD"), PACK, ADJUSTERS, claim_text=text)
+    from hall_monitor.claims.amounts import usd_figures
+
+    assert usd_figures("Fare C$9,000.00, A$9,000.00, NZ$9,000.00") == []

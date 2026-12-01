@@ -23,6 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 
+from hall_monitor.claims.amounts import source_text
 from hall_monitor.claims.approval import (
     AdjusterDecision,
     DecisionRejected,
@@ -191,6 +192,7 @@ def build_graph(
                 state["evidence_sha256"],
                 adjusters,
                 blind=_logged_mode(audit, claim_id) == RolloutMode.SHADOW.value,
+                claim_text=source_text(ClaimSubmission.model_validate(state["claim"])),
             )
         except (DecisionRejected, EvidenceChanged, ValueError) as exc:
             reason = _rejection(exc)
@@ -289,6 +291,19 @@ def _check_evidence(
     (authority, senior adjuster, payout bounds) read it: an edit can't relax them."""
     if sha256(result.model_dump_json()) != audit.result_hash(claim_id):
         raise DecisionRejected("the saved triage result isn't the one recorded at triage")
+    # The approval rules read the claim's text too (the denial bound): it must be the claim the
+    # log recorded as submitted (review 55).
+    submitted = next(
+        (
+            e["payload"].get("claim_sha256")
+            for e in audit.entries(claim_id)
+            if e["event"] == "claim_submitted" and isinstance(e["payload"], dict)
+        ),
+        None,
+    )
+    saved = sha256(ClaimSubmission.model_validate(state["claim"]).model_dump_json())
+    if submitted is not None and saved != submitted:
+        raise DecisionRejected("the saved claim isn't the one submitted")
     logged = audit.evidence_hash(claim_id)
     if logged is None or state["evidence_sha256"] != logged:
         raise DecisionRejected("the saved evidence pack isn't the one recorded at triage")
