@@ -1,6 +1,6 @@
 # Day-one drill (scripted model, no API calls)
 
-Run 2026-12-01 21:21 UTC at 13cd73a8342d (dirty). The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
+Run 2026-12-01 21:25 UTC at aded29d7c069. The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
 
 **16 of 16 scenarios passed.**
 
