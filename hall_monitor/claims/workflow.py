@@ -37,6 +37,7 @@ from hall_monitor.claims.approval import (
 from hall_monitor.claims.models import ClaimSubmission, Route, TriageResult
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.recorder import TriageRecorder
+from hall_monitor.governance import signing
 from hall_monitor.governance.audit import (
     DEFAULT_AUDIT_DB,
     AlreadyRecorded,
@@ -203,6 +204,16 @@ def build_graph(
     return graph
 
 
+def _signed_as_sent(claim_id: str, decision: AdjusterDecision) -> bool:
+    """The signature verifies over the fields as sent: the log shows the signature, so a copy
+    of it on other fields mustn't pass as the recorded decision (review 51)."""
+    adjuster = approved_adjusters().get(decision.adjuster_id)
+    if adjuster is None or not decision.signature:
+        return False
+    message = signing.decision_message(claim_id, decision.model_dump(mode="json"))
+    return signing.verify(message, decision.signature, adjuster.public_key)
+
+
 def _already_decided(claim_id: str) -> str:
     return f"the audit log shows {claim_id} was already decided; this decision wasn't recorded"
 
@@ -299,7 +310,9 @@ class ClaimWorkflow:
             # restored from a backup must not let a claim be decided, and paid, again. The same
             # signed decision sent again (a retry after a timeout, a double click) gets the
             # recorded result back; any other decision is refused (hardening plan step 4).
-            if decision.signature is not None and logged.get("signature") == decision.signature:
+            if logged.get("signature") == decision.signature and _signed_as_sent(
+                claim_id, decision
+            ):
                 return self.status(claim_id) | {"already_recorded": True}
             raise ValueError(_already_decided(claim_id))
         if self.status(claim_id)["state"] != "waiting_for_adjuster":

@@ -523,3 +523,80 @@ def test_a_submission_without_the_page_s_key_is_refused(tmp_path):
     assert client.post("/submit", data=data, headers=SAME_ORIGIN).status_code == 400
     assert client.post("/submit", data=data | {"key": "x"}, headers=SAME_ORIGIN).status_code == 400
     assert _entries(tmp_path) == []
+
+
+def _concurrent(app, data, gate, *, then=None):
+    """Two posts of the same page: the second arrives while the first is held in triage."""
+    import asyncio
+    import threading
+
+    import httpx
+
+    async def go():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as c:
+            first = asyncio.create_task(c.post("/submit", data=data, headers=SAME_ORIGIN))
+            await asyncio.sleep(0.3)
+            second = asyncio.create_task(c.post("/submit", data=data, headers=SAME_ORIGIN))
+            await asyncio.sleep(0.3)
+            gate.set()
+            return await first, await second
+
+    assert isinstance(gate, threading.Event)
+    return asyncio.run(go())
+
+
+def test_a_copy_sent_while_the_first_runs_reports_the_first_s_outcome(tmp_path, monkeypatch):
+    """Review 51: a double click while the first copy fails must not be told it was filed."""
+    import threading
+
+    gate = threading.Event()
+
+    def fails_before_received(*a, **k):
+        gate.wait(5)
+        raise RuntimeError("registry unreadable")
+
+    monkeypatch.setattr(submit, "triage_complaint", fails_before_received)
+    app = submit.create_app(
+        live=False, audit_db=tmp_path / "audit.sqlite", registry_dir=TEST_REGISTRY_DIR
+    )
+    client = TestClient(app, base_url="http://localhost", follow_redirects=False)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None}
+    first, second = _concurrent(app, data, gate)
+    assert first.status_code == 500
+    assert second.status_code != 303 and "nothing was added" in second.text
+
+
+def test_concurrent_identical_posts_triage_once(tmp_path, monkeypatch):
+    import threading
+
+    gate, calls = threading.Event(), []
+    real = submit.triage_complaint
+
+    def held(*a, **k):
+        calls.append(1)
+        gate.wait(5)
+        return real(*a, **k)
+
+    monkeypatch.setattr(submit, "triage_complaint", held)
+    app = submit.create_app(
+        live=False, audit_db=tmp_path / "audit.sqlite", registry_dir=TEST_REGISTRY_DIR
+    )
+    client = TestClient(app, base_url="http://localhost", follow_redirects=False)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None}
+    first, second = _concurrent(app, data, gate)
+    assert first.status_code == second.status_code == 303
+    assert first.headers["location"] == second.headers["location"] and len(calls) == 1
+
+
+def test_a_resent_page_doesn_t_use_up_the_cap_and_is_the_same_after_a_restart(tmp_path):
+    client = _app(tmp_path, live=True, client=_client(), max_complaints=1)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None}
+    first = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    assert client.post("/submit", data=data, headers=SAME_ORIGIN).status_code == 303
+    restarted = _app(tmp_path, live=True, client=_client(), max_complaints=1)
+    token = _form_fields(restarted)["token"]
+    again = restarted.post("/submit", data=data | {"token": token}, headers=SAME_ORIGIN)
+    assert again.status_code == 303 and again.headers["location"] == first.headers["location"]
+    received = [e for e in _entries(tmp_path) if e["event"] == "complaint_received"]
+    assert len(received) == 1

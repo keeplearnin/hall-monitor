@@ -25,6 +25,7 @@ form's token, which no other site can read, and come from this app's own origin.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hmac
 import re
 import secrets
@@ -74,6 +75,14 @@ STATES = {
     ),
     "decided": "decided by HR",
 }
+
+
+class _InFlight:
+    """A submission being run: a copy of it waits here for the first's outcome (review 51)."""
+
+    def __init__(self):
+        self.done = asyncio.Event()
+        self.ok = False
 
 
 class _Refused(Exception):
@@ -157,7 +166,7 @@ def create_app(
     token = secrets.token_urlsafe(32)
     lock = threading.Lock()
     submitted: set[str] = set()  # the requests this app added: the only ones it reports on
-    running: set[str] = set()  # being prepared now: a second copy waits on the first's result
+    running: dict[str, _InFlight] = {}  # being prepared now: a copy waits for its outcome
     spent = 0
 
     def html(body: str, status: int = 200) -> HTMLResponse:
@@ -280,7 +289,7 @@ def create_app(
     def run(message: LeaveMessage) -> None:
         audit = AuditLog(audit_db)
         try:
-            if audit.entries(message.id):  # the same page and fields, sent first by a copy
+            if audit.has(message.id, "leave_evidence"):  # prepared already, by a copy sent first
                 return
             prepare(
                 message,
@@ -305,10 +314,12 @@ def create_app(
             audit.close()
         return f"lr_web_{digest[:16]}"
 
-    def _known(request_id: str) -> bool:
+    def _prepared(request_id: str) -> bool:
+        """Its evidence pack is stored. One that stopped before the rules has none, and its page
+        says to submit it again: the same page then prepares it again (review 51)."""
         audit = AuditLog(audit_db)
         try:
-            return bool(audit.entries(request_id))
+            return audit.has(request_id, "leave_evidence")
         finally:
             audit.close()
 
@@ -329,10 +340,21 @@ def create_app(
             if not re.fullmatch(r"[0-9a-f]{32}", key):
                 raise _Refused(400, "Submit the form on the page.")
             message = message_from(fields, submission_id(key, fields))
+            rid = message.id
             with lock:
-                if message.id in running or _known(message.id):
-                    submitted.add(message.id)
-                    return RedirectResponse(f"/requests/{quote(message.id)}", status_code=303)
+                first = running.get(rid)
+                if first is None and _prepared(rid):  # sent before and prepared: no new run
+                    submitted.add(rid)
+                    return RedirectResponse(f"/requests/{quote(rid)}", status_code=303)
+            if first is not None:
+                # A copy of a page still being prepared: its answer is the first's.
+                await first.done.wait()
+                if not first.ok:
+                    raise _Refused(500, "Something went wrong; nothing was added. Submit it again.")
+                with lock:
+                    submitted.add(rid)
+                return RedirectResponse(f"/requests/{quote(rid)}", status_code=303)
+            with lock:
                 if live and spent >= max_requests:
                     raise _Refused(
                         429,
@@ -340,12 +362,14 @@ def create_app(
                         "with --max-requests to allow more.",
                     )
                 spent += 1
-                running.add(message.id)
+                mine = running[rid] = _InFlight()
             try:
                 await run_in_threadpool(run, message)
+                mine.ok = True
             finally:
                 with lock:
-                    running.discard(message.id)
+                    running.pop(rid, None)
+                mine.done.set()
         except _Refused as refused:
             if refused.status in (403, 413, 415):
                 return html(

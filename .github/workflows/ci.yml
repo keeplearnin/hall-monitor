@@ -24,8 +24,8 @@ jobs:
           version: "0.13.7"
           enable-cache: true
 
-      # Exactly the lockfile, hashes checked, and no third-party source distribution built: no
-      # package's build code runs here (tests/test_ci_supply_chain.py keeps all of this).
+      # Exactly the lockfile, hashes checked, and no locked dependency built from source (the
+      # project itself is still built); tests/test_ci_supply_chain.py keeps all of this.
       - name: Install dependencies
         run: uv sync --locked --no-build
 

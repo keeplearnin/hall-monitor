@@ -996,3 +996,21 @@ def test_resending_the_same_signed_decision_returns_the_recorded_one(db):
             reason="A different reason, so a different signed decision.",
             evidence_sha256=status["evidence_sha256"],
         )
+
+
+def test_a_copied_signature_on_other_fields_is_not_taken_as_a_replay(db):
+    """Review 51: the signature is read from the log; on other fields it is refused."""
+    status = _submit(db, "claim_004")
+    decision = signed_decision(
+        "claim_004",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0,
+        reason="Pre-existing condition under clause 5.1; medication change noted.",
+        evidence_sha256=status["evidence_sha256"],
+    )
+    with _open(db) as workflow:
+        workflow.decide("claim_004", decision)
+    forged = decision.model_copy(update={"next_step": NextStep.PAY, "payout_usd": 5000.0})
+    with _open(db) as workflow, pytest.raises(ValueError, match="already decided"):
+        workflow.decide("claim_004", forged)

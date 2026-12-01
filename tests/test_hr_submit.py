@@ -345,3 +345,54 @@ def test_a_submission_without_the_page_s_key_is_refused(tmp_path):
     data = {"token": _page_fields(client)["token"], "message_id": "lr_001"}
     assert client.post("/submit", data=data, headers=SAME_ORIGIN).status_code == 400
     assert _entries(tmp_path) == []
+
+
+def test_a_copy_sent_while_the_first_runs_reports_the_first_s_outcome(tmp_path, monkeypatch):
+    """Review 51: a double click while the first copy fails must not be told it was added."""
+    import asyncio
+    import threading
+
+    import httpx
+
+    gate = threading.Event()
+
+    def fails(*a, **k):
+        gate.wait(5)
+        raise RuntimeError("registry unreadable")
+
+    monkeypatch.setattr(submit, "prepare", fails)
+    app = submit.create_app(
+        live=False, audit_db=tmp_path / "audit.sqlite", registry_dir=TEST_REGISTRY_DIR
+    )
+    client = TestClient(app, base_url="http://localhost", follow_redirects=False)
+    data = _page_fields(client) | {"message_id": "lr_001"}
+
+    async def go():
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as c:
+            first = asyncio.create_task(c.post("/submit", data=data, headers=SAME_ORIGIN))
+            await asyncio.sleep(0.3)
+            second = asyncio.create_task(c.post("/submit", data=data, headers=SAME_ORIGIN))
+            await asyncio.sleep(0.3)
+            gate.set()
+            return await first, await second
+
+    first, second = asyncio.run(go())
+    assert first.status_code >= 500
+    assert second.status_code != 303
+
+
+def test_a_stopped_request_sent_again_from_its_page_is_prepared_again(tmp_path):
+    """It stopped before the rules and the page says to submit it again: the same page does."""
+    from hall_monitor.hr.models import LeaveIntake
+
+    message = MESSAGES["lr_001"]
+    stopping = _app(tmp_path, live=True, client=fake_client(stop_reason={LeaveIntake: "refusal"}))
+    data = _page_fields(stopping) | {"employee_id": message.employee_id, "text": message.text}
+    request_id = _request_id(stopping.post("/submit", data=data, headers=SAME_ORIGIN))
+    assert _status(tmp_path, request_id)["state"] != "waiting for HR"
+    working = _app(tmp_path, live=True, client=_client())
+    token = _page_fields(working)["token"]
+    again = working.post("/submit", data=data | {"token": token}, headers=SAME_ORIGIN)
+    assert _request_id(again) == request_id
+    assert _status(tmp_path, request_id)["state"] == "waiting for HR"

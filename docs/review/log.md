@@ -1671,3 +1671,24 @@ Found by the run, not the review: a leave message that calls the leave intermitt
 | 10. A token whose case was `boundary` wrote into the pre-token refusal scope | Low | Fixed: refused (`test_a_token_can_t_name_the_boundary_s_own_scope_as_its_case`) |
 | 11. The token's case isn't tied to its policy | Low | Logged as an HM-38 gap: it is the issuer's to get right |
 | 12. RI-26's supply-chain side (no third-party server's integrity checked) was dropped from the register | Low | Restored in HM-38's gaps |
+
+## Review 51 (idempotency-ci-hardening): safe retries and a pinned CI
+
+**Reviewer:** the `governance-reviewer` agent on the branch's changes, with scratch tests that post concurrent copies of a form, and a deliberately bad workflow. The change is plan step 4 (ADR 0037):
+- A form's case ID comes from its page's key and fields, so a resent page is one case.
+- A resent signed decision gets the recorded result.
+- CI runs only pinned actions and locked wheels.
+
+Eight findings and one smaller one, all fixed on the branch. The code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A copy of a form sent while the first was running was told the case was received, even when the first then failed and nothing was added. The ADR said it waited | High | Fixed: the copy waits for the first and gets its outcome, an error if it failed (`test_a_copy_sent_while_the_first_runs_reports_the_first_s_outcome`, both forms) |
+| 2. A claims decision replay compared only the signature string, which the log shows: a copied signature on other fields was answered "already recorded" | Medium | Fixed: the signature is verified over the fields as sent (`test_a_copied_signature_on_other_fields_is_not_taken_as_a_replay`) |
+| 3. ADR 0037 said any other decision is "refused and logged", but claims refuses without a log entry | High (a false claim) | Fixed: the ADR and HM-05 say claims refuses without a log entry, as before |
+| 4. A leave request that stopped before the rules says "submit it again", but the same page led back to the stopped request | Medium | Fixed: a request with no evidence pack is prepared again from the same page (`test_a_stopped_request_sent_again_from_its_page_is_prepared_again`) |
+| 5. The CI checks could pass a bad workflow: a flow-style `uses:`, a `pip install` step, an expression in a github-script script | Medium | Fixed: actions are read from the parsed YAML, and ad-hoc installs and expressions in scripts are refused. The reviewer's bad workflow now fails three checks |
+| 6. No test covered concurrent copies, a resend after a restart, or a resend against the spend cap | Medium | Added (`test_concurrent_identical_posts_triage_once`, `test_a_resent_page_doesn_t_use_up_the_cap_and_is_the_same_after_a_restart`) |
+| 7. HM-33 still said 12 hex digits beside 16 | Low | Fixed |
+| 8. "No third-party package's build code runs" overstated it: the project is still built, by hatchling, whose own dependencies aren't pinned | Low | Fixed in HM-17, ADR 0037 and the workflow comment, and listed as a gap |
+| 9. An HR request for more information sent again is refused as already recorded, not returned, but the docs implied every resend gets the recorded result | Low | Stated in HM-23, ADR 0037 and the README |

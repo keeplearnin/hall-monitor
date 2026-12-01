@@ -28,19 +28,25 @@ the live eval holds the API key.
   - The same page sent again with the same fields is the same case. It is triaged once, and the
     submitter is sent to it. This holds after a restart too, since the key lives with the log.
   - Edited fields make a new case.
-  - A copy that arrives while the first is still running waits on the first's result instead of
-    starting a second run.
+  - A copy that arrives while the first is still running waits for the first and gets its
+    outcome, an error if it failed, instead of starting a second run (review 51).
+  - A leave request that stopped before the rules ran has no evidence pack, so the same page sent
+    again prepares it again, as its page says to.
   - A post without a well-formed key is refused.
 - **The same signed decision gets the recorded result.** For an adjuster's claim decision and an
   HR sign-off, a decision identical to the recorded one (the same signature, so the same record)
   returns the recorded outcome, marked `already_recorded`, and logs no refusal. That includes a
   copy that lost the once-only race to itself. Any other decision for a decided case is still
-  refused and logged.
+  refused: HR logs the refusal, and claims refuses without a log entry, as before. A claims
+  decision's signature is checked over the fields as sent, since the log shows the signature. An
+  HR request for more information sent again is refused as already recorded: it isn't a
+  decision.
 - **CI runs only what is pinned.**
   - Actions are pinned to full commit SHAs, with the version in a comment.
   - Checkout keeps no credentials on disk.
   - uv is an exact version and installs exactly the lockfile, hashes checked, with `--no-build`,
-    so no third-party package's build code runs.
+    so no locked dependency is built from source. The project itself is still built, by
+    hatchling. No run step installs anything outside the lockfile.
   - The project's build backend is an exact version.
   - Every job has a time limit.
   - Inputs reach the shell through the environment, and the live eval's input must be one of
@@ -68,7 +74,8 @@ the live eval holds the API key.
 - A 16-hex-digit ID makes an accidental collision between two different submissions
   negligible. A collision would now be read as a repeat rather than refused.
 - These are open:
-  - the build backend is pinned but not hash-checked;
+  - the build backend is pinned but not hash-checked, and its own dependencies aren't pinned,
+    so building the project runs unpinned code;
   - the runner image isn't pinned, and no SBOM or provenance is published;
   - the action pins are updated by hand;
   - the live eval's API key still sits in a job with third-party actions, now pinned by commit;

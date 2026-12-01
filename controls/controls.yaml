@@ -273,8 +273,9 @@ controls:
       every decision is rejected. It is refused whole if an ID is listed twice or an authority limit isn't a
       finite number above 0 (a NaN limit would let any payout pass).
       The same signed decision sent again after it was recorded (a retry after a timeout, a
-      double click) gets the recorded result back, not an error, and is recorded once; any other
-      decision for a decided claim is refused (hardening plan step 4).
+      double click) gets the recorded result back, not an error, and is recorded once; any other decision for a decided claim is refused, without a log entry as before
+      (hardening plan step 4). The signature is checked over the fields as sent, since the log
+      shows it: a copied signature on other fields is refused (review 51).
     status: built
     code:
       - hall_monitor/claims/workflow.py::build_graph
@@ -813,9 +814,12 @@ controls:
       hardening plan step 4): every action is pinned to a full commit SHA with its version
       noted; each workflow's token is read-only and none runs on pull_request_target or
       workflow_run; checkout leaves no credentials on disk; uv is a pinned version and installs
-      exactly the lockfile, hashes checked, with --no-build, so no third-party package's build
-      code runs; no expression is pasted into a shell command (the live eval's input goes
-      through the environment and must be one of the listed evals); every job has a time limit;
+      exactly the lockfile, hashes checked, with --no-build, so no locked dependency is built
+      from source (the project itself is still built, by hatchling); no run step installs
+      anything else (pip install, uv pip, uvx, uv tool, uv add); actions and reusable workflows
+      are read from the parsed YAML; no expression is pasted into a shell command or a
+      github-script script (the live eval's input goes through the environment and must be one
+      of the listed evals); every job has a time limit;
       the job holding the API key restores no shared cache; and the project's build backend is
       an exact version.
     status: built
@@ -866,7 +870,8 @@ controls:
       gives the API key to a step in the same job as third-party actions, now pinned by commit;
       the pins are updated by hand (no Dependabot or similar), so a fixed action version arrives
       only when someone bumps it. The hatchling build backend is an exact version but, unlike the
-      locked dependencies, isn't hash-checked; the runner image (ubuntu-latest) isn't pinned;
+      locked dependencies, isn't hash-checked, and its own dependencies (packaging, pathspec,
+      pluggy, trove-classifiers) aren't pinned: building the project runs their code; the runner image (ubuntu-latest) isn't pinned;
       and no SBOM or provenance attestation is published.
 
   - id: HM-18
@@ -1344,8 +1349,9 @@ controls:
       lost the race to prepare a request can't change it.
       The same signed decision sent again (its record hashes to the one the log keeps) gets the
       recorded decision back, marked already_recorded, with no refusal logged, including when it
-      loses a race to itself; any other decision for a decided request is refused (hardening
-      plan step 4).
+      loses a race to itself; any other decision for a decided request is refused (hardening plan step 4). A request for
+      more information sent again is refused as already recorded, not returned: it isn't a
+      decision.
     status: built
     code:
       - hall_monitor/hr/signoff.py::validate
@@ -1461,8 +1467,11 @@ controls:
       Each form page carries its own key, and a request's ID is a keyed hash (the audit log's
       key) of that key and the fields, so the same page sent again with the same fields (a
       double click, a browser retry, a resent POST, after a restart too) is the same request,
-      prepared once, and the submitter is sent to it; edited fields make a new one, and a post
-      without a well-formed key is refused (hardening plan step 4).
+      prepared once, and the submitter is sent to it; edited fields make a new one, and a post without a well-formed key is refused (hardening
+      plan step 4). A copy sent while the first is still being prepared waits for it and gets
+      its outcome, an error if it failed. A request that stopped before the rules ran has no
+      evidence pack, so the same page sent again prepares it again, as its page says to (review
+      51).
     status: built
     code:
       - hall_monitor/hr/submit.py::create_app
@@ -2278,8 +2287,8 @@ controls:
       refused before anything is logged. CFPB's labels are a fixed list and the pipeline doesn't
       redact them, so an issue or sub-issue holding anything redaction would remove (an email
       address, phone number, SSN and the like) is refused too; the narrative is redacted by the
-      pipeline. Each complaint gets a synthetic ID, syn- and 12
-      hex digits, which the desk's CFPB source model refuses, so it can't collide with a CFPB ID.
+      pipeline. Each complaint gets a synthetic ID, syn- and 16 hex digits (see below), which the
+      desk's CFPB source model refuses, so it can't collide with a CFPB ID.
       The submitter sees only its ID and state, never the queue, reasons, urgency or anything an
       agent wrote, and only for complaints that run of the form added. The mode is chosen at
       start: demo mode writes to the demo log with the scripted stand-in, labelled scripted in
@@ -2296,7 +2305,8 @@ controls:
       keyed hash (the audit log's key) of that key and the fields, so the same page sent again
       with the same fields is the same complaint, triaged once, and the submitter is sent to it;
       edited fields make a new one, and a post without a well-formed key is refused (hardening
-      plan step 4).
+      plan step 4). A copy sent while the first is still being triaged waits for it and gets its
+      outcome, an error saying nothing was added if it failed (review 51).
     status: built
     code:
       - hall_monitor/complaints/submit.py::create_app

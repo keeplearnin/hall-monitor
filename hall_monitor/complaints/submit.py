@@ -32,6 +32,7 @@ form's token, which no other site can read, and come from this app's own origin.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hmac
 import re
 import secrets
@@ -111,6 +112,14 @@ STATES = {
         "see it on the panel as claimed, not routed"
     ),
 }
+
+
+class _InFlight:
+    """A submission being run: a copy of it waits here for the first's outcome (review 51)."""
+
+    def __init__(self):
+        self.done = asyncio.Event()
+        self.ok = False
 
 
 class _Refused(Exception):
@@ -203,7 +212,7 @@ def create_app(
     token = secrets.token_urlsafe(32)
     lock = threading.Lock()
     submitted: set[str] = set()  # the complaints this app added: the only ones it reports on
-    running: set[str] = set()  # being triaged now: a second copy waits on the first's result
+    running: dict[str, _InFlight] = {}  # being triaged now: a copy waits for its outcome
     spent = 0
 
     def html(body: str, status: int = 200) -> HTMLResponse:
@@ -414,13 +423,23 @@ def create_app(
                 raise _Refused(400, "Submit the form on the page.")
             complaint = complaint_from(fields, submission_id(key, fields))
             scope = scope_id(complaint.complaint_id)
+            cid = complaint.complaint_id
             with lock:
-                repeat = complaint.complaint_id in running or _received(scope)
-                if repeat:
-                    submitted.add(complaint.complaint_id)
-                    return RedirectResponse(
-                        f"/complaints/{quote(complaint.complaint_id)}", status_code=303
+                first = running.get(cid)
+                if first is None and _received(scope):  # sent before and filed: no new run
+                    submitted.add(cid)
+                    return RedirectResponse(f"/complaints/{quote(cid)}", status_code=303)
+            if first is not None:
+                # A copy of a page still being triaged: its answer is the first's.
+                await first.done.wait()
+                if not (first.ok or _received(scope)):
+                    raise _Refused(
+                        500, "Something went wrong before the desk received it; nothing was added."
                     )
+                with lock:
+                    submitted.add(cid)
+                return RedirectResponse(f"/complaints/{quote(cid)}", status_code=303)
+            with lock:
                 if live and spent >= max_complaints:
                     raise _Refused(
                         429,
@@ -428,12 +447,14 @@ def create_app(
                         "with --max-complaints to allow more.",
                     )
                 spent += 1
-                running.add(complaint.complaint_id)
+                mine = running[cid] = _InFlight()
             try:
                 await run_in_threadpool(run, complaint)
+                mine.ok = True
             finally:
                 with lock:
-                    running.discard(complaint.complaint_id)
+                    running.pop(cid, None)
+                mine.done.set()
         except _Refused as refused:
             if refused.status in (403, 413, 415):
                 return html(

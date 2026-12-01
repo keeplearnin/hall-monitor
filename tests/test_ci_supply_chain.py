@@ -9,7 +9,8 @@ fails its own pull request:
   a fork's code the base repository's secrets and write token);
 - checkout keeps no credentials on disk for later steps to read;
 - uv is a pinned version, installs exactly the lockfile (hashes included) and builds no
-  third-party source distribution (no package's build code runs);
+  locked dependency from source (the project itself is still built, by hatchling), and no
+  run step installs anything outside the lockfile;
 - no `${{ }}` expression is pasted into a shell command (inputs go through the environment);
 - every job has a time limit;
 - the project's own build backend is an exact version.
@@ -46,15 +47,26 @@ def test_there_are_workflows_to_check():
     assert {p.name for p in WORKFLOWS} >= {"ci.yml", "live-eval.yml"}
 
 
+def _uses(path: Path) -> list[str]:
+    """Every action or reusable workflow a file runs, read from the parsed YAML: steps in any
+    form (block or flow) and job-level uses."""
+    found = []
+    for job in _load(path)["jobs"].values():
+        if "uses" in job:
+            found.append(job["uses"])
+        found += [s["uses"] for s in job.get("steps", []) if "uses" in s]
+    return found
+
+
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_every_action_is_pinned_to_a_commit_with_its_version_noted(path):
-    lines = path.read_text().splitlines()
-    uses = [line for line in lines if re.match(r"^\s*(- )?uses:", line)]
-    assert uses
-    for line in uses:
-        ref, _, comment = line.split("uses:", 1)[1].partition("#")
-        assert PINNED.match(ref.strip()), line
-        assert re.fullmatch(r"\s*v\d+\.\d+\.\d+\s*", comment), line
+    uses = _uses(path)
+    assert uses and all(PINNED.match(u) for u in uses), uses
+    # The version comment sits on the line; each pinned SHA has one.
+    text = path.read_text()
+    for ref in uses:
+        line = next(line for line in text.splitlines() if ref in line)
+        assert re.search(r"#\s*v\d+\.\d+\.\d+\s*$", line), line
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
@@ -81,8 +93,12 @@ def test_uv_is_pinned_and_installs_only_the_locked_wheels(path):
     steps = list(_steps(path))
     setups = [s for s in steps if s.get("uses", "").startswith("astral-sh/setup-uv@")]
     assert setups and all(re.fullmatch(r"\d+\.\d+\.\d+", s["with"]["version"]) for s in setups)
-    syncs = [s["run"] for s in steps if "uv sync" in s.get("run", "")]
+    runs = [s.get("run", "") for s in steps]
+    syncs = [r for r in runs if "uv sync" in r]
     assert syncs and all("--locked" in r and "--no-build" in r for r in syncs)
+    # Nothing installed outside the lockfile.
+    for r in runs:
+        assert not re.search(r"\b(pip3?\s+install|uv\s+pip|uvx\b|uv\s+tool|uv\s+add)", r), r
 
 
 def test_the_job_holding_the_api_key_uses_no_shared_cache():
@@ -95,8 +111,10 @@ def test_the_job_holding_the_api_key_uses_no_shared_cache():
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
 def test_no_expression_is_pasted_into_a_shell_command(path):
+    """Nor into a script an action runs (actions/github-script's `script`)."""
     for step in _steps(path):
         assert "${{" not in step.get("run", ""), step.get("name")
+        assert "${{" not in str(step.get("with", {}).get("script", "")), step.get("name")
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
