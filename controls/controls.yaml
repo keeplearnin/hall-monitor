@@ -250,13 +250,19 @@ controls:
       risks: [RI-22, RI-24]
       mitigations: [MI-24]
     gaps: >-
-      The incident date must appear in the documents (ISO, day-month and month-day forms, or
-      a numeric date read either way round), but any date there counts: an intake that picks
-      another date the documents show, inside the coverage period, passes. A document must name
-      the claimant as its subject (a "Patient:", "Passenger:", "Guest:", "Policyholder:" or like
-      label, given names or surname first); the narrative doesn't count. Documents are the
-      claimant's too, so a forged receipt naming the insured passes, and a label the list
-      doesn't know sends a genuine claim to a person. A critic's change to the claimant or the currency isn't a
+      The incident date must appear in what the claimant sent, the narrative included (ISO,
+      day-month and month-day forms with a whole month word, or a numeric date read either way
+      round), but any such date counts: an intake that picks another date there, inside the
+      coverage period, passes, and a date only in the claimant's own narrative counts. A document
+      (an attachment, not the narrative) must name the claimant as the person the expense was
+      for: the value after a "Patient:", "Passenger:", "Guest:", "Traveller:", "Claimant:" or
+      "Name:" label must be exactly the name, given names or surname first, with a title
+      allowed; owner and payer labels (policyholder, bill to, cardholder) don't count, since a
+      companion's documents name the insured that way. Attachments are the claimant's too, so
+      a statement they write
+      naming themselves or a forged receipt passes; and a name
+      with a suffix ("Jr"), a two-word label ("Date of birth:" straight after the name on one
+      line) or a label the list doesn't know sends a genuine claim to a person. A critic's change to the claimant or the currency isn't a
       routing reason or in the revision record (review 46, open). A wrong answer that agrees with every fact the rule checks still routes automatically: a
       risk step that misses a fraud signal, or a coverage step that ignores a limit but pays no
       more than was claimed and no more than $2,500. Tests pin both. The amount trace checks the
@@ -364,10 +370,14 @@ controls:
       mitigations: [MI-24]
     gaps: >-
       A payout on a claim not in USD, or with no amount extracted or traced, is capped only by
-      the senior adjuster's authority. A senior adjuster's denial of an untraced USD claim is
-      bounded by the largest dollar figure in what the claimant sent (and the intake's total):
-      above their authority, nobody may deny it in this step. A claim in another currency has no
-      such bound, since nothing converts currency.
+      the senior adjuster's authority. A senior adjuster's denial of an untraced claim in USD (or
+      with nothing extracted) is bounded by the largest figure in what the claimant sent:
+      dollar-marked ones (not HK$, C$, A$ or NZ$), ones written in words, and money-shaped ones
+      with no mark, plus the intake's total. Above their authority, nobody may deny it in this
+      step; any figure counts, a cover limit in a policy schedule too, so such a claim can only
+      be investigated or sent back for information here. The bound reads the claim from the
+      checkpoint, which must match the hash the log recorded at submission. A claim in another
+      currency has no such bound, since nothing converts currency.
       The fictional adjusters' keys are public demo keys (decisions signed with them are marked);
       a deployment would issue keys from the firm's identity system. The evidence pack lists document names rather than the documents.
       The evidence pack and the triage result the approval rules read are checked against the

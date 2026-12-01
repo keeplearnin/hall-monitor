@@ -231,12 +231,22 @@ def documents_text(claim: ClaimSubmission) -> str:
     return "\n".join(a.text for a in claim.attachments)
 
 
+_NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?"
+# A dollar mark with no letter before it (HK$, C$, A$ and NZ$ are other currencies: review 55).
 _USD_FIGURE = re.compile(
-    r"(?:US\$|USD|\$)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)"
-    r"|(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)\s?(?:USD|US dollars)\b"
+    rf"(?<![A-Za-z])(?:US\$|USD|\$)\s?({_NUMBER})"
+    rf"|({_NUMBER})\s?(?:USD|US dollars|dollars)\b",
+    re.IGNORECASE,
 )
+# A figure shaped like money with no mark: thousands separators or two decimals.
+_MONEY_SHAPED = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2})(?![\d,])")
 
 
-def usd_figures(text: str) -> list[float]:
-    """Every figure written as dollars ("$8,200.00", "USD 842", "120.00 USD")."""
-    return [float((a or b).replace(",", "")) for a, b in _USD_FIGURE.findall(text)]
+def usd_figures(text: str, *, bare: bool = False) -> list[float]:
+    """Every figure written as dollars ("$8,200.00", "USD 842", "120.00 USD", "80,000
+    dollars"). With bare, also every money-shaped figure with no mark at all ("80,000.00"
+    under an "All amounts in USD" header), for a claim known to be in USD."""
+    found = [float((a or b).replace(",", "")) for a, b in _USD_FIGURE.findall(text)]
+    if bare:
+        found += [float(m.replace(",", "")) for m in _MONEY_SHAPED.findall(text)]
+    return found

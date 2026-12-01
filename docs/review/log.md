@@ -1564,7 +1564,7 @@ test-first (each fix has a test that fails on main). The Medium and Low findings
 | M14. `FastMCP.from_openapi(spec)` is a plain `FastMCP`, so the gateway accepts a server whose tools call HTTP outside the egress guard; HM-25's "no URL, no proxy" overstates what is checked | Medium | Open |
 | M15. The injection detector is tested only on the phrases it was written from: 8 of 9 paraphrases go unflagged, and no set measures misses | Medium | Open |
 | M16. Docs overstate: readiness item 19 (every result records its commit and digests; redteam-scripted records none, critic-seeded no agents); README gave 34 ADRs; README says HM-27 and HM-28 are partial where the register says built | Medium | ADR count fixed; the rest open |
-| L1–L19. A senior adjuster's denial of an untraced or non-USD claim has no limit (now in HM-05's gaps); "C $450", "S $", "R $" count as USD; detector windows stop at a newline; common US SSN, phone, passport-# and month-first date formats and dict keys survive redaction; an empty audit key is accepted; the information-request duplicate check is a read then an append; the last tool round's calls run unread; a handoff on a closed grant book writes no refusal; HR `_end` doesn't tag `leave_stage`; `complaint_triage` may receive health data (medical-debt sub-products); a negative partner amount reads as `extraction_failed`; the adversarial leak check is an exact substring; fairness rounds before comparing; a bad `approvals.yaml` shape and a NaN metric give 500s on the panel; the covered amount is shown with `$` whatever the currency; an interrupted triage never shows under "Needs attention"; `tracing.update_span` is unguarded; a claims pack that lost a race stays in the evidence store; two reason texts mislead | Low | Open |
+| L1–L19. A senior adjuster's denial of an untraced or non-USD claim has no limit (now in HM-05's gaps; the USD part fixed on 2026-12-01, Review 55); "C $450", "S $", "R $" count as USD; detector windows stop at a newline; common US SSN, phone, passport-# and month-first date formats and dict keys survive redaction; an empty audit key is accepted; the information-request duplicate check is a read then an append; the last tool round's calls run unread; a handoff on a closed grant book writes no refusal; HR `_end` doesn't tag `leave_stage`; `complaint_triage` may receive health data (medical-debt sub-products); a negative partner amount reads as `extraction_failed`; the adversarial leak check is an exact substring; fairness rounds before comparing; a bad `approvals.yaml` shape and a NaN metric give 500s on the panel; the covered amount is shown with `$` whatever the currency; an interrupted triage never shows under "Needs attention"; `tracing.update_span` is unguarded; a claims pack that lost a race stays in the evidence store; two reason texts mislead | Low | Open |
 
 Supply chain, as found: both workflows run `uv sync --locked` with `permissions: contents:
 read`; live-eval is dispatch-only on main; actions are pinned by tag (HM-17's gaps) and setup-uv
@@ -1761,3 +1761,32 @@ Six findings, all fixed on the branch. The code fixes are test-first.
 | 7. HM-01 and HM-08 had no switch-off tests, and "prompt changed" edited the approval, not the prompt sent | Low | Fixed: `test_the_drill_fails_when_approvals_are_not_checked` and `test_the_drill_fails_when_a_failed_step_routes_automatically`, and a new scenario edits the prompt in the code |
 
 Not changed: the drill imports two private helpers (`agentic_compare._client`, `stop_timing._registry_copy`), as the kill-switch drill does. Moving them to a shared module is a cleanup for later.
+
+## Review 55 (claims-gaps): the claimant, the incident date and the senior denial
+
+**Reviewer:** the `governance-reviewer` agent on the claims-gaps commit, with probe scripts. The change closes three known claims gaps:
+- the claimant counted as named anywhere in the documents;
+- the incident date was the intake's word only;
+- a senior adjuster's denial of an untraced claim had no limit (Review 46 L1, the USD part).
+
+The reviewer confirmed these hold:
+- all 36 synthetic claims route as their answer keys say;
+- `claimed` is computed as before;
+- both production `route_claim` callers pass the attachments;
+- the published scripted results still match fresh runs.
+
+Eleven findings, all fixed on the branch. The code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The claimant check took owner and payer labels (policyholder, bill to, cardholder) and anything after a label, so a companion's claim naming the insured as policyholder routed automatically | High | Fixed: only labels for who the expense was for; the label's value must be exactly the name (`test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person`) |
+| 2. The date matcher took "August 2026" as 20 August, and "Marriott", "Junction" and "Novotel" as months | Medium | Fixed: whole month words, and a day that doesn't run into another number (`test_a_month_and_year_or_a_word_like_marriott_isnt_an_incident_date`) |
+| 3. The denial bound missed figures with no mark or written in words, so a misread intake total set it | Medium | Fixed: words and money-shaped bare figures count for a USD claim (`test_a_denial_is_bounded_by_figures_written_in_words_or_under_a_usd_header`) |
+| 4. HK$, C$, A$ and NZ$ read as US dollars, so a claim in another currency was bounded, against HM-05's text | Medium | Fixed: no letter before the mark, and the bound applies only to USD claims or claims with nothing extracted (`test_a_denial_of_a_claim_in_another_currency_isnt_bounded_by_its_dollar_signs`) |
+| 5. The new refusal text was withheld on the panel | Medium | Fixed, with the shadow-mode and saved-claim refusals too (`test_the_denial_bound_refusal_is_shown_not_withheld`) |
+| 6. The bound read the claim from the checkpoint, which no hash covered | Medium | Fixed: the saved claim must match the hash logged at submission (`test_an_edited_checkpoint_claim_cant_lift_the_denial_bound`) |
+| 7. ADR 0001 still said the incident date was the intake's and didn't list the new checks | Medium | Fixed |
+| 8. The date check reads the narrative too, while the docs said "documents" | Low | Stated in HM-04 |
+| 9. Any figure, a cover limit too, can block a senior denial | Low | Stated in HM-05 |
+| 10. The name match had no word boundaries ("Okaforth", "Okafor-Smith") | Low | Fixed by the exact-value match (`test_a_longer_name_isnt_the_claimant`) |
+| 11. The panel's reason test never produced the incident-date reason; Review 46 L1 still read open | Low | Fixed: the test produces both new reasons; L1 notes the USD part fixed |

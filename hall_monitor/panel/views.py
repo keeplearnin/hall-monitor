@@ -304,6 +304,10 @@ _REJECTIONS = (
     r"the evidence pack recorded at triage is no longer stored",
     r"evidence pack [0-9a-f]+ was changed after it was stored",
     r"the claim was already decided",
+    rf"this claim's total can't be traced and its documents show figures up to {_N}, above "
+    rf"[\w-]+'s authority of {_N}; a person with that authority decides outside this step",
+    r"the saved claim isn't the one submitted",
+    r"in shadow mode every decision needs a reason of at least \d+ characters",
 )
 _REASON_RE = re.compile("|".join(_REASONS))
 _STOP_RE = re.compile(_STOP)

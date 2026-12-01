@@ -261,12 +261,15 @@ def validate_decision(
                 f"denying {claimed:,.2f} exceeds {adjuster.id}'s authority of "
                 f"{adjuster.authority_limit_usd:,.0f}; a senior adjuster must decide"
             )
-    if decision.next_step is NextStep.DENY and claimed is None and claim_text is not None:
+    bounded = extraction is None or in_usd  # another currency has no dollar bound
+    if decision.next_step is NextStep.DENY and claimed is None and claim_text and bounded:
         # The total can't be traced, so it can't bound the denial: the largest dollar figure in
         # what the claimant sent does, with the intake's total when the claim is in USD (the
         # workflow always passes claim_text). Above the senior adjuster's authority, nobody may
         # deny it here. A claim in another currency has no dollar bound (HM-05's gaps).
-        figures = usd_figures(claim_text)
+        # Any figure counts, a cover limit in a policy schedule too: a person with the authority
+        # decides a claim whose documents show more than this adjuster may deny (review 55).
+        figures = usd_figures(claim_text, bare=True)
         if extraction is not None and in_usd:
             figures.append(extraction.total_claimed)
         at_most = max(figures, default=0.0)

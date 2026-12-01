@@ -21,7 +21,9 @@ checked against the policy record: the claim goes to a person if the claimant is
 the coverage period, there is no policy record, or the claim isn't in USD. The claim documents
 must name the policy number and the claimant, and no other policy number; a policy number the
 claim doesn't name is never looked up, so an agent can't point the claim at another customer's
-policy without a person checking (review 46; the incident date is still the intake's). The amounts are traced
+policy without a person checking (review 46). An attachment must name the claimant as the
+person the expense was for ("Patient:", "Passenger:", "Guest:" and the like; not an owner or
+payer label), and the incident date must appear in what the claimant sent. The amounts are traced
 too: each claimed item must match its own occurrence of that figure in the claim documents, the
 total claimed must appear in them as well, and the items must add up to the total. Only a
 figure the documents mark as US dollars counts ($, US$ or USD beside it on the same line, with no

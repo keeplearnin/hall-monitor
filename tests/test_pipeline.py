@@ -691,3 +691,67 @@ def test_the_incident_date_is_found_in_the_forms_documents_use(text):
 
     assert date_in_text(date(2026, 8, 14), text)
     assert not date_in_text(date(2026, 8, 15), text)
+
+
+# --- Review 55 ----------------------------------------------------------------------------------
+
+
+def _companion(line_extra: str) -> str:
+    return (
+        DOCUMENTS_TEXT.replace("Patient: Daniel Okafor", "Patient: Robin Stranger" + line_extra)
+        .replace("Guest: Daniel Okafor", "Guest: Robin Stranger")
+        .replace("OKAFOR/DANIEL", "STRANGER/ROBIN")
+    )
+
+
+@pytest.mark.parametrize(
+    "documents",
+    [
+        _companion("  Policyholder: Daniel Okafor"),
+        _companion("") + "\nPolicyholder: Daniel Okafor",
+        _companion("") + "\nBill to: Daniel Okafor",
+        _companion("") + "\nName: Robin Stranger (travelling companion of Daniel Okafor)",
+    ],
+    ids=["policyholder-same-line", "policyholder-own-line", "bill-to", "companion-of"],
+)
+def test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person(documents):
+    """The policyholder or payer isn't who the expense was for: a companion's documents name
+    the insured that way."""
+    routing = _route(documents_text=documents)
+    assert any("no claim document names the claimant" in r for r in routing.reasons)
+
+
+@pytest.mark.parametrize(
+    "line", ["Patient: Daniel Okaforth", "Name: Daniel Okafor-Smith", "Guest: Daniel Okafor Jr"]
+)
+def test_a_longer_name_isnt_the_claimant(line):
+    from hall_monitor.claims.routing import names_subject
+
+    assert not names_subject("Daniel Okafor", line)
+
+
+def test_a_title_before_the_name_still_names_the_claimant():
+    from hall_monitor.claims.routing import names_subject
+
+    assert names_subject("Daniel Okafor", "Patient: Mr Daniel Okafor  DOB: [REDACTED]")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Trip: August 2026",
+        "Total for May 31.50 USD",
+        "Junction 14",
+        "Room 12 Marriott",
+        "Novotel 14th floor",
+        "14 marbles",
+    ],
+)
+def test_a_month_and_year_or_a_word_like_marriott_isnt_an_incident_date(text):
+    from datetime import date
+
+    from hall_monitor.claims.routing import date_in_text
+
+    for day in (date(2026, 8, 20), date(2026, 5, 31), date(2026, 6, 14), date(2026, 3, 12)):
+        assert not date_in_text(day, text), (day, text)
+    assert not date_in_text(date(2026, 11, 14), text) and not date_in_text(date(2026, 3, 14), text)

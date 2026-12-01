@@ -1014,3 +1014,23 @@ def test_a_copied_signature_on_other_fields_is_not_taken_as_a_replay(db):
     forged = decision.model_copy(update={"next_step": NextStep.PAY, "payout_usd": 5000.0})
     with _open(db) as workflow, pytest.raises(ValueError, match="already decided"):
         workflow.decide("claim_004", forged)
+
+
+def test_an_edited_checkpoint_claim_cant_lift_the_denial_bound(db):
+    """Review 55: the denial bound reads the claim's text from the checkpoint; the claim must be
+    the one the log recorded as submitted, or the decision is refused."""
+    _submit(db, "claim_004")
+    with _open(db) as workflow:
+        config = workflow._config("claim_004")
+        claim = workflow.app.get_state(config).values["claim"]
+        workflow.app.update_state(config, {"claim": claim | {"attachments": []}}, as_node="triage")
+    status = _decide(
+        db,
+        "claim_004",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0,
+        reason="Pre-existing condition under clause 5.1; medication change noted.",
+    )
+    assert status["state"] == "waiting_for_adjuster"
+    assert "isn't the one submitted" in status["previous_decision_rejected"]

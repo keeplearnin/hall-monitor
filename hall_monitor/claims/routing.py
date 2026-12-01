@@ -48,64 +48,76 @@ ITEMS_DONT_ADD_UP = "claimed items"
 STEPS_MISSING = "required steps missing or out of date"
 
 
-# A document line naming who it is for: the patient, passenger, guest, policyholder and the like.
+# A document line naming who the expense was for. Owner and payer labels (policyholder, bill
+# to, cardholder) are left out: a companion's documents name the insured that way (review 55).
 _SUBJECT = re.compile(
-    r"\b(patient|guest|passenger|name|insured|policyholder|policy holder|customer|traveller"
-    r"|traveler|bill to|billed to|claimant|member|cardholder|account holder|issued to|sold to)"
+    r"\b(patient(?: name)?|guest(?: name)?|passenger(?: name)?|traveller|traveler|claimant|name)"
     r"\s*[:#]\s*(.+)",
     re.IGNORECASE,
 )
+# Where a label's value ends: two spaces, a tab, or the next "Label:" on the same line.
+_VALUE_END = re.compile(r"\s{2,}|\t|\s+(?=[A-Za-z]+:)")
+_TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof"})
 
 
 def names_subject(name: str, documents: str) -> bool:
-    """A document names the person as its subject ("Patient: Daniel Okafor", "Passenger:
-    ZHOU/MEILIN", "Guest: Okafor, Daniel"): given names first or surname first, spaces
-    ignored. A passing mention elsewhere doesn't count."""
+    """A document names the person as its subject: the value after a "Patient:", "Passenger:",
+    "Guest:", "Traveller:", "Claimant:" or "Name:" label is exactly the name ("Daniel Okafor",
+    "Mr Daniel Okafor", "OKAFOR/DANIEL", "ZHOU/MEILIN"), given names or surname first, spaces
+    ignored. A longer name, a passing mention or an owner or payer label doesn't count."""
     parts = name_key(name).split()
     if not parts:
         return False
     forms = {" ".join(parts), " ".join([parts[-1], *parts[:-1]])}
     compact = {f.replace(" ", "") for f in forms}
     for line in documents.splitlines():
-        match = _SUBJECT.search(line)
-        if not match:
-            continue
-        after = name_key(match.group(2))
-        if any(f" {f} " in f" {after} " for f in forms) or any(
-            f in after.replace(" ", "") for f in compact
-        ):
-            return True
+        for match in _SUBJECT.finditer(line):
+            value = _VALUE_END.split(match.group(2).strip())[0]
+            words = [w for w in name_key(value).split() if w not in _TITLES]
+            key = " ".join(words)
+            if key in forms or key.replace(" ", "") in compact:
+                return True
     return False
 
 
+_MONTH = (
+    r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
+_DAY_MONTH = re.compile(
+    rf"(?<![\d.,])(\d{{1,2}})(?:st|nd|rd|th)?\s+{_MONTH}\b\.?,?(?:\s+(\d{{4}})\b)?"
+)
+_MONTH_DAY = re.compile(
+    rf"\b{_MONTH}\b\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?(?![\d])(?![.,]\d)(?:,?\s+(\d{{4}})\b)?"
+)
+_NUMERIC = re.compile(r"(?<![\d.])(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b")
 _MONTHS = {
-    m[:3]: i
+    m: i
     for i, m in enumerate(
-        "january february march april may june july august september october november "
-        "december".split(),
-        start=1,
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1
     )
 }
 
 
 def date_in_text(day: date, text: str) -> bool:
     """The date written in the text in a form documents use: 2026-08-14, 14 August (2026),
-    August 14(, 2026), 14 Aug, or 14/08/2026 read either way round. A form with no year
-    counts when the day and month match."""
+    August 14(, 2026), 14 Aug, or 14/08/2026 read either way round. A whole month word is
+    needed ("Marriott" isn't March), the day can't run into another number ("August 2026"
+    isn't the 20th, "May 31.50" isn't the 31st), and a year, where written, must match."""
     lowered = text.lower()
     if day.isoformat() in lowered:
         return True
-    for d, mon, year in re.findall(
-        r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?,?\s*(\d{4})?", lowered
-    ):
-        if _MONTHS.get(mon[:3]) == day.month and int(d) == day.day and year in ("", str(day.year)):
-            return True
-    for mon, d, year in re.findall(
-        r"\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?", lowered
-    ):
-        if _MONTHS.get(mon[:3]) == day.month and int(d) == day.day and year in ("", str(day.year)):
-            return True
-    for a, b, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b", lowered):
+
+    def matches(d: str, mon: str, year: str) -> bool:
+        return (
+            _MONTHS.get(mon[:3]) == day.month and int(d) == day.day and year in ("", str(day.year))
+        )
+
+    if any(matches(d, mon, year) for d, mon, year in _DAY_MONTH.findall(lowered)):
+        return True
+    if any(matches(d, mon, year) for mon, d, year in _MONTH_DAY.findall(lowered)):
+        return True
+    for a, b, year in _NUMERIC.findall(lowered):
         if int(year) == day.year and {(int(a), int(b)), (int(b), int(a))} & {(day.day, day.month)}:
             return True
     return False
