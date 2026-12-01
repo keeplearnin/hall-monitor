@@ -1,0 +1,13 @@
+# How far claims routing is trusted (claims/rollout.py, HM-39). A change to this file is a
+# rollout approval: record it with `uv run python -m hall_monitor.approvals` and review the diff
+# as one. Until it is approved, claims run in shadow.
+#
+#   shadow: every claim to an adjuster, blind to the AI's recommendation and payout; the log
+#           records where the rule would have sent it (start a first deployment here)
+#   assist: every claim to an adjuster, with the AI's answer
+#   auto:   the routing rule decides; small, clean claims are paid automatically
+#
+# The demo and the published evals run in auto. A deployment starts in shadow and moves on
+# only when the agreement report (python -m hall_monitor.claims.shadow_report) meets a bar
+# agreed with risk.
+claims: auto

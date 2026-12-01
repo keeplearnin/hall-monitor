@@ -37,6 +37,7 @@ from hall_monitor.claims.models import (
     RiskAssessment,
     SupervisorDecision,
 )
+from hall_monitor.claims.rollout import RolloutMode
 from hall_monitor.claims.workflow import open_workflow
 from hall_monitor.governance.signing import demo_private_key
 from hall_monitor.kill_switch import STOPS_FILENAME, add_stop
@@ -160,12 +161,18 @@ def build(
             gateway=claims_gateway(registry),
             wording=wording,
             client=client,
+            rollout_mode=RolloutMode.AUTO,  # the demo shows the automatic route
         ) as workflow:
             workflow.submit(claim)
 
     registry = Registry.from_dir(registry_dir)
     with open_workflow(
-        checkpoints, audit_db, registry=registry, gateway=claims_gateway(registry), wording=wording
+        checkpoints,
+        audit_db,
+        registry=registry,
+        gateway=claims_gateway(registry),
+        wording=wording,
+        rollout_mode=RolloutMode.AUTO,
     ) as workflow:
         triaged_before_stop = {c.claim_id for c in claims[:stop_after]}
         to_decide = [c for c in workflow.waiting() if c in triaged_before_stop]

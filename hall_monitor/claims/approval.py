@@ -141,8 +141,26 @@ class DecisionRejected(ValueError):
     pass
 
 
-def build_evidence_pack(result: TriageResult, claim: ClaimSubmission) -> dict:
-    """Everything the adjuster needs to decide, without reading the raw traces."""
+# What the AI concluded, left out of a blind pack (shadow mode, claims/rollout.py): its
+# recommendation, its coverage finding and payout, the critic's changes to them, and the
+# routing reasons, which spell them out ("recommended deny", "payout 7,500.00 above ...") and
+# whose absence says the rule would pay (review 53). The risk level and flags stay: they decide
+# who may approve a payment.
+AI_JUDGEMENT = ("coverage", "recommendation", "critic_changes", "routing_reasons")
+
+
+def build_evidence_pack(
+    result: TriageResult, claim: ClaimSubmission, *, blind: bool = False
+) -> dict:
+    """Everything the adjuster needs to decide, without reading the raw traces. blind leaves
+    out the AI's own conclusions (shadow mode), so the adjuster's decision checks them."""
+    pack = _full_pack(result, claim)
+    if not blind:
+        return pack
+    return {k: v for k, v in pack.items() if k not in AI_JUDGEMENT} | {"blind": True}
+
+
+def _full_pack(result: TriageResult, claim: ClaimSubmission) -> dict:
     extraction = result.extraction
     return {
         "claim_id": result.claim_id,
@@ -202,8 +220,11 @@ def validate_decision(
     result: TriageResult,
     pack_sha256: str,
     adjusters: dict[str, Adjuster],
+    *,
+    blind: bool = False,
 ) -> Adjuster:
-    """Return the adjuster if the decision may stand; otherwise raise DecisionRejected."""
+    """Return the adjuster if the decision may stand; otherwise raise DecisionRejected. blind
+    (shadow mode): the adjuster didn't see the AI's answer, so every decision needs a reason."""
     adjuster = adjusters.get(decision.adjuster_id)
     if adjuster is None:
         raise DecisionRejected("the decision names an adjuster who isn't registered")
@@ -261,9 +282,13 @@ def validate_decision(
                 )
     elif decision.payout_usd != 0:
         raise DecisionRejected(f"{decision.next_step.value} can't carry a payout")
-    if (changes_ai(decision, result) or decision.next_step is NextStep.DENY) and len(
-        decision.reason.strip()
-    ) < MIN_REASON_LENGTH:
+    needs_reason = blind or changes_ai(decision, result) or decision.next_step is NextStep.DENY
+    if needs_reason and len(decision.reason.strip()) < MIN_REASON_LENGTH:
+        if blind:
+            raise DecisionRejected(
+                "in shadow mode every decision needs a reason of at least "
+                f"{MIN_REASON_LENGTH} characters"
+            )
         raise DecisionRejected(
             "overriding the AI or denying a claim needs a reason of at least "
             f"{MIN_REASON_LENGTH} characters"

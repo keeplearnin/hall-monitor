@@ -37,6 +37,7 @@ system is built the way it is, and each links to the code and the control it sup
 | [0035](0035-tool-results-are-screened.md) | Tool results are screened, and the gateway fails closed on scope and arguments | HM-03, HM-04, HM-09 |
 | [0036](0036-thin-http-boundary.md) | A thin HTTP boundary in front of the tool gateway: tokens, scope and header checked | HM-38 |
 | [0037](0037-safe-retries-and-a-pinned-ci.md) | Retries are safe (forms and decisions), and CI runs only what is pinned | HM-05, HM-17, HM-33 |
+| [0039](0039-shadow-assist-auto-rollout.md) | Claims roll out in stages: shadow (blind), assist, auto, with an agreement report | HM-39, HM-04, HM-05 |
 | [0038](0038-register-tiers-for-a-first-deployment.md) | The register is tiered for a first deployment: day one, before go-live, when triggered | HM-01, HM-03, HM-04, HM-05, HM-06, HM-08, HM-09, HM-10, HM-17, HM-19 |
 
 ## Retired

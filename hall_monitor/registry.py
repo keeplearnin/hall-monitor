@@ -28,6 +28,7 @@ APPROVALS_FILENAME = "approvals.yaml"
 BUDGETS_FILENAME = "budgets.yaml"
 ADJUSTERS_FILENAME = "adjusters.yaml"
 OWNERS_FILENAME = "owners.yaml"
+ROLLOUT_FILENAME = "rollout.yaml"
 # Files in registry/ that are not agent manifests.
 NON_MANIFEST_FILES = frozenset(
     {
@@ -36,6 +37,7 @@ NON_MANIFEST_FILES = frozenset(
         OWNERS_FILENAME,
         STOPS_FILENAME,
         BUDGETS_FILENAME,
+        ROLLOUT_FILENAME,
     }
 )
 
@@ -248,6 +250,11 @@ class Registry:
             cleared_stops={a: frozenset(v.get("cleared_stops", ())) for a, v in approvals.items()},
             owners=frozenset(p["id"] for p in load_owners(path / OWNERS_FILENAME)),
         )
+
+    @property
+    def directory(self) -> Path | None:
+        """The directory the registry was read from (None when built in memory)."""
+        return None if self._stops_path is None else self._stops_path.parent
 
     def get(self, agent_id: str) -> AgentManifest:
         try:

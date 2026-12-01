@@ -2,7 +2,7 @@
 
 <!-- Generated from the tiers in controls/controls.yaml by `uv run python -m hall_monitor.governance.controls`. Don't edit by hand. -->
 
-hall-monitor's register has 32 controls. A first deployment doesn't need them all: these 10 are the day-one set, what go-live adds, and what to switch on when the system changes. Each links to its full entry, with its code, tests, evidence and gaps, in [the register](controls.md).
+hall-monitor's register has 33 controls. A first deployment doesn't need them all: these 10 are the day-one set, what go-live adds, and what to switch on when the system changes. Each links to its full entry, with its code, tests, evidence and gaps, in [the register](controls.md).
 
 ## Day one
 
@@ -38,6 +38,7 @@ In place before any AI output affects a real decision (assist or automatic routi
 | [HM-18](controls.md#hm-18) Synthetic data and documented limits | The data and every published result say what they can't show. | older agent versions only |
 | [HM-31](controls.md#hm-31) Failure drills | Failures are drilled, and each one lands with a person. | none yet (tests only) |
 | [HM-34](controls.md#hm-34) Approved budgets and spending caps | Model spend has an approved budget per case and caps per day and month. | none yet (tests only) |
+| [HM-39](controls.md#hm-39) Staged rollout for claims (shadow, assist, auto) | Before the routing rule pays a claim without a person, adjusters decide every claim blind in shadow mode, and the agreement report shows how often the AI would have been right. | none yet (tests only) |
 
 ## When triggered
 

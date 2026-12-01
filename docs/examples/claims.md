@@ -34,6 +34,8 @@ Tests bend each agent's answer in 23 ways a model could get it wrong, on every c
 
 A human adjuster decides every claim the routing rule sends them, at an approval gate. The decision is signed and bound to the hash of the evidence pack the adjuster was shown ([ADR 0014](../adr/0014-signed-decisions-and-stored-evidence.md)). Everything else goes through automatically.
 
+A deployment starts in **shadow**. Every claim goes to an adjuster, who decides without the AI's recommendation, coverage or payout, and gives a reason. The log keeps where the routing rule would have sent the claim, and `python -m hall_monitor.claims.shadow_report` shows how often adjuster and AI agreed, and how many claims the rule would have paid automatically where the adjuster decided otherwise. **Assist** shows the adjuster the AI's answer. **Auto** lets the rule pay small, clean claims. The mode is an approved setting (`registry/rollout.yaml`, [ADR 0039](../adr/0039-shadow-assist-auto-rollout.md)); the repo ships auto for the demo. No shadow run has been made yet.
+
 ## Data
 
 36 synthetic claim submissions covering trip cancellation, lost or delayed baggage, and emergency medical expenses abroad, with policy wording and records, earlier claims, attack cases and hand-written answer keys ([`data/synthetic/`](../../data/synthetic/README.md)). No real customer, policy or claims data is used.
