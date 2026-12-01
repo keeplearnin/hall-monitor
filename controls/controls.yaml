@@ -272,6 +272,10 @@ controls:
       decision: while it isn't the approved version, or it or approvals.yaml doesn't load,
       every decision is rejected. It is refused whole if an ID is listed twice or an authority limit isn't a
       finite number above 0 (a NaN limit would let any payout pass).
+      The same signed decision sent again after it was recorded (a retry after a timeout, a
+      double click) gets the recorded result back, not an error, and is recorded once; any other decision for a decided claim is refused, without a log entry as before
+      (hardening plan step 4). The signature is checked over the fields as sent, since the log
+      shows it: a copied signature on other fields is refused (review 51).
     status: built
     code:
       - hall_monitor/claims/workflow.py::build_graph
@@ -281,6 +285,7 @@ controls:
       - hall_monitor/claims/workflow.py::_check_evidence
       - registry/adjusters.yaml
     tests:
+      - tests/test_workflow.py::test_resending_the_same_signed_decision_returns_the_recorded_one
       - tests/test_workflow.py::test_claim_waits_for_an_adjuster_across_a_restart
       - tests/test_workflow.py::test_payout_above_authority_needs_a_senior_adjuster
       - tests/test_workflow.py::test_decisions_that_break_the_rules_are_rejected
@@ -805,14 +810,35 @@ controls:
       repo's .env (review 46). Evals count a case refused before any model call (budgets not
       approved, a cap reached, the ledger unavailable) as an error, never as a safe stop, so a
       run that tested nothing can't pass the gate.
+      The workflows' own supply chain is checked by a test (tests/test_ci_supply_chain.py,
+      hardening plan step 4): every action is pinned to a full commit SHA with its version
+      noted; each workflow's token is read-only and none runs on pull_request_target or
+      workflow_run; checkout leaves no credentials on disk; uv is a pinned version and installs
+      exactly the lockfile, hashes checked, with --no-build, so no locked dependency is built
+      from source (the project itself is still built, by hatchling); no run step installs
+      anything else (pip install, uv pip, uvx, uv tool, uv add); actions and reusable workflows
+      are read from the parsed YAML; no expression is pasted into a shell command or a
+      github-script script (the live eval's input goes through the environment and must be one
+      of the listed evals); every job has a time limit;
+      the job holding the API key restores no shared cache; and the project's build backend is
+      an exact version.
     status: built
     code:
+      - .github/workflows/live-eval.yml
       - .github/workflows/ci.yml
       - tests/conftest.py
       - hall_monitor/claims/evals/scoring.py::is_infrastructure_stop
       - hall_monitor/evals/gate.py::run_gate
       - evals/gate.yaml
     tests:
+      - tests/test_ci_supply_chain.py::test_every_action_is_pinned_to_a_commit_with_its_version_noted
+      - tests/test_ci_supply_chain.py::test_the_token_is_read_only_and_no_fork_gets_secrets
+      - tests/test_ci_supply_chain.py::test_checkout_keeps_no_credentials
+      - tests/test_ci_supply_chain.py::test_uv_is_pinned_and_installs_only_the_locked_wheels
+      - tests/test_ci_supply_chain.py::test_the_job_holding_the_api_key_uses_no_shared_cache
+      - tests/test_ci_supply_chain.py::test_no_expression_is_pasted_into_a_shell_command
+      - tests/test_ci_supply_chain.py::test_every_job_has_a_time_limit
+      - tests/test_ci_supply_chain.py::test_the_build_backend_is_an_exact_version
       - tests/test_gate.py::test_a_score_below_threshold_fails
       - tests/test_gate.py::test_stale_results_are_flagged
       - tests/test_gate.py::test_results_without_agent_versions_count_as_stale
@@ -840,9 +866,13 @@ controls:
       secret of the live-eval environment limited to main, a repository setting this repo can't
       check. The gate reads the agent digests a result file records about itself and doesn't
       check them against the commit it was scored at, so a hand-edited results file can pass;
-      code-owner review of evals/ is the check, once branch protection is on. The workflows pin
-      third-party actions by version tag, not commit SHA, and live-eval passes the API key to
-      a step in the same job as those actions.
+      code-owner review of evals/ is the check, once branch protection is on. Live-eval still
+      gives the API key to a step in the same job as third-party actions, now pinned by commit;
+      the pins are updated by hand (no Dependabot or similar), so a fixed action version arrives
+      only when someone bumps it. The hatchling build backend is an exact version but, unlike the
+      locked dependencies, isn't hash-checked, and its own dependencies (packaging, pathspec,
+      pluggy, trove-classifiers) aren't pinned: building the project runs their code; the runner image (ubuntu-latest) isn't pinned;
+      and no SBOM or provenance attestation is published.
 
   - id: HM-18
     name: Synthetic data and documented limits
@@ -1317,6 +1347,11 @@ controls:
       the evidence pack in the store that can be erased, not in the chain, so no signature in the
       chain can confirm a guessed reason. What HR is shown comes from the pack, so a run that
       lost the race to prepare a request can't change it.
+      The same signed decision sent again (its record hashes to the one the log keeps) gets the
+      recorded decision back, marked already_recorded, with no refusal logged, including when it
+      loses a race to itself; any other decision for a decided request is refused (hardening plan step 4). A request for
+      more information sent again is refused as already recorded, not returned: it isn't a
+      decision.
     status: built
     code:
       - hall_monitor/hr/signoff.py::validate
@@ -1327,6 +1362,7 @@ controls:
       - hall_monitor/hr/run.py::run
       - registry/hr_staff.yaml
     tests:
+      - tests/test_hr_signoff.py::test_resending_the_same_signed_decision_returns_the_recorded_one
       - tests/test_hr_signoff.py::test_intermittent_leave_past_what_the_log_leaves_needs_a_director
       - tests/test_hr_signoff.py::test_a_director_may_extend_intermittent_leave_whose_dates_run_past_what_is_left
       - tests/test_hr_signoff.py::test_an_intermittent_extension_cannot_exceed_its_dates
@@ -1428,11 +1464,22 @@ controls:
       before anything is logged. Pages carry the panel's policy (no scripts, nothing from other
       origins, every value escaped) with a same-origin referrer policy, so the browser sends the
       form its origin.
+      Each form page carries its own key, and a request's ID is a keyed hash (the audit log's
+      key) of that key and the fields, so the same page sent again with the same fields (a
+      double click, a browser retry, a resent POST, after a restart too) is the same request,
+      prepared once, and the submitter is sent to it; edited fields make a new one, and a post without a well-formed key is refused (hardening
+      plan step 4). A copy sent while the first is still being prepared waits for it and gets
+      its outcome, an error if it failed. A request that stopped before the rules ran has no
+      evidence pack, so the same page sent again prepares it again, as its page says to (review
+      51).
     status: built
     code:
       - hall_monitor/hr/submit.py::create_app
       - hall_monitor/hr/submit.py::main
     tests:
+      - tests/test_hr_submit.py::test_resending_the_same_form_adds_one_request
+      - tests/test_hr_submit.py::test_the_same_form_page_with_other_fields_is_a_new_request
+      - tests/test_hr_submit.py::test_a_submission_without_the_page_s_key_is_refused
       - tests/test_hr_submit.py::test_a_demo_submission_joins_hr_s_queue_in_the_panel
       - tests/test_hr_submit.py::test_demo_mode_takes_only_a_synthetic_message
       - tests/test_hr_submit.py::test_a_live_submission_runs_the_pipeline_and_logs_no_text
@@ -2240,8 +2287,8 @@ controls:
       refused before anything is logged. CFPB's labels are a fixed list and the pipeline doesn't
       redact them, so an issue or sub-issue holding anything redaction would remove (an email
       address, phone number, SSN and the like) is refused too; the narrative is redacted by the
-      pipeline. Each complaint gets a synthetic ID, syn- and 12
-      hex digits, which the desk's CFPB source model refuses, so it can't collide with a CFPB ID.
+      pipeline. Each complaint gets a synthetic ID, syn- and 16 hex digits (see below), which the
+      desk's CFPB source model refuses, so it can't collide with a CFPB ID.
       The submitter sees only its ID and state, never the queue, reasons, urgency or anything an
       agent wrote, and only for complaints that run of the form added. The mode is chosen at
       start: demo mode writes to the demo log with the scripted stand-in, labelled scripted in
@@ -2254,6 +2301,12 @@ controls:
       The leave form's protections are reused (HM-24): loopback and localhost only, a per-run
       form token, the form's own origin, only a form post, a body limit enforced while it is
       read, and the panel's page policy with a same-origin referrer policy.
+      Each form page carries its own key, and a complaint's ID is syn- and 16 hex digits of a
+      keyed hash (the audit log's key) of that key and the fields, so the same page sent again
+      with the same fields is the same complaint, triaged once, and the submitter is sent to it;
+      edited fields make a new one, and a post without a well-formed key is refused (hardening
+      plan step 4). A copy sent while the first is still being triaged waits for it and gets its
+      outcome, an error saying nothing was added if it failed (review 51).
     status: built
     code:
       - hall_monitor/complaints/submit.py::create_app
@@ -2261,6 +2314,9 @@ controls:
       - hall_monitor/complaints/submit.py::main
       - hall_monitor/panel/desk.py::_unrouted_note
     tests:
+      - tests/test_complaint_submit.py::test_resending_the_same_form_adds_one_complaint
+      - tests/test_complaint_submit.py::test_the_same_form_page_with_other_fields_is_a_new_complaint
+      - tests/test_complaint_submit.py::test_a_submission_without_the_page_s_key_is_refused
       - tests/test_complaint_submit.py::test_a_demo_submission_is_triaged_by_the_desk_and_shows_on_the_desk_page
       - tests/test_complaint_submit.py::test_the_code_routes_the_typed_in_fields_as_it_routes_cfpb_s
       - tests/test_complaint_submit.py::test_text_aimed_at_the_ai_goes_to_specialist_review_and_isn_t_logged

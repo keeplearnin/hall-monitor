@@ -50,6 +50,8 @@ from hall_monitor.governance.audit import (
     AuditLog,
     EvidenceChanged,
     canonical,
+    evidence_body,
+    sha256,
 )
 from hall_monitor.hr.routing import ROUTES, Role, role_named
 from hall_monitor.registry import DEFAULT_REGISTRY_DIR, HR_STAFF_FILENAME
@@ -415,6 +417,9 @@ def decide(
         raise DecisionRefused(f"{request_id} isn't a leave request in the audit log")
     already = f"the audit log shows {request_id} was already decided"
     if audit.has(request_id, "leave_decision"):
+        recorded = _same_decision(audit, request_id, decision)
+        if recorded is not None:
+            return recorded
         _refuse(audit, request_id, decision, signed, already)
     try:
         found = evidence(audit, request_id)
@@ -482,10 +487,24 @@ def decide(
         audit.append(request_id, "leave_decision", f"hr:{member.id}", payload, once=True)
     except AlreadyRecorded:
         winner = next(e for e in audit.entries(request_id) if e["event"] == "leave_decision")
-        if winner["payload"].get("decision_hmac") != payload["decision_hmac"]:
-            audit.erase_evidence(stored)  # the loser's record: nothing refers to it
+        if winner["payload"].get("decision_hmac") == payload["decision_hmac"]:
+            # The same signed decision, recorded by a run that got there first.
+            return winner["payload"] | {"already_recorded": True}
+        audit.erase_evidence(stored)  # the loser's record: nothing refers to it
         _refuse(audit, request_id, decision, signed, already)
     return payload
+
+
+def _same_decision(audit: AuditLog, request_id: str, decision: LeaveDecision) -> dict | None:
+    """The recorded decision, if this is the same signed decision sent again (a retry after a
+    timeout, a double click): its record hashes to the one the log keeps (hardening plan step
+    4). None for any other decision, which is refused as already decided."""
+    record = decision.model_dump(mode="json") | {"request_id": request_id}
+    digest = sha256(evidence_body(record))
+    winner = next(e for e in audit.entries(request_id) if e["event"] == "leave_decision")
+    if winner["payload"].get("decision_hmac") == audit.keyed_hash(digest):
+        return winner["payload"] | {"already_recorded": True}
+    return None
 
 
 def status(audit: AuditLog, request_id: str) -> dict:

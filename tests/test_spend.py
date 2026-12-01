@@ -549,7 +549,9 @@ def _submit_live(tmp_path, module, ledger):
         spend=ledger,
     )
     http = TestClient(app, base_url="http://127.0.0.1")
-    token = http.get("/").text.split('name="token" value="')[1].split('"')[0]
+    page = http.get("/").text
+    token = page.split('name="token" value="')[1].split('"')[0]
+    key = page.split('name="key" value="')[1].split('"')[0]  # the page's own (step 4)
     if module == "complaints":
         from tests.test_complaint_submit import PLAIN
 
@@ -562,7 +564,7 @@ def _submit_live(tmp_path, module, ledger):
             "text": "I need leave from 2026-12-01 to 2026-12-14 to care for my father.",
         }
     response = http.post(
-        "/submit", data={"token": token, **data}, headers={"origin": "http://127.0.0.1"}
+        "/submit", data={"token": token, "key": key, **data}, headers={"origin": "http://127.0.0.1"}
     )
     return client, response
 
