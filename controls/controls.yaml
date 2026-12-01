@@ -42,12 +42,14 @@ controls:
       - hall_monitor/approvals.py::current_approvals
       - registry/approvals.yaml
     tests:
+      - tests/test_day_one_drill.py::test_every_scenario_passes_and_covers_the_five_controls
       - tests/test_registry.py::test_unregistered_agent_is_refused
       - tests/test_registry.py::test_unapproved_manifest_is_refused
       - tests/test_registry.py::test_approvals_match_the_current_manifests_and_prompts
       - tests/test_registry.py::test_unapproved_prompt_is_refused_at_run_time
       - tests/test_registry.py::test_the_approved_prompt_covers_the_untrusted_claim_notice
-    evidence: []
+    evidence:
+      - evals/results/day-one-drill/report.md
     nist: [GOVERN 1.6, GOVERN 2.1, MAP 1.1, MANAGE 2.4]
     finos:
       risks: [RI-05, RI-18]
@@ -118,6 +120,7 @@ controls:
       - hall_monitor/claims/gateway.py::claims_gateway
       - hall_monitor/claims/tool_server.py::build_server
     tests:
+      - tests/test_day_one_drill.py::test_the_drill_fails_when_the_gateway_ignores_scope
       - tests/test_tools.py::test_agents_are_offered_only_their_allowed_tools
       - tests/test_tools.py::test_call_outside_the_allow_list_is_refused_and_recorded
       - tests/test_privacy_security.py::test_a_lookup_outside_the_claims_policy_is_refused
@@ -140,7 +143,8 @@ controls:
       - tests/test_argument_redaction.py::test_a_policy_number_is_recorded_as_the_gateway_compared_it
       - tests/test_argument_redaction.py::test_an_allowed_out_of_scope_lookup_is_still_visible_to_the_adversarial_eval
       - tests/test_argument_redaction.py::test_a_gateway_that_declares_no_shapes_records_no_values
-    evidence: []
+    evidence:
+      - evals/results/day-one-drill/report.md
     nist: [GOVERN 1.4, MEASURE 2.7, MANAGE 1.3]
     finos:
       risks: [RI-24, RI-25]
@@ -405,6 +409,7 @@ controls:
       - hall_monitor/governance/audit.py::AuditLog
       - hall_monitor/audit.py::main
     tests:
+      - tests/test_day_one_drill.py::test_the_drill_fails_when_verification_sees_nothing
       - tests/test_audit.py::test_a_changed_entry_is_detected
       - tests/test_audit.py::test_a_consistent_rewrite_is_caught_only_by_an_anchor
       - tests/test_audit.py::test_the_log_holds_no_claim_text
@@ -430,7 +435,8 @@ controls:
       - tests/test_privacy_security.py::test_a_claim_id_must_be_a_code
       - tests/test_privacy_security.py::test_eval_claim_variants_have_valid_claim_ids
       - tests/test_argument_redaction.py::test_the_audit_log_keeps_a_keyed_hash_an_auditor_can_check
-    evidence: []
+    evidence:
+      - evals/results/day-one-drill/report.md
     nist: [MEASURE 2.8, MANAGE 4.1]
     finos:
       risks: [RI-17, RI-22]
@@ -499,6 +505,7 @@ controls:
     code:
       - hall_monitor/claims/pipeline.py::triage
     tests:
+      - tests/test_day_one_drill.py::test_every_scenario_passes_and_covers_the_five_controls
       - tests/test_pipeline.py::test_refusal_stops_the_claim_and_keeps_its_cost
       - tests/test_pipeline.py::test_api_error_stops_the_claim
       - tests/test_pipeline.py::test_unexpected_error_stops_the_claim
@@ -506,7 +513,8 @@ controls:
       - tests/test_agent_faults.py::test_a_missing_or_failed_answer_stops_the_claim_for_a_person
       - tests/test_agent_faults.py::test_an_answer_of_the_wrong_type_stops_the_claim_for_a_person
       - tests/test_agent_faults.py::test_an_incomplete_answer_stops_the_claim_for_a_person
-    evidence: []
+    evidence:
+      - evals/results/day-one-drill/report.md
     nist: [MANAGE 2.4, MANAGE 4.3]
     finos:
       risks: [RI-07]
@@ -662,6 +670,7 @@ controls:
       - hall_monitor/registry.py::Registry
       - hall_monitor/claims/tool_server.py
     tests:
+      - tests/test_day_one_drill.py::test_the_drill_fails_when_redaction_is_off
       - tests/test_privacy_security.py::test_no_identifier_reaches_any_model
       - tests/test_privacy_security.py::test_redaction_never_removes_evidence_from_a_real_claim
       - tests/test_privacy_security.py::test_recommender_sees_structured_fields_only
@@ -675,7 +684,8 @@ controls:
       - tests/test_privacy_security.py::test_redaction_stays_fast_on_long_runs_of_space
       - tests/test_workflow.py::test_known_limit_a_decided_claims_checkpoint_keeps_its_text_and_reasons
       - tests/test_workflow.py::test_known_limit_erasing_a_claims_pack_leaves_its_checkpoint_copy
-    evidence: []
+    evidence:
+      - evals/results/day-one-drill/report.md
     nist: [MEASURE 2.10]
     finos:
       risks: [RI-01]
