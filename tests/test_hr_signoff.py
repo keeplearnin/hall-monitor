@@ -275,7 +275,11 @@ def test_the_review_cli_lists_shows_and_decides(log, capsys):
     args = [*db, "decide", "lr_001", "--staff", "hrs-101", "--outcome", "approve", "--weeks", "4"]
     assert review_cli.main([*args, "--evidence-sha256", shown["evidence_sha256"]]) == 0
     capsys.readouterr()
-    assert review_cli.main([*args, "--evidence-sha256", shown["evidence_sha256"]]) == 2
+    # The same signed decision again: the recorded one back, not an error (step 4).
+    assert review_cli.main([*args, "--evidence-sha256", shown["evidence_sha256"]]) == 0
+    assert json.loads(capsys.readouterr().out)["already_recorded"] is True
+    other = [*args[:-1], "3"]
+    assert review_cli.main([*other, "--evidence-sha256", shown["evidence_sha256"]]) == 2
     assert "already decided" in capsys.readouterr().err
     assert review_cli.main([*db, "show", "lr_999"]) == 1
 
@@ -388,7 +392,7 @@ def test_a_losing_decision_leaves_nothing_in_the_store_and_its_refusal_is_logged
 def test_every_refusal_of_a_prepared_request_is_logged(log):
     _decide(log, "lr_001", "hrs-101", "approve", weeks=4)
     with pytest.raises(DecisionRefused):
-        _decide(log, "lr_001", "hrs-101", "approve", weeks=4)
+        _decide(log, "lr_001", "hrs-101", "approve", weeks=3)  # another decision
     assert log.entries("lr_001")[-1]["event"] == "leave_decision_refused"
     erased = evidence(log, "lr_003")[0]
     log._db.execute("DELETE FROM evidence WHERE sha256 = ?", (erased,))
@@ -527,8 +531,8 @@ def test_a_losing_identical_decision_doesn_t_erase_the_winner_s_record(log, monk
     decision = _decision(log, "lr_001", "hrs-101", "approve", weeks=4)
     decide(log, "lr_001", decision, STAFF)
     monkeypatch.setattr(log, "has", lambda *a: False)
-    with pytest.raises(DecisionRefused):
-        decide(log, "lr_001", decision, STAFF)
+    # Losing the race to itself: the same signed decision gets the recorded one back (step 4).
+    assert decide(log, "lr_001", decision, STAFF)["already_recorded"] is True
     logged = next(e for e in log.entries("lr_001") if e["event"] == "leave_decision")["payload"]
     keys = [row[0] for row in log._db.execute("SELECT sha256 FROM evidence").fetchall()]
     assert any(log.keyed_hash(k) == logged["decision_hmac"] for k in keys)
@@ -1030,3 +1034,17 @@ def test_the_assessment_records_the_span_sign_off_measures_against():
     request = next(r for r in load_requests() if r.id == "lr_011")
     assessment = assess(request, EMPLOYEES[request.employee_id], COMPANY)
     assert assessment.requested_weeks is None and assessment.span_weeks > 12
+
+
+# --- Idempotency (hardening plan step 4) --------------------------------------------------------
+
+
+def test_resending_the_same_signed_decision_returns_the_recorded_one(log):
+    decision = _decision(log, "lr_001", "hrs-101", "approve", weeks=4)
+    first = decide(log, "lr_001", decision, STAFF)
+    again = decide(log, "lr_001", decision, STAFF)
+    assert again["decision_hmac"] == first["decision_hmac"] and again["already_recorded"]
+    events = [e["event"] for e in log.entries("lr_001")]
+    assert events.count("leave_decision") == 1 and "leave_decision_refused" not in events
+    with pytest.raises(DecisionRefused, match="already decided"):
+        _decide(log, "lr_001", "hrs-101", "approve", weeks=3)

@@ -9,7 +9,9 @@ Each submission goes through the same pipeline as `python -m hall_monitor.hr.run
 code, and the audit log, which records IDs, keyed hashes, codes and costs, never the message.
 The request then waits in the panel's review queue for HR to sign a decision
 (`python -m hall_monitor.hr.review`). The form decides nothing and shows the submitter only the
-request's ID and state.
+request's ID and state. The ID ("lr_web_" and 16 hex digits) is a keyed hash of the form page's
+own key and the fields, so the same page sent again with the same fields is one request,
+prepared once (hardening plan step 4, ADR 0037).
 
 Demo mode writes to the demo log (var/demo/) with the demo builder's scripted model, which
 answers from the answer key, so it takes only the synthetic messages. Live mode takes free text
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import re
 import secrets
 import sys
 import threading
@@ -43,7 +46,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from hall_monitor.agents.base import default_client
-from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
+from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog, canonical
 from hall_monitor.hr import signoff
 from hall_monitor.hr.data import load_company, load_employees, load_messages
 from hall_monitor.hr.models import LeaveMessage
@@ -154,13 +157,18 @@ def create_app(
     token = secrets.token_urlsafe(32)
     lock = threading.Lock()
     submitted: set[str] = set()  # the requests this app added: the only ones it reports on
+    running: set[str] = set()  # being prepared now: a second copy waits on the first's result
     spent = 0
 
     def html(body: str, status: int = 200) -> HTMLResponse:
         return HTMLResponse(body, status_code=status, headers=HEADERS)
 
     def form(error: str | None = None, text: str = "", status: int = 200) -> HTMLResponse:
-        fields: list[object] = [Safe(f'<input type="hidden" name="token" value="{token}">')]
+        fields: list[object] = [
+            Safe(f'<input type="hidden" name="token" value="{token}">'),
+            # This page's own key: the same page sent twice is one request (step 4).
+            Safe(f'<input type="hidden" name="key" value="{secrets.token_hex(16)}">'),
+        ]
         if live:
             fields += [
                 tag("label", "Employee", for_="employee_id"),
@@ -241,7 +249,7 @@ def create_app(
             raise _Refused(403, "This form only takes submissions from its own page.")
         return fields
 
-    def message_from(fields: dict[str, str]) -> LeaveMessage:
+    def message_from(fields: dict[str, str], request_id: str) -> LeaveMessage:
         expected = {"employee_id", "text"} if live else {"message_id"}
         if set(fields) != expected:
             raise _Refused(400, "Fill in the form as it is.")
@@ -261,7 +269,7 @@ def create_app(
                 raise _Refused(400, f"A request is at most {MAX_TEXT:,} characters.")
         try:
             return LeaveMessage(
-                id=f"lr_web_{secrets.token_hex(4)}",
+                id=request_id,
                 employee_id=employee_id,
                 submitted_at=datetime.now().astimezone(),
                 text=text,
@@ -272,8 +280,8 @@ def create_app(
     def run(message: LeaveMessage) -> None:
         audit = AuditLog(audit_db)
         try:
-            if audit.entries(message.id):  # an ID already used: vanishingly rare
-                raise _Refused(409, "Something went wrong; submit it again.")
+            if audit.entries(message.id):  # the same page and fields, sent first by a copy
+                return
             prepare(
                 message,
                 employees=employees,
@@ -284,6 +292,23 @@ def create_app(
                 # Live submissions are held to the leave caps (HM-34).
                 spend=spend if live else None,
             )
+        finally:
+            audit.close()
+
+    def submission_id(key: str, fields: dict[str, str]) -> str:
+        """The request's ID: a keyed hash of the page's key and the fields, with the audit log's
+        key, so the same page sent twice is one request, after a restart too (step 4)."""
+        audit = AuditLog(audit_db)
+        try:
+            digest = audit.keyed_hash("leave-form:" + key + "\0" + canonical(fields))
+        finally:
+            audit.close()
+        return f"lr_web_{digest[:16]}"
+
+    def _known(request_id: str) -> bool:
+        audit = AuditLog(audit_db)
+        try:
+            return bool(audit.entries(request_id))
         finally:
             audit.close()
 
@@ -299,9 +324,15 @@ def create_app(
         text = ""
         try:
             fields = await read_form(request)
+            key = fields.pop("key", "")
             text = fields.get("text", "")[:MAX_TEXT] if live else ""
-            message = message_from(fields)
+            if not re.fullmatch(r"[0-9a-f]{32}", key):
+                raise _Refused(400, "Submit the form on the page.")
+            message = message_from(fields, submission_id(key, fields))
             with lock:
+                if message.id in running or _known(message.id):
+                    submitted.add(message.id)
+                    return RedirectResponse(f"/requests/{quote(message.id)}", status_code=303)
                 if live and spent >= max_requests:
                     raise _Refused(
                         429,
@@ -309,7 +340,12 @@ def create_app(
                         "with --max-requests to allow more.",
                     )
                 spent += 1
-            await run_in_threadpool(run, message)
+                running.add(message.id)
+            try:
+                await run_in_threadpool(run, message)
+            finally:
+                with lock:
+                    running.discard(message.id)
         except _Refused as refused:
             if refused.status in (403, 413, 415):
                 return html(

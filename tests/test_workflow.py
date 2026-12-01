@@ -962,3 +962,37 @@ def test_known_limit_a_restarted_triage_calls_every_agent_again(db, monkeypatch)
         assert workflow.submit(CLAIMS["claim_001"], restart=True)["state"] == "decided"
     assert first.messages.formats() and second.messages.formats() == first.messages.formats()
     assert len(second.messages.supervisor_calls) == len(first.messages.supervisor_calls) > 0
+
+
+# --- Idempotency (hardening plan step 4) --------------------------------------------------------
+
+
+def test_resending_the_same_signed_decision_returns_the_recorded_one(db):
+    """A retry after a timeout, or a double click: the same signed decision gets the recorded
+    result back, not an error, and is recorded once. A different decision is still refused."""
+    status = _submit(db, "claim_004")
+    decision = signed_decision(
+        "claim_004",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0,
+        reason="Pre-existing condition under clause 5.1; medication change noted.",
+        evidence_sha256=status["evidence_sha256"],
+    )
+    with _open(db) as workflow:
+        first = workflow.decide("claim_004", decision)
+    with _open(db) as workflow:
+        again = workflow.decide("claim_004", decision)
+    assert again["state"] == first["state"] == "decided"
+    assert again["final"]["next_step"] == first["final"]["next_step"]
+    assert len(_finals(db, "claim_004")) == 1
+    with pytest.raises(ValueError, match="already decided"):
+        _decide(
+            db,
+            "claim_004",
+            adjuster_id="adj-201",
+            next_step=NextStep.DENY,
+            payout_usd=0,
+            reason="A different reason, so a different signed decision.",
+            evidence_sha256=status["evidence_sha256"],
+        )

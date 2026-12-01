@@ -34,7 +34,9 @@ def _token(client: TestClient) -> str:
 
 
 def _submit(client: TestClient, headers=SAME_ORIGIN, **fields):
-    return client.post("/submit", data={"token": _token(client), **fields}, headers=headers)
+    page = client.get("/").text
+    found = {n: re.search(rf'name="{n}" value="([^"]+)"', page).group(1) for n in ("token", "key")}
+    return client.post("/submit", data={**found, **fields}, headers=headers)
 
 
 def _entries(tmp_path) -> list[dict]:
@@ -64,7 +66,7 @@ def test_a_demo_submission_joins_hr_s_queue_in_the_panel(tmp_path):
     client = _app(tmp_path)
     response = _submit(client, message_id="lr_001")
     request_id = _request_id(response)
-    assert re.fullmatch(r"lr_web_[0-9a-f]{8}", request_id)
+    assert re.fullmatch(r"lr_web_[0-9a-f]{16}", request_id)
     assert _status(tmp_path, request_id)["state"] == "waiting for HR"
     queue = views.leave_queue(
         views.Sources(audit_db=tmp_path / "audit.sqlite", registry_dir=TEST_REGISTRY_DIR)
@@ -305,3 +307,41 @@ def test_the_cli_refuses_a_request_cap_outside_1_to_50(cap, monkeypatch):
     monkeypatch.setattr(submit, "default_client", no_client)
     with pytest.raises(SystemExit):
         submit.main(["--live", "--max-requests", cap])
+
+
+# --- Idempotency (hardening plan step 4) --------------------------------------------------------
+
+
+def _page_fields(client: TestClient) -> dict:
+    page = client.get("/").text
+    return {
+        name: re.search(rf'name="{name}" value="([^"]+)"', page).group(1)
+        for name in ("token", "key")
+    }
+
+
+def test_resending_the_same_form_adds_one_request(tmp_path):
+    client = _app(tmp_path, live=True, client=_client())
+    message = MESSAGES["lr_001"]
+    data = _page_fields(client) | {"employee_id": message.employee_id, "text": message.text}
+    first = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    again = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    assert first.status_code == again.status_code == 303
+    assert first.headers["location"] == again.headers["location"]
+    submitted = [e for e in _entries(tmp_path) if e["event"] == "leave_request_submitted"]
+    assert len(submitted) == 1
+
+
+def test_the_same_form_page_with_other_fields_is_a_new_request(tmp_path):
+    client = _app(tmp_path)
+    data = _page_fields(client)
+    first = client.post("/submit", data=data | {"message_id": "lr_001"}, headers=SAME_ORIGIN)
+    second = client.post("/submit", data=data | {"message_id": "lr_002"}, headers=SAME_ORIGIN)
+    assert first.headers["location"] != second.headers["location"]
+
+
+def test_a_submission_without_the_page_s_key_is_refused(tmp_path):
+    client = _app(tmp_path)
+    data = {"token": _page_fields(client)["token"], "message_id": "lr_001"}
+    assert client.post("/submit", data=data, headers=SAME_ORIGIN).status_code == 400
+    assert _entries(tmp_path) == []

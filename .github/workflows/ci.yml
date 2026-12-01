@@ -12,15 +12,22 @@ jobs:
   checks:
     name: Lint and tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
+      # Pinned to a commit (a tag can be moved); no token left on disk for later steps.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.7"
           enable-cache: true
 
+      # Exactly the lockfile, hashes checked, and no third-party source distribution built: no
+      # package's build code runs here (tests/test_ci_supply_chain.py keeps all of this).
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --no-build
 
       - name: Lint
         run: uv run ruff check .
@@ -42,8 +49,10 @@ jobs:
       # stop can't restart an agent without the reviewed approval that clears it.
       - name: Stops are append-only
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
           if git cat-file -e FETCH_HEAD:registry/stops.yaml 2>/dev/null; then
             git show FETCH_HEAD:registry/stops.yaml > "$RUNNER_TEMP/base-stops.yaml"
             uv run python -m hall_monitor.kill_switch check-append-only \

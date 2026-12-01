@@ -6,19 +6,23 @@ read-only (ADR 0029, HM-33).
     uv run python -m hall_monitor.complaints.submit --live     # calls the Claude API
 
 Each submission becomes a Complaint built from the form's fields (CFPB's product, an issue and
-sub-issue, its two tags, a narrative) with a synthetic ID ("syn-" and 12 hex digits; CFPB's IDs
-are digits only, so the two can't collide). It then runs through the desk's own pipeline,
-complaints/pipeline.py triage_complaint, agentic as complaints.run runs it: redaction, the check
-for text aimed at the AI, the desk supervisor and triage agent, the routing rule in code, the
-draft kept and never sent (HM-25), and the audit log, which records IDs, keyed hashes, codes and
-costs, never the text. Every complaint ends with a person; the code picks the queue. The result
-shows on the control panel's Complaint desk page. The form decides nothing and shows the
-submitter only the complaint's ID and state, never the route, reasons or anything an agent wrote.
+sub-issue, its two tags, a narrative) with a synthetic ID ("syn-" and 16 hex digits; CFPB's IDs
+are digits only, so the two can't collide). The ID is a keyed hash of the form page's own key (a
+fresh one each time the page is shown) and the fields, so the same page sent again with the same
+fields (a double click, a browser retry) is the same complaint, triaged once, and the submitter
+is sent to it; edited fields make a new one (hardening plan step 4). It then runs through the
+desk's own pipeline, complaints/pipeline.py triage_complaint, agentic as complaints.run runs it:
+redaction, the check for text aimed at the AI, the desk supervisor and triage agent, the routing
+rule in code, the draft kept and never sent (HM-25), and the audit log, which records IDs, keyed
+hashes, codes and costs, never the text. Every complaint ends with a person; the code picks the
+queue. The result shows on the control panel's Complaint desk page. The form decides nothing and
+shows the submitter only the complaint's ID and state, never the route, reasons or anything an
+agent wrote.
 
-Demo mode writes to the demo log (var/demo/) with the scripted stand-in (complaints/scripted.py),
-which answers from the labels and is marked scripted in the log. Live mode calls the Claude API
-through the desk's egress-guarded client, which can reach only the messages endpoint, and stops
-at a spend cap (--max-complaints, 5 by default).
+Demo mode writes to the demo log (var/demo/) with the scripted stand-in
+(complaints/scripted.py), which answers from the labels and is marked scripted in the log. Live
+mode calls the Claude API through the desk's egress-guarded client, which can reach only the
+messages endpoint, and stops at a spend cap (--max-complaints, 5 by default).
 
 There is no sign-in, so like the panel it answers only requests addressed to this machine. A
 page elsewhere could still make the browser post the form here, so a submission must carry the
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import re
 import secrets
 import sys
 import threading
@@ -59,7 +64,7 @@ from hall_monitor.complaints.pipeline import (
 from hall_monitor.complaints.scripted import scripted_client
 from hall_monitor.egress import audit_refusals, model_client
 from hall_monitor.gateway.redaction import redact_text
-from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
+from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog, canonical
 from hall_monitor.panel import demo
 from hall_monitor.panel.app import LOCAL_HOSTS, SECURITY_HEADERS
 from hall_monitor.panel.pages import CSP, Safe, esc, tag
@@ -198,6 +203,7 @@ def create_app(
     token = secrets.token_urlsafe(32)
     lock = threading.Lock()
     submitted: set[str] = set()  # the complaints this app added: the only ones it reports on
+    running: set[str] = set()  # being triaged now: a second copy waits on the first's result
     spent = 0
 
     def html(body: str, status: int = 200) -> HTMLResponse:
@@ -210,6 +216,8 @@ def create_app(
         chosen = values.get("product", "")
         fields: list[object] = [
             Safe(f'<input type="hidden" name="token" value="{token}">'),
+            # This page's own key: the same page sent twice is one complaint (step 4).
+            Safe(f'<input type="hidden" name="key" value="{secrets.token_hex(16)}">'),
             tag("label", "Product (CFPB's list)", for_="product"),
             tag(
                 "select",
@@ -299,7 +307,7 @@ def create_app(
             raise _Refused(403, "This form only takes submissions from its own page.")
         return fields
 
-    def complaint_from(fields: dict[str, str]) -> Complaint:
+    def complaint_from(fields: dict[str, str], complaint_id: str) -> Complaint:
         if not FIELDS <= set(fields) <= FIELDS | set(TAGS):
             raise _Refused(400, "Fill in the form as it is.")
         if any(fields[name] != "on" for name in TAGS if name in fields):
@@ -325,7 +333,7 @@ def create_app(
                 "number or other identifier; details go in the narrative, which is redacted.",
             )
         return Complaint(
-            complaint_id=f"syn-{secrets.token_hex(6)}",
+            complaint_id=complaint_id,
             date_received=datetime.now(UTC),
             date_sent_to_company=None,
             product=product,
@@ -358,8 +366,8 @@ def create_app(
                     # Live submissions are held to the desk's caps (HM-34).
                     spend=spend if live else None,
                 )
-            except AlreadyTriaged:  # an ID already used: vanishingly rare
-                raise _Refused(409, "Something went wrong; submit it again.") from None
+            except AlreadyTriaged:  # the same page and fields, triaged by a copy sent first
+                return
             except Exception:
                 # The pipeline routes a claimed complaint to a person before it re-raises;
                 # one that never got that far was never added.
@@ -367,6 +375,24 @@ def create_app(
                     raise _Refused(
                         500, "Something went wrong before the desk received it; nothing was added."
                     ) from None
+        finally:
+            audit.close()
+
+    def submission_id(key: str, fields: dict[str, str]) -> str:
+        """The complaint's ID: a keyed hash of the page's key and the fields, with the audit
+        log's key, so it is the same after a restart and nobody without the key can aim one at
+        another submission's ID."""
+        audit = AuditLog(audit_db)
+        try:
+            digest = audit.keyed_hash("complaint-form:" + key + "\0" + canonical(fields))
+        finally:
+            audit.close()
+        return f"syn-{digest[:16]}"
+
+    def _received(scope: str) -> bool:
+        audit = AuditLog(audit_db)
+        try:
+            return audit.has(scope, RECEIVED)
         finally:
             audit.close()
 
@@ -382,9 +408,19 @@ def create_app(
         values: dict[str, str] = {}
         try:
             fields = await read_form(request)
+            key = fields.pop("key", "")
             values = {k: v[:MAX_NARRATIVE] for k, v in fields.items()}
-            complaint = complaint_from(fields)
+            if not re.fullmatch(r"[0-9a-f]{32}", key):
+                raise _Refused(400, "Submit the form on the page.")
+            complaint = complaint_from(fields, submission_id(key, fields))
+            scope = scope_id(complaint.complaint_id)
             with lock:
+                repeat = complaint.complaint_id in running or _received(scope)
+                if repeat:
+                    submitted.add(complaint.complaint_id)
+                    return RedirectResponse(
+                        f"/complaints/{quote(complaint.complaint_id)}", status_code=303
+                    )
                 if live and spent >= max_complaints:
                     raise _Refused(
                         429,
@@ -392,7 +428,12 @@ def create_app(
                         "with --max-complaints to allow more.",
                     )
                 spent += 1
-            await run_in_threadpool(run, complaint)
+                running.add(complaint.complaint_id)
+            try:
+                await run_in_threadpool(run, complaint)
+            finally:
+                with lock:
+                    running.discard(complaint.complaint_id)
         except _Refused as refused:
             if refused.status in (403, 413, 415):
                 return html(

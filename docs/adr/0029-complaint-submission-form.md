@@ -25,7 +25,8 @@ editing a snapshot. The leave example solved the same problem with a separate fo
   optional narrative (up to 10,000 characters). CFPB's labels are a fixed list and the pipeline
   redacts only the free text, so a typed issue or sub-issue holding anything redaction would
   remove is refused, as are control and invisible format characters in any field. It builds a `Complaint` with a synthetic ID,
-  `syn-` and 12 hex digits; CFPB's IDs are digits only, and the desk's CFPB source model refuses
+  `syn-` and hex digits (16 since ADR 0037, which derives them from the form page and its fields,
+  so a resent page is one complaint); CFPB's IDs are digits only, and the desk's CFPB source model refuses
   anything else, so the two can't collide. State, ZIP prefix, company response and timeliness
   are left empty. It is synthetic data: every page says so.
 - **The real pipeline, agentic.** A submission runs through `complaints/pipeline.py

@@ -49,7 +49,9 @@ def _token(client: TestClient) -> str:
 
 
 def _submit(client: TestClient, headers=SAME_ORIGIN, **fields):
-    data = {"token": _token(client), **(PLAIN | fields)}
+    page = client.get("/").text
+    found = {n: re.search(rf'name="{n}" value="([^"]+)"', page).group(1) for n in ("token", "key")}
+    data = {**found, **(PLAIN | fields)}
     data = {k: v for k, v in data.items() if v is not None}
     return client.post("/submit", data=data, headers=headers)
 
@@ -134,7 +136,7 @@ def test_each_submission_gets_a_synthetic_id_that_can_t_be_a_cfpb_one(tmp_path):
     first = _complaint_id(_submit(client))
     second = _complaint_id(_submit(client))
     assert first != second
-    assert re.fullmatch(r"syn-[0-9a-f]{12}", first)
+    assert re.fullmatch(r"syn-[0-9a-f]{16}", first)
     # CFPB's IDs are digits only: the desk's own source model refuses this one.
     with pytest.raises(ValidationError):
         CfpbSource.model_validate(
@@ -480,3 +482,44 @@ def test_every_cfpb_issue_label_is_accepted_as_typed():
 
     labels = {x for c in load_pinned(PINNED_NAME) for x in (c.issue, c.sub_issue) if x}
     assert labels and not [x for x in labels if submit._has_identifier(x) or submit._invisible(x)]
+
+
+# --- Idempotency (hardening plan step 4) --------------------------------------------------------
+
+
+def _form_fields(client: TestClient) -> dict:
+    page = client.get("/").text
+    found = {
+        name: re.search(rf'name="{name}" value="([^"]+)"', page).group(1)
+        for name in ("token", "key")
+    }
+    return found | PLAIN
+
+
+def test_resending_the_same_form_adds_one_complaint(tmp_path):
+    """A double click, a browser retry or a resent POST: the same form page and fields land on
+    the same complaint, triaged once, and the submitter is sent to it."""
+    client = _app(tmp_path)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None}
+    first = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    again = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    assert first.status_code == again.status_code == 303
+    assert first.headers["location"] == again.headers["location"]
+    received = [e for e in _entries(tmp_path) if e["event"] == "complaint_received"]
+    assert len(received) == 1
+
+
+def test_the_same_form_page_with_other_fields_is_a_new_complaint(tmp_path):
+    client = _app(tmp_path)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None}
+    first = client.post("/submit", data=data, headers=SAME_ORIGIN)
+    second = client.post("/submit", data=data | {"issue": "Another issue"}, headers=SAME_ORIGIN)
+    assert first.headers["location"] != second.headers["location"]
+
+
+def test_a_submission_without_the_page_s_key_is_refused(tmp_path):
+    client = _app(tmp_path)
+    data = {k: v for k, v in _form_fields(client).items() if v is not None and k != "key"}
+    assert client.post("/submit", data=data, headers=SAME_ORIGIN).status_code == 400
+    assert client.post("/submit", data=data | {"key": "x"}, headers=SAME_ORIGIN).status_code == 400
+    assert _entries(tmp_path) == []

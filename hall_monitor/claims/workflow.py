@@ -293,9 +293,14 @@ class ClaimWorkflow:
 
     def decide(self, claim_id: str, decision: AdjusterDecision) -> dict:
         """Resume a claim waiting for an adjuster. Returns its status."""
-        if self.audit.has(claim_id, "final_decision"):
+        logged = self.audit.final_decision(claim_id)
+        if logged is not None:
             # The log, not the checkpoint, says whether it was decided: a checkpoints file
-            # restored from a backup must not let a claim be decided, and paid, again.
+            # restored from a backup must not let a claim be decided, and paid, again. The same
+            # signed decision sent again (a retry after a timeout, a double click) gets the
+            # recorded result back; any other decision is refused (hardening plan step 4).
+            if decision.signature is not None and logged.get("signature") == decision.signature:
+                return self.status(claim_id) | {"already_recorded": True}
             raise ValueError(_already_decided(claim_id))
         if self.status(claim_id)["state"] != "waiting_for_adjuster":
             raise ValueError(f"{claim_id} is not waiting for an adjuster")
