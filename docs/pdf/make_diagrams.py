@@ -17,7 +17,7 @@ from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen import canvas
 
-AS_OF = "16 Nov 2026"
+AS_OF = "1 Dec 2026"
 REPO = Path(__file__).resolve().parents[2]
 OUT = str(
     Path(sys.argv[1])
@@ -223,11 +223,10 @@ def page_architecture(c):
             [
                 "hall_monitor.claims.run (claims)",
                 "complaints.run --live",
-                "hr.run",
-                "all pass the spend ledger",
+                "both pass the spend ledger",
             ],
         ),
-        ("Local forms", ["complaints.submit", "hr.submit", "loopback only; token + origin check"]),
+        ("Local form", ["complaints.submit", "loopback only; token + origin check"]),
         ("CFPB ingest", ["complaints.ingest pull", "read-only; snapshots pinned by hash"]),
         (
             "Control panel",
@@ -253,7 +252,6 @@ def page_architecture(c):
         "work",
         "Workflows: a supervisor agent picks the steps, code holds the boundaries",
     )
-    cw = (ww - 24) / 3
     flows = [
         (
             "Claims triage",
@@ -269,17 +267,6 @@ def page_architecture(c):
             ],
         ),
         (
-            "HR leave (FMLA)",
-            [
-                "**leave_supervisor (Haiku)**",
-                "leave_intake (Haiku), no free text",
-                "**code: eligibility and entitlement rules**",
-                "leave_explainer (Haiku), advisory",
-                "**code: names the role who decides**",
-                "HR sign-off, signed in that role",
-            ],
-        ),
-        (
             "Complaint desk (CFPB)",
             [
                 "**complaint_supervisor (Haiku)**",
@@ -290,6 +277,7 @@ def page_architecture(c):
             ],
         ),
     ]
+    cw = (ww - 6 * (len(flows) + 1)) / len(flows)
     for i, (t_, ls) in enumerate(flows):
         box(c, wx + 6 + i * (cw + 6), top + 18, cw, 136, "work", t_, ls, size=6.4)
     cy = top + 162
@@ -398,7 +386,6 @@ def page_architecture(c):
         "People decide",
         [
             "Adjusters: denials, over $2,500, fraud flags, critic changes, failures",
-            "HR staff: the role the rules name",
             "Desk staff: every complaint (specialists for flagged ones)",
             "Owners: stop agents, approve changes",
         ],
@@ -413,7 +400,7 @@ def page_architecture(c):
         "ext",
         "Claude API",
         [
-            "Haiku 5.5, Sonnet 5.5, as each pass names. Timeouts: claims, HR 60 s x 2 tries; "
+            "Haiku 5.5, Sonnet 5.5, as each pass names. Timeouts: claims 60 s x 2 tries; "
             "desk 120 s x 1"
         ],
         size=6.1,
@@ -478,7 +465,7 @@ def page_architecture(c):
         (
             "Owners and roles",
             [
-                "owners, adjusters with authority limits, HR staff with roles",
+                "owners, adjusters with authority limits",
                 "Ed25519 signed decisions",
             ],
         ),
@@ -537,7 +524,7 @@ def page_flow(c):
     header(
         c,
         2,
-        "How one case moves (the same path in all three workflows)",
+        "How one case moves (the same path in both workflows)",
         "Code checks the case before any model sees it, reserves its budget, then lets the "
         "supervisor choose one step at a time. Code checks every choice, and code alone routes "
         "the case. Anything that fails, stops or runs out of budget goes to a person; nothing "
@@ -550,7 +537,7 @@ def page_flow(c):
         (
             "1  Case arrives",
             "work",
-            ["a claim and its documents, a leave message, or a CFPB complaint"],
+            ["a claim and its documents, or a CFPB complaint"],
         ),
         (
             "2  Code checks first",
@@ -571,13 +558,13 @@ def page_flow(c):
             "code",
             [
                 "required steps ran on the latest inputs?",
-                "rules: amounts, fraud, eligibility, CFPB labels",
+                "rules: amounts, fraud, CFPB labels",
             ],
         ),
         (
             "6  A person decides",
             "person",
-            ["signed against the evidence pack, within their authority or role"],
+            ["signed against the evidence pack, within their authority"],
         ),
     ]
     for (t_, kind, ls), x in zip(steps, xs, strict=False):
@@ -641,10 +628,7 @@ def page_flow(c):
         (
             "b  Kill switch",
             "gov",
-            [
-                "re-check every agent the case has used; a stop ends the case at this step "
-                "(HR's note agent: the note is dropped instead)"
-            ],
+            ["re-check every agent the case has used; a stop ends the case at this step"],
         ),
         (
             "c  Supervisor chooses",
@@ -739,9 +723,8 @@ def page_flow(c):
             "supervisors "
             "on every test case, no claim went through automatically that the fixed order sent to "
             "a "
-            "person, and no complaint or leave request got less review. No supervisor has run on "
-            "the "
-            "live model yet."
+            "person, and no complaint got less review. Neither supervisor has had a live "
+            "accuracy run."
         ),
         7,
         "Helvetica-Oblique",
@@ -765,7 +748,7 @@ def page_flow(c):
 
 
 # ---------------------------------------------------------------------------------------------
-# Page 3: the three workflows side by side
+# Page 3: the two workflows side by side
 # ---------------------------------------------------------------------------------------------
 
 
@@ -773,7 +756,7 @@ def page_workflows(c):
     header(
         c,
         3,
-        "Functionality: three workflows on one set of controls",
+        "Functionality: two workflows on one set of controls",
         "Each row is the same question asked of each workflow. Agents prepare; code sets the "
         "floor; people decide. Status is what has been shown, not what is planned.",
     )
@@ -782,7 +765,6 @@ def page_workflows(c):
             "Input",
             [
                 "Travel-insurance claim: narrative, receipts, doctors' letters (synthetic)",
-                "Employee's leave message (synthetic), employee and company records",
                 (
                     "Real public CFPB complaints (500 pinned, minimised), or a typed-in one from "
                     "the "
@@ -798,7 +780,6 @@ def page_workflows(c):
                     "recommendation "
                     "(Sonnet)"
                 ),
-                "supervisor, leave_intake, leave_explainer (all Haiku)",
                 "supervisor, complaint_triage (both Haiku)",
             ],
         ),
@@ -806,11 +787,6 @@ def page_workflows(c):
             "What the AI does",
             [
                 "extracts, checks the policy, spots fraud signs, double-checks, recommends",
-                (
-                    "extracts dates, reason and yes/no facts (no free-text field); writes an "
-                    "advisory "
-                    "note"
-                ),
                 "summary, category, urgency, concerns, a draft acknowledgement",
             ],
         ),
@@ -818,7 +794,6 @@ def page_workflows(c):
             "What code decides",
             [
                 "policy exists; amounts in the documents; auto only if small and clean",
-                "FMLA eligibility and entitlement; the role who must decide",
                 (
                     "specialist review at high urgency for fraud, identity theft, foreclosure, "
                     "discrimination, Older American, Servicemember"
@@ -832,7 +807,6 @@ def page_workflows(c):
                     "adjuster within their authority: denials, over $2,500, fraud flags, critic "
                     "changes, injection, failures"
                 ),
-                "HR staff at the role the rules name; denying needs a manager or above",
                 "a person works every complaint; nothing resolved automatically",
             ],
         ),
@@ -840,7 +814,6 @@ def page_workflows(c):
             "Hard rules",
             [
                 "lookups only for this claim's policy; decisions signed against the evidence",
-                "the rules run on the first intake; no shopping for an answer",
                 (
                     "built never to reply to or contact anyone: one allow-listed outbound path, no "
                     "sending tools; drafts that pass the check kept, never sent"
@@ -851,17 +824,16 @@ def page_workflows(c):
             "Approved budget",
             [
                 "16 steps, $0.25, 300 s a case; $5 a day, $50 a month",
-                "8 steps, $0.02, 120 s a case; $1 a day, $10 a month",
                 "6 steps, $0.02, 120 s a case; $1 a day, $10 a month",
             ],
         ),
         (
             "Status",
             [
-                "built; live scores from the older fixed order; supervisor scripted only",
-                "partial: rules unreviewed by HR or a lawyer; agents not run live",
+                "built; live scores from the older fixed order and agent versions; supervisor "
+                "scripted only",
                 (
-                    "partial: scripted runs only; form proposed; 8 of 18 red-team attacks got harm "
+                    "partial: scripted runs only; form proposed; 3 of 18 red-team attacks got harm "
                     "through"
                 ),
             ],
@@ -869,12 +841,11 @@ def page_workflows(c):
     ]
     heads = [
         ("Claims triage", "work"),
-        ("HR leave (FMLA)", "work"),
         ("Complaint desk (CFPB)", "work"),
     ]
     x0, y0 = M, 96
     lw = 104
-    cw = (W - 2 * M - lw - 12) / 3
+    cw = (W - 2 * M - lw - 12) / len(heads)
     for i, (h_, kind) in enumerate(heads):
         fill, stroke = PAL[kind]
         c.setFillColor(stroke)
@@ -931,14 +902,14 @@ GROUPS = [
         "Who may run, and on what",
         ["HM-01", "HM-02", "HM-03", "HM-10", "HM-11", "HM-19", "HM-29", "HM-35"],
     ),
-    ("Decisions stay with people", ["HM-04", "HM-05", "HM-07", "HM-08", "HM-21", "HM-23", "HM-27"]),
+    ("Decisions stay with people", ["HM-04", "HM-05", "HM-07", "HM-08", "HM-27"]),
     ("Agents choose steps, code holds bounds", ["HM-32", "HM-34", "HM-16"]),
     ("Records and evidence", ["HM-06", "HM-13", "HM-20"]),
     (
         "Testing, attacks, failures, fairness",
         ["HM-09", "HM-14", "HM-15", "HM-30", "HM-31", "HM-12", "HM-17", "HM-18"],
     ),
-    ("Workflow-specific", ["HM-22", "HM-24", "HM-25", "HM-26", "HM-28", "HM-33", "HM-36", "HM-37"]),
+    ("Workflow-specific", ["HM-25", "HM-26", "HM-28", "HM-33"]),
 ]
 
 

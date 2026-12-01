@@ -7,15 +7,15 @@
 
 Complaints reach the desk only from CFPB, through ingestion (HM-26) and `complaints.run`. To show
 the desk working on a complaint someone chooses, end to end, there was no way in short of
-editing a snapshot. The leave example solved the same problem with a separate form
-([ADR 0020](0020-leave-submission-form.md)); the panel stays read-only
+editing a snapshot. The HR leave example, since retired, solved the same problem with a
+separate form (ADR 0020); the panel stays read-only
 ([ADR 0016](0016-read-only-control-panel.md)).
 
 ## Decision
 
-- **A separate app, as the leave form.** `python -m hall_monitor.complaints.submit` serves its
-  own small form on port 8767. The panel stays GET-only. The protections are the leave form's,
-  reused rather than reinvented: loopback and localhost only, a per-run form token another site
+- **A separate app.** `python -m hall_monitor.complaints.submit` serves its
+  own small form on port 8767. The panel stays GET-only. The protections were first built for
+  the leave form and are reused rather than reinvented: loopback and localhost only, a per-run form token another site
   can't read, the form's own origin (and Sec-Fetch-Site when sent), only a form post with each
   field once, a body limit enforced while it is read, and the panel's page policy with a
   same-origin referrer policy.
@@ -39,7 +39,7 @@ editing a snapshot. The leave example solved the same problem with a separate fo
   summary or draft: those are for the desk's people, on the panel.
 - **The mode is explicit, and demo is free.** `--demo` writes to the demo log (`var/demo/`) with
   the scripted stand-in (`complaints/scripted.py`), which the log and the panel label as
-  scripted. Unlike the leave form's demo, it takes free text: the stand-in answers from the
+  scripted. It takes free text in demo mode too: the stand-in answers from the
   labels by fixed rules, so what it answers is about the complaint typed, not another one.
   `--live` calls the Claude API through the desk's egress-guarded client (`egress.model_client`,
   HM-25), which reaches only the messages endpoint and logs any refusal, and stops at a per-run
@@ -50,7 +50,9 @@ editing a snapshot. The leave example solved the same problem with a separate fo
 
 ## Alternatives considered
 
-- **A form inside the panel.** Rejected for the reason ADR 0020 gives.
+- **A form inside the panel.** Rejected: a write route in the panel would need sign-in and
+  roles first, and the panel's guarantee that it changes nothing would end
+  ([ADR 0016](0016-read-only-control-panel.md)).
 - **Adding the complaint to the desk's store, so `complaints.run --from-store` picks it up.**
   Rejected: the store holds CFPB's records, minimised; mixing typed-in synthetic ones into it
   would put them in live runs and blur what the store's counts mean.

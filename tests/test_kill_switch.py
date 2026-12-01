@@ -706,7 +706,7 @@ def test_the_drill_stops_specialists_that_have_already_answered():
     specialists = [r for r in result["rows"] if not r["stopped_agent"].endswith("supervisor")]
     assert all(r["answered_before_stop"] > 0 for r in specialists)
     agents = {a["agent_id"] for a in result["meta"]["agents"]}
-    assert {"intake", "claims_supervisor", "complaint_triage", "leave_intake"} <= agents
+    assert {"intake", "claims_supervisor", "complaint_triage"} <= agents
 
 
 def test_the_drill_fails_without_the_per_step_re_check(monkeypatch):

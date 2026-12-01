@@ -2,7 +2,7 @@
 
 <!-- Generated from the tiers in controls/controls.yaml by `uv run python -m hall_monitor.governance.controls`. Don't edit by hand. -->
 
-hall-monitor's register has 38 controls. A first deployment doesn't need them all: these 10 are the day-one set, what go-live adds, and what to switch on when the system changes. Each links to its full entry, with its code, tests, evidence and gaps, in [the register](controls.md).
+hall-monitor's register has 32 controls. A first deployment doesn't need them all: these 10 are the day-one set, what go-live adds, and what to switch on when the system changes. Each links to its full entry, with its code, tests, evidence and gaps, in [the register](controls.md).
 
 ## Day one
 
@@ -53,17 +53,11 @@ Switched on when the system changes in the way its trigger names; not needed bef
 
 ## Worked examples only
 
-Part of one worked example's own rules (leave, complaints, partner claims); needed only if that workflow is the one deployed.
+Part of the second worked example's own rules (the complaint desk); needed only if that workflow is the one deployed.
 
-- [HM-21](controls.md#hm-21) Leave eligibility and routing in code (HR example)
-- [HM-22](controls.md#hm-22) Leave agents inside the shared controls (HR example)
-- [HM-23](controls.md#hm-23) Signed HR sign-off within the role the rules name (HR example)
-- [HM-24](controls.md#hm-24) Leave submission form outside the read-only panel
 - [HM-26](controls.md#hm-26) Complaint ingestion from CFPB
 - [HM-27](controls.md#hm-27) Complaint triage, routed in code
 - [HM-28](controls.md#hm-28) Complaint desk evals, fairness and panel page
 - [HM-33](controls.md#hm-33) Complaint submission form outside the read-only panel
-- [HM-36](controls.md#hm-36) Partner claim rules in code (partner claims example)
-- [HM-37](controls.md#hm-37) Partner claim agents read and flag; code checks them (partner claims example)
 
 What the register doesn't cover, and why, is listed at the end of [the register](controls.md).

@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs" / "model-cards.md"
 RESULTS = ROOT / "evals" / "results"
 
-PARTNER_CLAIMS = "Partner claims (synthetic marketing-fund reimbursements; channel finance)"
 WORKFLOWS = {
     "claims_supervisor": "Claims triage (synthetic travel insurance)",
     "intake": "Claims triage (synthetic travel insurance)",
@@ -32,11 +31,6 @@ WORKFLOWS = {
     "recommendation": "Claims triage (synthetic travel insurance)",
     "complaint_supervisor": "Complaint desk (public CFPB complaints, never replies)",
     "complaint_triage": "Complaint desk (public CFPB complaints, never replies)",
-    "leave_supervisor": "HR leave (synthetic FMLA requests; employment, EU AI Act Annex III)",
-    "leave_intake": "HR leave (synthetic FMLA requests; employment, EU AI Act Annex III)",
-    "leave_explainer": "HR leave (synthetic FMLA requests; employment, EU AI Act Annex III)",
-    "partner_claim_intake": PARTNER_CLAIMS,
-    "partner_proof_reviewer": PARTNER_CLAIMS,
 }
 
 # What each agent may do alone, and what code forces to a person regardless of its answer.
@@ -81,34 +75,6 @@ LIMITS = {
         "acknowledgement.",
         "Never sends anything (HM-25); can raise urgency and add reasons, never lower or remove "
         "them; the draft is kept only if it promises nothing and holds no contact path.",
-    ),
-    "partner_claim_intake": (
-        "Extracts the invoice number, issuer, lines, total and activity dates from redacted "
-        "documents; is never given the portal's partner, payee or amount claimed.",
-        "Code checks every value against the documents and the rules decide the amount, tier "
-        "and role (HM-36, HM-37); if it fails, nothing is reimbursable and a person reads it.",
-    ),
-    "partner_proof_reviewer": (
-        "Raises concerns about the proof from a closed list of five, with a confidence; no "
-        "free-text field.",
-        "Each concern only adds review: it can't remove a rule finding or lower the tier or "
-        "role, and a failed or unsure review sends the claim to a person (HM-37).",
-    ),
-    "leave_supervisor": (
-        "Chooses intake, one re-check before the rules, the rules, the note, finish or "
-        "hand-off; sees codes only, no tools.",
-        "Can't choose a route or role: the rules run on the first intake, early ends go to HR "
-        "review at an HR director, and every request is signed by a person (HM-21, HM-23).",
-    ),
-    "leave_intake": (
-        "Extracts dates, a reason category and yes-or-no facts; no free-text field.",
-        "The rules in code decide eligibility, entitlement, the route and the role (HM-21); a "
-        "person with the authority the rules name signs every decision (HM-23).",
-    ),
-    "leave_explainer": (
-        "Writes an advisory note on the code's result for the person who signs.",
-        "Can't change the route; a note that doesn't cover exactly the code's checks is "
-        "dropped (HM-22).",
     ),
 }
 

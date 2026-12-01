@@ -22,7 +22,6 @@ from hall_monitor.claims.models import (
 )
 from hall_monitor.complaints.supervisor import DeskDecision, scripted_desk_answer
 from hall_monitor.governance.signing import demo_private_key
-from hall_monitor.hr.supervisor import LeaveDecision, scripted_leave_answer
 from hall_monitor.kill_switch import STOPS_FILENAME
 from hall_monitor.registry import APPROVALS_FILENAME, DEFAULT_REGISTRY_DIR
 
@@ -40,7 +39,6 @@ def outputs_from_truth(truth: GroundTruth) -> dict[type, object]:
 _DEFAULTS = {
     SupervisorDecision: scripted_answer,
     DeskDecision: scripted_desk_answer,
-    LeaveDecision: scripted_leave_answer,
 }
 
 
@@ -56,7 +54,7 @@ class FakeMessages:
         self.supervisor_calls: list[dict] = []  # the claims supervisor's, kept apart
 
     def parse(self, **kwargs):
-        if kwargs["output_format"] in (SupervisorDecision, DeskDecision, LeaveDecision):
+        if kwargs["output_format"] in (SupervisorDecision, DeskDecision):
             self.supervisor_calls.append(kwargs)
         else:
             self.calls.append(kwargs)
@@ -81,7 +79,7 @@ class FakeMessages:
 
 def specialists(calls: list) -> list:
     """Agent calls without the supervisors' turns."""
-    supervisors = ("claims_supervisor", "complaint_supervisor", "leave_supervisor")
+    supervisors = ("claims_supervisor", "complaint_supervisor")
     return [c for c in calls if c.agent_id not in supervisors]
 
 

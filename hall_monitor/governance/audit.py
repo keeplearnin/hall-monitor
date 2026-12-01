@@ -125,12 +125,13 @@ def evidence_body(pack: dict) -> str:
 
 
 TRIGGERS = tuple(_TRIGGER_SQL)
-# Entries that point at stored evidence: a claim's pack, a leave request's (hr/signoff.py), and
-# a never-sent draft (complaints/drafts.py).
-EVIDENCE_EVENTS = ("evidence_pack", "leave_evidence", "draft_stored")
-# Entries that point at a stored signed record by a keyed hash of its SHA-256 (decision_hmac):
-# an HR leave decision (hr/signoff.decide). verify finds the record by that hash.
-RECORD_EVENTS = ("leave_decision",)
+# Entries that point at stored evidence: a claim's pack and a never-sent draft
+# (complaints/drafts.py).
+EVIDENCE_EVENTS = ("evidence_pack", "draft_stored")
+# Entries that point at a stored signed record by a keyed hash of its SHA-256 (decision_hmac),
+# which verify finds by that hash. None since the HR leave example was retired (2026-12-01; its
+# leave_decision entries were the only ones).
+RECORD_EVENTS: tuple[str, ...] = ()
 
 
 def _evidence_ref(payload: str) -> str | None:

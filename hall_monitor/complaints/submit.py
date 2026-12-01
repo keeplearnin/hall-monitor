@@ -79,7 +79,7 @@ MAX_NARRATIVE = 10_000
 MAX_LIVE = 50  # the most --max-complaints allows
 # Room for the longest submission the form allows: URL-encoding makes a character up to 9 bytes.
 MAX_BODY = 9 * (MAX_NARRATIVE + 2 * MAX_LABEL + 100) + 1024
-HEADERS = SECURITY_HEADERS | {"Referrer-Policy": "same-origin"}  # see hr/submit.py
+HEADERS = SECURITY_HEADERS | {"Referrer-Policy": "same-origin"}  # no referrer to other sites
 PER_COMPLAINT_BUDGET = DeskLimits().max_cost_usd
 TAGS = {f"tag_{t.value}": t for t in Tag}
 TAG_LABELS = {Tag.OLDER_AMERICAN: "Older American", Tag.SERVICEMEMBER: "Servicemember"}
@@ -286,7 +286,7 @@ def create_app(
         return html(_page("Add a complaint", Safe("".join(map(esc, body))), live=live), status)
 
     async def read_form(request: Request) -> dict[str, str]:
-        """The posted fields, from this app's own form only (as hr/submit.py)."""
+        """The posted fields, from this app's own form only."""
         site = request.headers.get("sec-fetch-site")
         origin = request.headers.get("origin")
         if site not in (None, "same-origin") or origin != f"http://{request.headers['host']}":

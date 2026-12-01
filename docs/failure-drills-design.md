@@ -94,7 +94,7 @@ a cap that never refuses.
 ## Slices
 
 1. **The drill runner and its checks (HM-31).** Claims workflow only. This page and ADR 0027.
-2. **More pipelines and the panel.** The complaint desk and the HR leave pipeline under the same
+2. **More pipelines and the panel.** The complaint desk pipeline under the same
    drill, and a read-only panel page for the latest drill report.
 3. **Scheduled drills.** A drill in CI on every pull request (a small one) and a larger one on a
    schedule, with the report published.

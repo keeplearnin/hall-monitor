@@ -26,8 +26,8 @@ from hall_monitor.registry import (
     load_owners,
 )
 
-Workflow = Literal["claims", "complaints", "leave", "partners"]
-WORKFLOWS: tuple[Workflow, ...] = ("claims", "complaints", "leave", "partners")
+Workflow = Literal["claims", "complaints"]
+WORKFLOWS: tuple[Workflow, ...] = ("claims", "complaints")
 
 
 class SpendRefused(Exception):

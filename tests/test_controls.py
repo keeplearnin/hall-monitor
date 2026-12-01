@@ -166,8 +166,7 @@ def test_the_day_one_set_stays_small():
 
 
 def test_no_worked_example_s_own_control_is_needed_on_day_one():
-    examples = {"HM-21", "HM-22", "HM-23", "HM-24", "HM-26", "HM-27", "HM-28", "HM-33"}
-    examples |= {"HM-36", "HM-37"}
+    examples = {"HM-26", "HM-27", "HM-28", "HM-33"}  # the complaint desk's own
     assert {c["id"] for c in CONTROLS if c["tier"] == "example"} == examples
 
 

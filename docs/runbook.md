@@ -21,9 +21,8 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
 - **Secrets:** `ANTHROPIC_API_KEY` (and optional Langfuse keys) in `.env`, never committed
   (`.env.example` lists names only). Without a key nothing calls the model; the demos and every
   test run with scripted clients.
-- **What runs agentic:** claims (`python -m hall_monitor.claims.run`), the complaint desk
-  (`python -m hall_monitor.complaints.run`) and HR leave (`python -m hall_monitor.hr.run`) let
-  their supervisors choose steps within code's bounds (ADR 0028). The fixed order is kept for
+- **What runs agentic:** claims (`python -m hall_monitor.claims.run`) and the complaint desk
+  (`python -m hall_monitor.complaints.run`) let their supervisors choose steps within code's bounds (ADR 0028). The fixed order is kept for
   comparison only (`triage(..., agentic=False)`, `baseline --fixed`).
 - **Change control:** a prompt or manifest change needs a version bump and a reviewed approval
   (`python -m hall_monitor.approvals`); until it is approved the agent is refused at run time.
@@ -40,8 +39,8 @@ uv run python -m hall_monitor.kill_switch stop claims_supervisor --by own-301 --
   reads. A case in flight stops at its next step: every supervisor turn and every chosen step
   re-checks every agent the case has used, so stopping a supervisor or any agent the case
   already used ends it there; an agent not used yet is refused when it is next needed. The call
-  already in flight finishes (HM-19 gap). The stopped case goes to a person: an adjuster,
-  specialist review, or HR review at the role code names.
+  already in flight finishes (HM-19 gap). The stopped case goes to a person: an adjuster or
+  specialist review.
 - **Stopping a supervisor stops its workflow's agentic path.** There is no automatic fallback to
   the fixed order; every new case stops at its first step and goes to a person until the stop is
   cleared. To keep working without the supervisor, run the fixed order deliberately (a code
@@ -110,12 +109,9 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
   sqlite3 -readonly var/spend.sqlite "SELECT workflow, ROUND(SUM(COALESCE(actual_usd, reserved_usd)), 4) AS committed, SUM(actual_usd IS NULL) AS open FROM spend WHERE day = strftime('%Y-%m-%d','now') GROUP BY workflow"
   ```
 
-- **Only live runs count:** `hall_monitor.claims.run`, `complaints.run --live`, `complaints.submit
-  --live`, `hr.run` and `hr.submit --live` pass the ledger. Demo and scripted runs, and the evals'
+- **Only live runs count:** `hall_monitor.claims.run`, `complaints.run --live` and `complaints.submit
+  --live` pass the ledger. Demo and scripted runs, and the evals'
   live runs, aren't held to the caps yet (state the cost before running an eval, CLAUDE.md).
-- **Partner claims** have a `partners` budget too (2 steps, 0.05 USD, 120 s a case; 1.00 USD a
-  day, 10.00 a month: estimates, since those agents have no live run). They have no live entry
-  point yet, so only the tests pass that workflow a ledger.
 - **Open reservations:** a crash, an interrupted run, an unpriced cost or a ledger that failed
   while settling leaves a case's reservation counting in full until the day (or month) rolls
   over. There is no tool yet to release one; don't edit the ledger by hand during the day unless
@@ -135,11 +131,11 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
 
 | Situation | What to do | Why it is safe |
 |---|---|---|
-| A run crashed or was killed mid-case | Run the same command again. Claims: the workflow refuses a claim it already finished; complaints: the next run routes interrupted ones to specialist review at high urgency (`route_unfinished`); leave: a request with no evidence pack can be prepared again | Once-only entries in the audit log (`evidence_pack`, `complaint_routed`, `leave_evidence`, `final_decision`) |
+| A run crashed or was killed mid-case | Run the same command again. Claims: the workflow refuses a claim it already finished; complaints: the next run routes interrupted ones to specialist review at high urgency (`route_unfinished`) | Once-only entries in the audit log (`evidence_pack`, `complaint_routed`, `final_decision`) |
 | Two runs of the same case at once | Nothing; one wins | The once-only entries refuse the second (`test_two_agentic_runs_of_one_claim_at_once_record_one_result`, failure drills) |
 | Model API outage | Cases stop for a person; rerun later | Every failure routes to a person; no value is invented (ADR 0007) |
 | Supervisor misbehaving (loops, hands everything off) | Stop it (above); cases go to people | Refusals and budgets bound each case; the eval shows no policy gets a case less review |
-| Cases arriving with `spend cap reached: daily (or monthly) <workflow> cap of N USD` (workflow `claims`, `complaints` or `leave`) | Work them as any case with a person; if the cap is too low, change it (above) with the owner's review | No model call was made; the case went to a person at the cap (claims to an adjuster, complaints to specialist review, leave to an HR director) |
+| Cases arriving with `spend cap reached: daily (or monthly) <workflow> cap of N USD` (workflow `claims` or `complaints`) | Work them as any case with a person; if the cap is too low, change it (above) with the owner's review | No model call was made; the case went to a person at the cap (claims to an adjuster, complaints to specialist review) |
 | Every case says `spend budgets not approved` | Someone changed `registry/budgets.yaml` without an approval: review the change, then approve or revert it | Fails closed: no model call, no price, every case with a person |
 | Cases say `spend ledger unavailable (OperationalError)` | Check `var/spend.sqlite` is writable and not held open by another tool; the ledger waits 30 s for a lock | The cap can't be checked, so the case goes to a person, blaming no agent |
 | Suspected tampering with the log | `uv run python -m hall_monitor.audit verify --expect-seq N --expect-hash H` against an anchored head from `audit head` | Hash chain plus an anchor kept elsewhere; anchoring is manual today |

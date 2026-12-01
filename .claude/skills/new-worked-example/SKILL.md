@@ -1,6 +1,6 @@
 ---
 name: new-worked-example
-description: How to add a new worked example to hall-monitor end to end — a governed, agentic workflow such as partner rebate and marketing-fund (MDF) claims, warranty and returns, or access requests — in the order the existing examples (claims, HR leave, the complaint desk) were built. Use when asked to design, build, add or plan a new use case, workflow, worked example or demo domain in this repo, or to slice one into pull requests.
+description: How to add a new worked example to hall-monitor end to end — a governed, agentic workflow such as warranty and returns, or access requests — in the order the existing examples (claims, the complaint desk) were built. Use when asked to design, build, add or plan a new use case, workflow, worked example or demo domain in this repo, or to slice one into pull requests.
 ---
 
 # Adding a worked example
@@ -12,9 +12,13 @@ ones are the templates; copy their shape, not their code:
 | Example | Package | Page | Design | Notes |
 |---|---|---|---|---|
 | Insurance claims | `hall_monitor/claims/` | `docs/examples/claims.md` | ADRs 0001–0016 | The first; most mature |
-| HR leave (FMLA) | `hall_monitor/hr/` | `docs/examples/leave.md` | ADRs 0017–0020, 0034 | Rules first, then agents, sign-off, form |
-| Complaint desk | `hall_monitor/complaints/` | `docs/examples/complaints.md` | `docs/complaint-desk-design.md` | Public data, never sends anything |
-| Partner claims | `hall_monitor/partners/` | `docs/examples/partners.md` | `docs/partner-claims-design.md` | Rules and agents; pipeline next |
+| Complaint desk | `hall_monitor/complaints/` | `docs/examples/complaints.md` | `docs/complaint-desk-design.md`, ADRs 0021–0024, 0029 | Public data, never sends anything |
+
+Two more, HR leave (FMLA) and partner marketing-fund claims, were retired on 2026-12-01 to put
+depth into claims. They were built rules first (rules in code with no model, then agents, then a
+signed sign-off and a form for leave), which is still the order below. Their code, data and ADRs
+(0017–0020, 0032–0034) are at the tag [`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01); read them there
+rather than restoring them. Retired ADR numbers aren't reused.
 
 The complaint crew (`delegation.py`, `handoff.py`), the red-team arena and the failure drills are
 built on these examples, not examples of their own.
@@ -60,7 +64,7 @@ built on these examples, not examples of their own.
    thresholds no source publishes).
 3. **Write the ADR** `docs/adr/NNNN-<slug>.md` (Context, Decision, Alternatives considered,
    Consequences) and add its row to `docs/adr/README.md` in number order. `tests/test_docs.py`
-   requires a `- **Status:** Accepted|Proposed|Superseded by …` line, ADR numbers with no gaps,
+   requires a `- **Status:** Accepted|Proposed|Superseded by …` line, ADR numbers with no gaps apart from the retired ones,
    and a cited `HM-NN` that exists in `controls/controls.yaml`; `tests/test_controls.py` requires
    each control's `code` and `tests` (`file::symbol`) to exist. So the design doc, the ADR and the
    control land together in the slice 1 PR, with that slice's code and tests.
@@ -91,8 +95,11 @@ docs current, governance review logged. The order below is the one that worked.
   every example shares (`AgentCall`, `ToolCall`, `StepOutcome`, `StepRefusal`) from
   `hall_monitor/shared_models.py`, not from `hall_monitor/claims/models.py`, which holds the claims types.
 - Tests on both sides of every boundary; a test that every routing reason appears in an answer
-  key or is a pipeline reason (see `tests/test_hr_leave.py`).
-- A CLI that scores the rules against the answer keys (`python -m hall_monitor.hr` is the model).
+  key or is a pipeline reason (see `test_the_label_key_covers_only_routing_reasons` in
+  `tests/test_complaint_evals.py`).
+- A CLI that scores the rules against the answer keys (`python -m hall_monitor.complaints.evals`
+  is the model; the retired leave example's `python -m hall_monitor.hr`, at the tag, scored its
+  rules before any agent existed).
 
 ### 2. Agents inside the shared controls
 
@@ -113,7 +120,7 @@ docs current, governance review logged. The order below is the one that worked.
   file name must match the agent ID, and the ID goes in `EXPECTED_AGENTS` in
   `tests/test_registry.py` (a test fails otherwise).
 - Add a `<PKG>_MODULES` tuple in `hall_monitor/approvals.py` and include it in `AGENT_MODULES`
-  (it is built from `CLAIMS_MODULES + HR_MODULES + COMPLAINT_MODULES`), then approve:
+  (it is built from `CLAIMS_MODULES + COMPLAINT_MODULES`), then approve:
   `uv run python -m hall_monitor.approvals`. Review the `registry/approvals.yaml` diff as an
   approval. Any later prompt or manifest change bumps `PROMPT_VERSION` and the manifest version
   (no test checks the bump: review it).
@@ -124,7 +131,7 @@ docs current, governance review logged. The order below is the one that worked.
 
 ### 3. The pipeline
 
-- `hall_monitor/<pkg>/pipeline.py`, modelled on `complaints/pipeline.py` or `hr/pipeline.py`:
+- `hall_monitor/<pkg>/pipeline.py`, modelled on `complaints/pipeline.py`:
   1. redact identifiers and detect text aimed at the AI before any model sees the case;
   2. `start_case("<workflow>", case_id, spend)` from `hall_monitor/spend.py` before the first
      model call (approved budget, and with a ledger the daily and monthly caps);
@@ -165,7 +172,7 @@ docs current, governance review logged. The order below is the one that worked.
 - A read-only panel page (`hall_monitor/panel/desk.py` is the model), with a `NAV` entry in
   `hall_monitor/panel/pages.py`, a route in `hall_monitor/panel/app.py`, and demo data in
   `hall_monitor/panel/demo.py`. The panel stays read-only.
-- A form that adds a case is a separate local app (`hr/submit.py`, `complaints/submit.py`):
+- A form that adds a case is a separate local app (`complaints/submit.py`):
   loopback only, per-run token, same-origin check, body limit, demo and live modes, live passing
   the spend ledger.
 

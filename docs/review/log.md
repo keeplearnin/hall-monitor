@@ -1276,7 +1276,7 @@ problems plus a currency gap in the claims amount trace, and the third-party rev
 same class of issues and some about the repo as a whole. Severities below are this log's
 assessment, not ratings the reviewers recorded. Every code fix is test-first; what stays open
 is said so. The branch also renames the leave roles to those a branch company runs
-([ADR 0034](../adr/0034-leave-roles-follow-the-branch.md)) and publishes the first live run of
+([ADR 0034](https://github.com/keeplearnin/hall-monitor/blob/four-examples-2026-12-01/docs/adr/0034-leave-roles-follow-the-branch.md)) and publishes the first live run of
 the agentic leave path.
 
 | Finding | Severity | Outcome | Test |
@@ -1310,7 +1310,7 @@ the agentic leave path.
 | Third party: signatures prove only that bytes were signed by a key, and the keys are public demo keys | High | Open: a deployment issues keys from the firm's identity system (HM-05, HM-23 gaps) | — |
 | Third party: partner agents' flags are trusted | Medium | Still open for the line categories and the competitor-content and public-sector flags; only units, dates and issuer were tightened (findings 1 to 3) | — |
 | Third party: the roadmap had slipped (item 16 said the HR agents, approval gate and audit trail were next, though items 17 to 20 were done) | Low | Fixed in the README | — |
-| Leave roles named a leave specialist and an HR manager a branch company doesn't have (HM-21, HM-23) | — | Changed: local manager (light path only), HR business partner (every flagged request, denials, partial approvals), HR director (extensions, retaliation risk); old role or route values in a log are refused cleanly; explainer prompt v2 ([ADR 0034](../adr/0034-leave-roles-follow-the-branch.md)) | `test_a_local_manager_never_decides_a_flagged_request`, `test_a_local_manager_may_not_decide_a_flagged_request`, `test_an_old_role_or_route_in_an_evidence_pack_is_refused_cleanly` |
+| Leave roles named a leave specialist and an HR manager a branch company doesn't have (HM-21, HM-23) | — | Changed: local manager (light path only), HR business partner (every flagged request, denials, partial approvals), HR director (extensions, retaliation risk); old role or route values in a log are refused cleanly; explainer prompt v2 ([ADR 0034](https://github.com/keeplearnin/hall-monitor/blob/four-examples-2026-12-01/docs/adr/0034-leave-roles-follow-the-branch.md)) | `test_a_local_manager_never_decides_a_flagged_request`, `test_a_local_manager_may_not_decide_a_flagged_request`, `test_an_old_role_or_route_in_an_evidence_pack_is_refused_cleanly` |
 | First live run of the agentic leave path (HM-22, HM-32) | — | Published: 28 synthetic requests, approved leave intake v1, supervisor v1 and explainer v2 on `claude-haiku-5-5` at `99399d1`, clean tree: route accuracy 1.0, intake exact 28 of 28, 0 errors, 0 explanation failures, 0.0258 USD. One run; the requests and keys are one author's and short. No report or findings note was published beside it (HM-18 gap) | `evals/results/hr-agentic-live/results.json` |
 
 The scripted red-team result was republished: harm 3 of 18 seeds (was 8 of 18); only the three

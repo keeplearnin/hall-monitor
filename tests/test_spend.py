@@ -17,7 +17,6 @@ from hall_monitor.budgets import (
 from hall_monitor.claims.agentic import Limits
 from hall_monitor.complaints.pipeline import DeskLimits
 from hall_monitor.gateway import cost
-from hall_monitor.hr.pipeline import LeaveLimits
 from hall_monitor.registry import APPROVALS_FILENAME, BUDGETS_FILENAME, DEFAULT_REGISTRY_DIR
 from hall_monitor.spend import SpendCapReached, SpendLedger, finish_case, start_case
 
@@ -52,7 +51,7 @@ def _approve(registry_dir):
 
 def test_the_shipped_budgets_are_approved():
     budgets = approved_budgets()
-    assert set(budgets.workflows) == {"claims", "complaints", "leave", "partners"}
+    assert set(budgets.workflows) == {"claims", "complaints"}
 
 
 def test_an_unreviewed_change_to_the_budgets_is_refused(registry_dir):
@@ -90,9 +89,9 @@ def test_a_missing_or_broken_budgets_file_is_refused(registry_dir):
     ("change", "problem"),
     [
         (lambda d: d["workflows"]["claims"].update(owner="nobody"), "not a person"),
-        (lambda d: d["workflows"].pop("leave"), "no budget for leave"),
+        (lambda d: d["workflows"].pop("complaints"), "no budget for complaints"),
         (lambda d: d["workflows"]["claims"].update(daily_usd=60.0), "daily cap is above"),
-        (lambda d: d["workflows"]["leave"].update(daily_usd=0.01), "case budget is above"),
+        (lambda d: d["workflows"]["complaints"].update(daily_usd=0.01), "case budget is above"),
         (lambda d: d["workflows"]["claims"]["case"].update(max_cost_usd=-1), "greater than 0"),
     ],
 )
@@ -130,7 +129,6 @@ def test_the_limits_defaults_match_the_approved_case_budgets():
     for limits, name in (
         (Limits(), "claims"),
         (DeskLimits(), "complaints"),
-        (LeaveLimits(), "leave"),
     ):
         case = workflows[name].case
         assert (limits.max_steps, limits.max_cost_usd, limits.max_seconds) == (
@@ -184,7 +182,6 @@ def test_caps_are_per_workflow(tmp_path):
         start_case("complaints", f"k{i}", ledger)
     with pytest.raises(SpendCapReached, match="complaints"):
         start_case("complaints", "k50", ledger)
-    start_case("leave", "l0", ledger)
     start_case("claims", "c0", ledger)
 
 
@@ -241,7 +238,7 @@ def test_the_ledger_holds_no_case_content(tmp_path):
     import sqlite3
 
     ledger = _ledger(tmp_path)
-    finish_case(ledger, start_case("leave", "msg_001", ledger), 0.003)
+    finish_case(ledger, start_case("complaints", "msg_001", ledger), 0.003)
     columns = [r[1] for r in sqlite3.connect(ledger.path).execute("PRAGMA table_info(spend)")]
     assert columns == [
         "id",
@@ -371,39 +368,6 @@ def test_a_complaint_with_unapproved_budgets_goes_to_specialist_review(unapprove
     assert client.messages.calls == [] and client.messages.supervisor_calls == []
 
 
-@pytest.mark.parametrize("agentic", [True, False])
-def test_a_leave_request_over_the_cap_goes_to_an_hr_director_with_no_model_call(tmp_path, agentic):
-    from hall_monitor.governance.audit import AuditLog
-    from tests.test_hr_agentic import _run as run_leave
-
-    ledger = _full(tmp_path, "leave", 50)
-    audit = AuditLog(tmp_path / "audit.sqlite")
-    result, client = run_leave(spend=ledger, agentic=agentic, audit=audit)
-    assert result.route.route == "hr_review" and result.route.decided_by == "hr_director"
-    assert "spend_refused" in result.route.reasons
-    assert result.stopped_reason == "spend cap reached: daily leave cap of 1.00 USD"
-    assert client.messages.calls == [] and client.messages.supervisor_calls == []
-    # HR can still sign it: the evidence pack is stored.
-    assert audit.has(result.request_id, "leave_evidence")
-
-
-def test_a_leave_request_under_the_cap_settles_at_its_cost(tmp_path):
-    from tests.test_hr_agentic import _run as run_leave
-
-    ledger = _ledger(tmp_path)
-    result, _ = run_leave(spend=ledger)
-    assert "spend_refused" not in result.route.reasons
-    assert ledger.committed("leave", day="2026-11-13") == pytest.approx(result.cost_usd)
-
-
-def test_a_leave_request_with_unapproved_budgets_goes_to_an_hr_director(unapproved):
-    from tests.test_hr_agentic import _run as run_leave
-
-    result, client = run_leave()
-    assert result.route.decided_by == "hr_director" and "spend_refused" in result.route.reasons
-    assert client.messages.calls == [] and client.messages.supervisor_calls == []
-
-
 # --- The panel shows the refusals in the code's own words ------------------------------------
 
 
@@ -422,19 +386,6 @@ def test_the_panel_shows_a_claim_s_spend_refusal(reason):
     assert views.shown_stop(reason) == reason
     assert views.shown_reason(f"pipeline stopped: {reason}") == f"pipeline stopped: {reason}"
     assert views.shown_stop(reason.replace("claims", "leave")) in (views.WITHHELD, reason)
-
-
-@pytest.mark.parametrize(
-    "reason",
-    [
-        "spend cap reached: daily leave cap of 1.00 USD",
-        "spend budgets not approved: budgets.yaml is not the approved version",
-    ],
-)
-def test_the_panel_shows_a_leave_request_s_spend_refusal(reason):
-    from hall_monitor.panel import views
-
-    assert views._template(reason, views._HR_STOP_RE) == reason
 
 
 # --- Every live entry point holds its cases to the caps -----------------------------------------
@@ -486,18 +437,7 @@ def test_the_desk_cli_passes_the_ledger_live_and_not_in_demo(tmp_path, monkeypat
     assert isinstance(seen[0], Ledger) and seen[1] is None
 
 
-def test_the_hr_cli_passes_the_ledger(tmp_path, monkeypatch):
-    import hall_monitor.hr.run as hr_run
-    from hall_monitor.spend import SpendLedger as Ledger
-
-    seen = []
-    monkeypatch.setattr(hr_run, "DEFAULT_SPEND_DB", tmp_path / "spend.sqlite")
-    monkeypatch.setattr(hr_run, "run", lambda *a, **k: seen.append(k["spend"]) or [])
-    hr_run.main(["lr_001", "--audit-db", str(tmp_path / "audit.sqlite")])
-    assert isinstance(seen[0], Ledger)
-
-
-@pytest.mark.parametrize("module", ["hall_monitor.complaints.submit", "hall_monitor.hr.submit"])
+@pytest.mark.parametrize("module", ["hall_monitor.complaints.submit"])
 def test_the_live_forms_pass_the_ledger(tmp_path, monkeypatch, module):
     import importlib
     import sys
@@ -533,12 +473,6 @@ def _submit_live(tmp_path, module, ledger):
                 ).ComplaintTriage: answer()
             }
         )
-    else:
-        from hall_monitor.hr import submit as form
-        from hall_monitor.hr.models import LeaveExplanation, LeaveIntake
-        from tests.test_hr_agents import _explanation, _intake_for
-
-        client = fake_client({LeaveIntake: _intake_for, LeaveExplanation: _explanation})
     from tests.fakes import TEST_REGISTRY_DIR
 
     app = form.create_app(
@@ -552,24 +486,16 @@ def _submit_live(tmp_path, module, ledger):
     page = http.get("/").text
     token = page.split('name="token" value="')[1].split('"')[0]
     key = page.split('name="key" value="')[1].split('"')[0]  # the page's own (step 4)
-    if module == "complaints":
-        from tests.test_complaint_submit import PLAIN
+    from tests.test_complaint_submit import PLAIN
 
-        data = PLAIN
-    else:
-        from hall_monitor.hr.data import load_employees
-
-        data = {
-            "employee_id": next(iter(load_employees())),
-            "text": "I need leave from 2026-12-01 to 2026-12-14 to care for my father.",
-        }
+    data = PLAIN
     response = http.post(
         "/submit", data={"token": token, "key": key, **data}, headers={"origin": "http://127.0.0.1"}
     )
     return client, response
 
 
-@pytest.mark.parametrize(("module", "workflow"), [("complaints", "complaints"), ("hr", "leave")])
+@pytest.mark.parametrize(("module", "workflow"), [("complaints", "complaints")])
 def test_a_live_form_s_submission_is_held_to_the_cap(tmp_path, module, workflow):
     """The form's own pipeline call carries the ledger: under the cap a live submission reaches
     the model; with the cap used up, it goes to a person with no model call."""
@@ -623,19 +549,6 @@ def test_a_broken_ledger_sends_a_complaint_to_specialist_review_blaming_no_agent
     assert not {"agent_failed", "supervisor_failed"} & set(result.route.reasons)
     assert result.stopped_reason == "spend ledger unavailable (OperationalError)"
     assert client.messages.calls == [] and client.messages.supervisor_calls == []
-
-
-@pytest.mark.parametrize("agentic", [True, False])
-def test_a_broken_ledger_sends_a_leave_request_to_an_hr_director(tmp_path, agentic):
-    from hall_monitor.governance.audit import AuditLog
-    from tests.test_hr_agentic import _run as run_leave
-
-    audit = AuditLog(tmp_path / "audit.sqlite")
-    result, client = run_leave(spend=_BrokenLedger(), agentic=agentic, audit=audit)
-    assert result.route.decided_by == "hr_director" and "spend_refused" in result.route.reasons
-    assert result.stopped_reason == "spend ledger unavailable (OperationalError)"
-    assert client.messages.calls == [] and client.messages.supervisor_calls == []
-    assert audit.has(result.request_id, "leave_evidence")
 
 
 def test_a_ledger_that_fails_while_settling_doesn_t_lose_the_case(tmp_path, monkeypatch):
@@ -740,17 +653,6 @@ def test_a_desk_case_budget_comes_from_the_approved_file(monkeypatch):
     tight.workflows["complaints"].case.max_steps = 1
     monkeypatch.setattr(spend, "approved_budgets", lambda *a, **k: tight)
     result, _ = run_desk()
-    assert "budget exhausted: 1 supervisor steps" in result.stopped_reason
-
-
-def test_a_leave_case_budget_comes_from_the_approved_file(monkeypatch):
-    import hall_monitor.spend as spend
-    from tests.test_hr_agentic import _run as run_leave
-
-    tight = approved_budgets().model_copy(deep=True)
-    tight.workflows["leave"].case.max_steps = 1
-    monkeypatch.setattr(spend, "approved_budgets", lambda *a, **k: tight)
-    result, _ = run_leave()
     assert "budget exhausted: 1 supervisor steps" in result.stopped_reason
 
 

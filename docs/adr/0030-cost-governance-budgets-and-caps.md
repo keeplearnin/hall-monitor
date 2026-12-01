@@ -8,8 +8,8 @@
 Every case's cost was already computed from token counts and recorded per agent (HM-16), and
 each case had a hard budget checked before every model request (ADR 0028, review 27). But:
 
-- **The budgets weren't approved by anyone.** They were defaults in three dataclasses
-  (`Limits`, `DeskLimits`, `LeaveLimits`), and the price table every cost is computed from was a
+- **The budgets weren't approved by anyone.** They were defaults in dataclasses
+  (`Limits`, `DeskLimits`, and one for the HR leave example, since retired), and the price table every cost is computed from was a
   dict in `gateway/cost.py`. A change to either was a code edit, not an approval.
 - **Nothing capped spend beyond one case.** Only the failure drills had a batch cap. The live
   CLIs and forms capped how many submissions a run takes, not dollars, and nothing held a day's
@@ -28,8 +28,8 @@ enforced in code.
   of the parsed content, so comments and layout aren't a change. The file is checked when it is
   read: every workflow has a budget, owners are listed people, a daily cap isn't above its
   monthly cap, and a case budget isn't above its daily cap.
-- **Read at the start of every case, before any model call** (`spend.start_case`). The claims,
-  desk and leave pipelines take their case budget from it; the dataclass defaults remain only for
+- **Read at the start of every case, before any model call** (`spend.start_case`). The claims
+  and desk pipelines take their case budget from it; the dataclass defaults remain only for
   tests building partial limits, and a test keeps them equal to the file. A budgets file that
   isn't the approved version, or can't be read, refuses the case.
 - **Prices come from the same approved file**, read again whenever it or the approvals file
@@ -48,11 +48,10 @@ enforced in code.
 - **A refused case goes to a person, with no model call** (the owner's choice over "don't
   start it"): a claim to an adjuster (`pipeline stopped: spend cap reached: daily claims cap of
   5.00 USD`), a complaint to specialist review (`spend_refused`, at high urgency on the agentic
-  path since no agent read it), a leave request to an HR director (`spend_refused`, since the
-  rules never ran), with its evidence pack stored so it can be signed. The reasons are fixed
+  path since no agent read it). The reasons are fixed
   templates, and the panel shows them.
 - **The live entry points pass the ledger**: `hall_monitor.claims.run`, `complaints.run --live`,
-  `complaints.submit --live`, `hr.run` and `hr.submit --live`. Demo and scripted runs aren't
+  and `complaints.submit --live`. Demo and scripted runs aren't
   counted: their costs come from scripted token counts, not money spent. Tests check that each
   entry point passes the ledger, and that a form's live submission is refused at the cap.
 

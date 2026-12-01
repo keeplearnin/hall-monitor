@@ -14,7 +14,7 @@ and whether the company answered on time.
 
 The existing examples settled the pattern: routing is code ([ADR 0001](0001-routing-decided-in-code.md)),
 failures stop and go to a person ([ADR 0007](0007-failures-stop-the-claim.md)), and agents explain
-while code decides ([ADR 0018](0018-leave-agents-explain-code-decides.md)).
+while code decides (ADR 0018, from the HR leave example, since retired).
 
 ## Decision
 
@@ -43,8 +43,7 @@ while code decides ([ADR 0018](0018-leave-agents-explain-code-decides.md)).
   them).
 - **Drafts are checked, then kept, never sent.** A draft that promises an outcome or carries a
   link, email address or phone number is not kept, and the log says why ([ADR 0021](0021-no-reply-no-send.md)).
-- **The log keeps codes.** Scoped `cfpb-<complaint id>`, so it can't collide with claims or leave
-  requests; the summary only as a keyed hash.
+- **The log keeps codes.** Scoped `cfpb-<complaint id>`, so it can't collide with claims; the summary only as a keyed hash.
 
 ## Alternatives considered
 

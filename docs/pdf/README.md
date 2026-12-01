@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| [`hall-monitor-architecture-and-functionality.pdf`](hall-monitor-architecture-and-functionality.pdf) | Four landscape pages: the system architecture; how one case moves, with the supervisor loop; the three workflows side by side; and the controls register at a glance |
+| [`hall-monitor-architecture-and-functionality.pdf`](hall-monitor-architecture-and-functionality.pdf) | Four landscape pages: the system architecture; how one case moves, with the supervisor loop; the two workflows side by side; and the controls register at a glance |
 | [`hall-monitor-executive-briefing.pdf`](hall-monitor-executive-briefing.pdf) | The [executive brief](../executive-brief.html), printed: two pages for business leaders |
 | [`hall-monitor-executive-briefing.docx`](hall-monitor-executive-briefing.docx) | The same brief as an editable Word document (two US Letter pages in LibreOffice; Word may paginate slightly differently) |
 
