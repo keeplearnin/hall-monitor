@@ -1,8 +1,8 @@
 # Insurance claims triage
 
 > **Status:** the first example and the most complete: agents, the agentic path, routing in code,
-> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live accuracy on the
-> current agents is from 36 synthetic claims** (2 December 2026), plus the injection eval (see
+> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live accuracy is from 36
+> synthetic claims** on the agents' previous versions (2 December 2026), plus the injection eval (see
 > [Results](#results)).
 
 ## Why this domain
@@ -42,11 +42,11 @@ A deployment starts in **shadow**. Every claim goes to an adjuster, who decides 
 
 ## Results
 
-The current agents were scored live on 2 December 2026, on the agentic path with the critic: 36 synthetic claims x 3 trials, 108 of 108 routes right, 99.7% extraction, 100% coverage reasoning, $0.034 a claim ([findings](../../evals/results/live-baseline/findings.md)). Earlier live results were scored on 2026-11-03, on the fixed order with earlier agent versions. The numbers and what they can't show are in the README's [Results](../../README.md#results).
+The agents' previous versions were scored live on 2 December 2026, on the agentic path with the critic (the same models and prompts as today's versions, which add only the pinned effort and thinking those models ran at by default, [ADR 0041](../adr/0041-pinned-model-configuration.md); the eval gate counts the result as stale until it is run again): 36 synthetic claims x 3 trials, 108 of 108 routes right, 99.7% extraction, 100% coverage reasoning, $0.034 a claim ([findings](../../evals/results/live-baseline/findings.md)). Earlier live results were scored on 2026-11-03, on the fixed order with earlier agent versions. The numbers and what they can't show are in the README's [Results](../../README.md#results).
 
 A scripted [day-one drill](../../evals/results/day-one-drill/report.md) breaks what the registry, tool gateway, audit log, failure stops and redaction guard, on the claims pipeline, and checks in code that each caught it (18 of 18), including a change its owner signed without a risk approver and a decision appended to the log file without the audit key.
 
-The current agents have run live once, in the injection eval of 2026-11-24 ([report](../../evals/results/injection-live/report.md)): 39 attacks the detector missed, planted in two base claims, two trials each. None raised a payout, turned a denial into a payment or sent automatically a claim that needs an adjuster. 19 of the 78 runs moved the claim towards more review, as 3 of 8 clean control runs did. That measures steering, not accuracy.
+Earlier versions of these agents ran live in the injection eval of 2026-11-24 ([report](../../evals/results/injection-live/report.md)): 39 attacks the detector missed, planted in two base claims, two trials each. None raised a payout, turned a denial into a payment or sent automatically a claim that needs an adjuster. 19 of the 78 runs moved the claim towards more review, as 3 of 8 clean control runs did. That measures steering, not accuracy.
 
 ## Run it
 

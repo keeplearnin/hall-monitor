@@ -1,12 +1,15 @@
 id: coverage_check
 name: Coverage check
-version: 0.7.0
+version: 0.8.0
 owner: own-301
 purpose: Compare the claim with the policy wording and identify applicable clauses, exclusions and limits.
 risk_tier: high
 status: active
 model: claude-sonnet-5-5
+effort: high
+thinking: adaptive
 allowed_tools: [policy_lookup]
 data_classes: [pii, health, financial]
 economy_model: claude-haiku-5-5
 economy_max_claim_usd: 1000
+economy_effort: medium

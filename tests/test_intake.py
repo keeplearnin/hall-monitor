@@ -21,7 +21,7 @@ class FakeMessages:
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
-        return self.response
+        return SimpleNamespace(**vars(self.response), model=kwargs["model"])
 
 
 def fake_client(stop_reason="end_turn", parsed_output=None):

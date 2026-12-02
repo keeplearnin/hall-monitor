@@ -11,7 +11,7 @@ Which controls a first deployment needs, and when to switch on the rest: [first-
 | ID | Control | Status | Tier | NIST AI RMF | FINOS risks | FINOS mitigations |
 |---|---|---|---|---|---|---|
 | [HM-01](#hm-01) | Agent registry and approvals | built | Day one | GOVERN 1.6, GOVERN 2.1, MAP 1.1, MANAGE 2.4 | RI-05, RI-18 | MI-10 |
-| [HM-02](#hm-02) | Pinned models, no silent fallback | built | Day one | MANAGE 3.1 | RI-05 | MI-10 |
+| [HM-02](#hm-02) | Pinned models and configuration, no silent fallback | built | Day one | MANAGE 3.1 | RI-05 | MI-10 |
 | [HM-03](#hm-03) | Tool gateway with allow-list and claim scope | built | Day one | GOVERN 1.4, MEASURE 2.7, MANAGE 1.3 | RI-24, RI-25 | MI-12, MI-16, MI-18, MI-19, MI-20 |
 | [HM-04](#hm-04) | Routing to a person, decided in code | built | Day one | GOVERN 3.2, MAP 3.5, MANAGE 1.3 | RI-22, RI-24 | MI-24 |
 | [HM-05](#hm-05) | Adjuster approval gate | built | Day one | GOVERN 3.2, MAP 3.5, MANAGE 4.1 | RI-22 | MI-24 |
@@ -63,17 +63,17 @@ Every agent has a typed manifest naming its owner (a person listed in registry/o
 
 ### HM-02
 
-**Pinned models, no silent fallback** (built)
+**Pinned models and configuration, no silent fallback** (built)
 
-Each call uses the model its approved manifest names. A refusal or outage never switches to another model; the claim stops and goes to a person.
+Each call uses the model its approved manifest names, at the effort level and thinking mode the manifest pins (effort is pinned at each model's current default, so pinning it changed no behaviour) and, where a manifest pins one, in its inference region (US-only inference is priced at its 1.1x premium). The response must name the model that served it, and it must be the approved one; a pinned region must be the one the API reports. Otherwise the call is refused before its output or tool calls are used, and the claim goes to a person. No request asks for a server-side fallback model, and a refusal or outage never switches to another model.
 
 - **Tier:** Day one, with HM-01
-- **Code:** [`hall_monitor/agents/base.py`](../hall_monitor/agents/base.py) `run_agent`
-- **Tests:** [`tests/test_pipeline.py`](../tests/test_pipeline.py) `test_every_call_records_what_ran`; [`tests/test_pipeline.py`](../tests/test_pipeline.py) `test_api_error_stops_the_claim`; [`tests/test_cost_routing.py`](../tests/test_cost_routing.py) `test_routing_is_off_by_default`
+- **Code:** [`hall_monitor/agents/base.py`](../hall_monitor/agents/base.py) `run_agent`; [`hall_monitor/registry.py`](../hall_monitor/registry.py) `AgentManifest`; [`hall_monitor/gateway/cost.py`](../hall_monitor/gateway/cost.py) `usage_cost`
+- **Tests:** [`tests/test_pipeline.py`](../tests/test_pipeline.py) `test_every_call_records_what_ran`; [`tests/test_pipeline.py`](../tests/test_pipeline.py) `test_api_error_stops_the_claim`; [`tests/test_cost_routing.py`](../tests/test_cost_routing.py) `test_routing_is_off_by_default`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_every_call_sends_the_pinned_effort_and_thinking`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_a_response_from_another_model_is_refused`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_a_response_from_outside_the_pinned_region_is_refused`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_a_wrong_model_s_tool_calls_never_run`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_a_claim_served_by_another_model_goes_to_a_person`; [`tests/test_model_config.py`](../tests/test_model_config.py) `test_no_code_asks_for_a_fallback_model`
 - **NIST AI RMF:** MANAGE 3.1 (AI risks and benefits from third-party resources are regularly monitored, and risk controls are applied and documented)
 - **FINOS risks:** RI-05 Foundation Model Versioning
 - **FINOS mitigations:** MI-10 AI Model Version Pinning
-- **Gaps:** No fallback model, so a provider outage stops claims; availability is an accepted risk.
+- **Gaps:** No fallback model, so a provider outage stops claims; availability is an accepted risk. The served-model and region checks are tested against scripted responses only: no live run has exercised them yet, and the region check relies on the API reporting usage.inference_geo. No shipped agent pins a region (each uses the workspace default), so data residency is a mechanism here, not a setting. Whether a model ID is a dated snapshot or an alias isn't checked. A refused call's cost is priced at the approved model's rates, not the model that served it.
 
 ### HM-03
 

@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable, Iterator
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -40,6 +41,15 @@ NON_MANIFEST_FILES = frozenset(
         ROLLOUT_FILENAME,
     }
 )
+
+
+# How hard the model thinks before answering (output_config.effort), and where it runs. Pinned on
+# the hall pass, not left to the model's default, which a model release can change (HM-02).
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+# Adaptive thinking only: the model decides when and how much to think, within its effort.
+Thinking = Literal["adaptive"]
+# "us" keeps inference in the US at a 1.1x price; "global" lets Anthropic route it anywhere.
+InferenceGeo = Literal["us", "global"]
 
 
 class RiskTier(StrEnum):
@@ -77,6 +87,16 @@ class AgentManifest(BaseModel):
     risk_tier: RiskTier
     status: AgentStatus
     model: str = Field(min_length=1, description="Model ID the agent is approved to use.")
+    effort: Effort = Field(
+        description="Effort level sent on every call (output_config.effort). Pinned so a change "
+        "to the model's default can't change the agent unreviewed."
+    )
+    thinking: Thinking = Field(description="Thinking mode sent on every call.")
+    inference_geo: InferenceGeo | None = Field(
+        default=None,
+        description="Where inference must run. When set, every call pins it and a response "
+        "reporting another region is refused. Unset: the workspace's default region.",
+    )
     allowed_tools: tuple[str, ...] = Field(
         default=(), description="MCP tools the agent may call. Empty means none."
     )
@@ -91,6 +111,9 @@ class AgentManifest(BaseModel):
     economy_max_claim_usd: float | None = Field(
         default=None, gt=0, description="Largest total claimed that may use the economy model."
     )
+    economy_effort: Effort | None = Field(
+        default=None, description="Effort level the economy model runs at."
+    )
     may_delegate_to: tuple[str, ...] = Field(
         default=(),
         description="Agents this agent may hand work to, each under a narrower grant "
@@ -99,8 +122,11 @@ class AgentManifest(BaseModel):
 
     @model_validator(mode="after")
     def _economy_fields_together(self) -> AgentManifest:
-        if (self.economy_model is None) != (self.economy_max_claim_usd is None):
-            raise ValueError("economy_model and economy_max_claim_usd must be set together")
+        economy = (self.economy_model, self.economy_max_claim_usd, self.economy_effort)
+        if len({value is None for value in economy}) > 1:
+            raise ValueError(
+                "economy_model, economy_max_claim_usd and economy_effort must be set together"
+            )
         return self
 
     @model_validator(mode="after")

@@ -17,7 +17,7 @@ from hall_monitor.shared_models import AgentCall
 _REGISTRY_DIR = DEFAULT_REGISTRY_DIR
 
 
-def _approved_prices() -> tuple[dict[str, tuple[float, float]], float, float]:
+def _approved_prices() -> tuple[dict[str, tuple[float, float]], float, float, float]:
     """The price table from the approved registry/budgets.yaml (HM-34). If that file isn't the
     approved version, no model has a price, so every case's cost is unknown and the pipelines
     send it to a person (an unpriced cost stops the agentic loops, and is a failure on every
@@ -25,9 +25,14 @@ def _approved_prices() -> tuple[dict[str, tuple[float, float]], float, float]:
     try:
         prices = approved_budgets(_REGISTRY_DIR).prices
     except SpendRefused:
-        return {}, 1.25, 0.10
+        return {}, 1.25, 0.10, 1.1
     table = {m: (p.input, p.output) for m, p in prices.per_mtok_usd.items()}
-    return table, prices.cache_write_multiplier, prices.cache_read_multiplier
+    return (
+        table,
+        prices.cache_write_multiplier,
+        prices.cache_read_multiplier,
+        prices.us_inference_multiplier,
+    )
 
 
 def _source() -> tuple | None:
@@ -51,11 +56,13 @@ def _refresh() -> None:
     """Read the prices again when the budgets or approvals file has changed, so an approved
     price change reaches a long-running process (the forms, the panel) without a restart, and
     an unapproved edit unprices every model at once."""
-    global CACHE_WRITE_MULTIPLIER, CACHE_READ_MULTIPLIER, _SOURCE
+    global CACHE_WRITE_MULTIPLIER, CACHE_READ_MULTIPLIER, US_INFERENCE_MULTIPLIER, _SOURCE
     source = _source()
     if source is not None and source == _SOURCE:
         return
-    table, CACHE_WRITE_MULTIPLIER, CACHE_READ_MULTIPLIER = _approved_prices()
+    table, CACHE_WRITE_MULTIPLIER, CACHE_READ_MULTIPLIER, US_INFERENCE_MULTIPLIER = (
+        _approved_prices()
+    )
     PRICES_PER_MTOK.clear()
     PRICES_PER_MTOK.update(table)
     _SOURCE = source
@@ -66,6 +73,7 @@ def _refresh() -> None:
 # writing costs CACHE_WRITE_MULTIPLIER times the input price, reading CACHE_READ_MULTIPLIER.
 PRICES_PER_MTOK: dict[str, tuple[float, float]] = {}
 CACHE_WRITE_MULTIPLIER = CACHE_READ_MULTIPLIER = 0.0
+US_INFERENCE_MULTIPLIER = 1.0  # US-only inference (a pinned inference_geo of "us")
 _SOURCE: tuple | None = None
 _refresh()
 
@@ -86,9 +94,11 @@ def _cost(
     output_tokens: int,
     cache_creation_input_tokens: int = 0,
     cache_read_input_tokens: int = 0,
+    inference_geo: str | None = None,
 ) -> float:
     """input_tokens counts only uncached input; cached reads and writes are priced separately.
-    Uses the prices as last read; the public functions below refresh them first."""
+    A call pinned to US-only inference costs US_INFERENCE_MULTIPLIER times as much. Uses the
+    prices as last read; the public functions below refresh them first."""
     input_price, output_price = _price(model)
     cents = (
         input_tokens * input_price
@@ -96,6 +106,8 @@ def _cost(
         + cache_read_input_tokens * input_price * CACHE_READ_MULTIPLIER
         + output_tokens * output_price
     )
+    if inference_geo == "us":
+        cents *= US_INFERENCE_MULTIPLIER
     return cents / 1_000_000
 
 
@@ -106,6 +118,7 @@ def _of(call: AgentCall) -> float:
         call.output_tokens,
         call.cache_creation_input_tokens,
         call.cache_read_input_tokens,
+        call.inference_geo,
     )
 
 
@@ -120,10 +133,16 @@ def usage_cost(
     output_tokens: int,
     cache_creation_input_tokens: int = 0,
     cache_read_input_tokens: int = 0,
+    inference_geo: str | None = None,
 ) -> float:
     _refresh()
     return _cost(
-        model, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens
+        model,
+        input_tokens,
+        output_tokens,
+        cache_creation_input_tokens,
+        cache_read_input_tokens,
+        inference_geo,
     )
 
 

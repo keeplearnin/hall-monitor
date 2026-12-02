@@ -379,6 +379,7 @@ def test_a_stop_during_an_agents_tool_rounds_halts_its_next_model_request(regist
         if len(calls) == 1:
             _stop(registry_dir, agent="coverage_check")  # the owner stops it mid-claim
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="tool_use",
             content=[
                 SimpleNamespace(
@@ -538,10 +539,11 @@ def test_code_the_kill_switch_relies_on_has_a_code_owner():
     assert owners_of("registry/stops.yaml") == []
 
 
-def _tool_round(request_id):
+def _tool_round(request_id, model):
     from types import SimpleNamespace
 
     return SimpleNamespace(
+        model=model,
         stop_reason="tool_use",
         content=[
             SimpleNamespace(
@@ -577,7 +579,7 @@ def test_rounds_already_sent_stay_in_the_record_when_an_agent_is_interrupted(
             if len(rounds) == 1:
                 if interruption == "stop":
                     _stop(registry_dir, agent="coverage_check")
-                return _tool_round("req_coverage_round1")
+                return _tool_round("req_coverage_round1", kwargs["model"])
             request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
             raise anthropic.APIConnectionError(request=request)
         return answer(**kwargs)

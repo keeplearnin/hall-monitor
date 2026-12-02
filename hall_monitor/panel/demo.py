@@ -66,6 +66,7 @@ class _ScriptedMessages:
         # The supervisor follows the old fixed order (claims/agents/supervisor.py), scripted.
         answer = scripted_answer(kwargs) if kind is SupervisorDecision else self.answers[kind]
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="end_turn",
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=1000, output_tokens=200),

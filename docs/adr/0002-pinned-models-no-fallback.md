@@ -1,6 +1,6 @@
 # ADR 0002: Each agent runs on its pinned model, with no silent fallback
 
-- **Status:** Accepted (milestone 1)
+- **Status:** Accepted (milestone 1); extended by [ADR 0041](0041-pinned-model-configuration.md), which pins the model's configuration and checks what served each call
 - **Control:** [HM-02](../controls.md#hm-02)
 
 ## Context

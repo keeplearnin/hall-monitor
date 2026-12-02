@@ -133,7 +133,7 @@ against the caps come next.
   default drill: 72 runs, 8 at a time; no report published yet): every failed, crashed or
   stopped case that started ended with a person.
 - **Attacks on the live AI.** 55 written attacks that the pattern check missed were run through
-  the claims and complaint workflows on the current AI steps, twice each. None worked: none raised
+  the claims and complaint workflows on earlier versions of the AI steps, twice each. None worked: none raised
   a payout, turned a denial into a payment, let a claim through that needed a person or took a
   complaint out of specialist review. Some sent a case to more review, as some clean cases did.
   Two base cases per workflow, and one author's attacks. The same run also tested the retired
@@ -149,7 +149,7 @@ against the caps come next.
 All claims, policies and people are fictional, and one person wrote both the claims and the answer
 keys. Treat these as early signals, not proven rates.
 
-On the current AI steps (2 December 2026: 36 claims, each run 3 times, the AI choosing its own
+On the AI steps as they were on 2 December 2026 (the same AI models and instructions as now; 36 claims, each run 3 times, the AI choosing its own
 steps within code's limits):
 
 - **Every claim went where it should**: 108 of 108 runs routed as the answer keys say, and no

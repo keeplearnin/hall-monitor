@@ -156,6 +156,8 @@ def _manifest(**changes) -> AgentManifest:
         "risk_tier": "low",
         "status": "active",
         "model": "claude-haiku-5-5",
+        "effort": "medium",
+        "thinking": "adaptive",
     }
     return AgentManifest(**(fields | changes))
 

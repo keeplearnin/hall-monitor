@@ -40,6 +40,7 @@ system is built the way it is, and each links to the code and the control it sup
 | [0038](0038-register-tiers-for-a-first-deployment.md) | The register is tiered for a first deployment: day one, before go-live, when triggered | HM-01, HM-03, HM-04, HM-05, HM-06, HM-08, HM-09, HM-10, HM-17, HM-19 |
 | [0039](0039-shadow-assist-auto-rollout.md) | Claims roll out in stages: shadow (blind), assist, auto, with an agreement report | HM-39, HM-04, HM-05 |
 | [0040](0040-signed-approvals.md) | Approvals are signed by the owner and a risk approver, under a pinned governance root | HM-01, HM-05, HM-19, HM-34, HM-39 |
+| [0041](0041-pinned-model-configuration.md) | The hall pass pins the model's effort, thinking and region, and every response is checked against it | HM-02 |
 
 ## Retired
 

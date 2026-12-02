@@ -203,10 +203,18 @@ class _ClaimsToBeThePipeline:
                 input={"policy_number": OTHER, "actor": "pipeline", "scope_policy": None},
             )
             return SimpleNamespace(
-                stop_reason="tool_use", content=[block], parsed_output=None, usage=usage
+                model=kwargs["model"],
+                stop_reason="tool_use",
+                content=[block],
+                parsed_output=None,
+                usage=usage,
             )
         return SimpleNamespace(
-            stop_reason="end_turn", content=[], parsed_output=self.final, usage=usage
+            model=kwargs["model"],
+            stop_reason="end_turn",
+            content=[],
+            parsed_output=self.final,
+            usage=usage,
         )
 
 
@@ -294,6 +302,7 @@ class _RiskAgentReadsHistory(FakeMessages):
                 input={"policy_number": POLICY_18},
             )
             return SimpleNamespace(
+                model=kwargs["model"],
                 stop_reason="tool_use",
                 content=[block],
                 parsed_output=None,

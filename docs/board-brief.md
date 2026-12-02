@@ -47,8 +47,8 @@ each design choice are in the [decision records](adr/README.md).
 
 - **Fictional data, one author.** The same person wrote the claims and the answer keys. The
   numbers are early signals, not rates to rely on.
-- **Accuracy is measured on synthetic claims only.** On the current claims AI steps, 36
-  fictional claims run 3 times each routed correctly every time, with 99.7% of facts and every
+- **Accuracy is measured on synthetic claims only.** On the claims AI steps as they
+  were on 2 December (the same AI models and instructions as now), 36 fictional claims run 3 times each routed correctly every time, with 99.7% of facts and every
   coverage decision right (2 December 2026). One person wrote both the claims and the answers,
   and no real claim has been scored. The complaint desk's AI steps have no accuracy run yet.
 - **Recent controls untested live.** The privacy, attack and fairness defences pass automated

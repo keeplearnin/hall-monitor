@@ -7,7 +7,7 @@
 stale_results: warn
 
 checks:
-  - name: Pipeline baseline (36 claims, current agents, agentic path)
+  - name: Pipeline baseline (36 claims, agentic path)
     results: evals/results/live-baseline/results.json
     required: true
     min:

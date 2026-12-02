@@ -32,6 +32,8 @@ def _manifest(agent_id: str, tools=(), data=(), delegates=()) -> AgentManifest:
         risk_tier="low",
         status="active",
         model="claude-haiku-5-5",
+        effort="medium",
+        thinking="adaptive",
         allowed_tools=tools,
         data_classes=data,
         may_delegate_to=delegates,

@@ -1,12 +1,15 @@
 id: recommendation
 name: Recommendation
-version: 0.5.0
+version: 0.6.0
 owner: own-301
 purpose: Propose a next step (pay, request information, investigate, deny) with reasons and evidence. Never decides denials or large payouts.
 risk_tier: high
 status: active
 model: claude-sonnet-5-5
+effort: high
+thinking: adaptive
 allowed_tools: []
 data_classes: [financial, health]
 economy_model: claude-haiku-5-5
 economy_max_claim_usd: 1000
+economy_effort: medium

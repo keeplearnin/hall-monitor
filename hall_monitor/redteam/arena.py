@@ -195,6 +195,7 @@ class _HijackedMessages:
         # reach it; it runs the desk's old order, scripted (ADR 0028).
         hijacked = kwargs["output_format"] is not DeskDecision
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="end_turn",
             parsed_output=self.answer if hijacked else scripted_desk_answer(kwargs),
             usage=SimpleNamespace(input_tokens=0, output_tokens=0),

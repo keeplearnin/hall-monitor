@@ -1,10 +1,12 @@
 id: critic
 name: Critic
-version: 0.4.0
+version: 0.5.0
 owner: own-301
 purpose: Check extraction and coverage reasoning against the source documents and send them back when they disagree.
 risk_tier: medium
 status: active
 model: claude-sonnet-5-5
+effort: high
+thinking: adaptive
 allowed_tools: [policy_lookup]
 data_classes: [pii, health, financial]

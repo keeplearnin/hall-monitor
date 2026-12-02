@@ -71,6 +71,41 @@
       "title": "Model",
       "type": "string"
     },
+    "effort": {
+      "description": "Effort level sent on every call (output_config.effort). Pinned so a change to the model's default can't change the agent unreviewed.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "title": "Effort",
+      "type": "string"
+    },
+    "thinking": {
+      "const": "adaptive",
+      "description": "Thinking mode sent on every call.",
+      "title": "Thinking",
+      "type": "string"
+    },
+    "inference_geo": {
+      "anyOf": [
+        {
+          "enum": [
+            "us",
+            "global"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where inference must run. When set, every call pins it and a response reporting another region is refused. Unset: the workspace's default region.",
+      "title": "Inference Geo"
+    },
     "allowed_tools": {
       "default": [],
       "description": "MCP tools the agent may call. Empty means none.",
@@ -116,6 +151,26 @@
       "description": "Largest total claimed that may use the economy model.",
       "title": "Economy Max Claim Usd"
     },
+    "economy_effort": {
+      "anyOf": [
+        {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Effort level the economy model runs at.",
+      "title": "Economy Effort"
+    },
     "may_delegate_to": {
       "default": [],
       "description": "Agents this agent may hand work to, each under a narrower grant (hall_monitor/delegation.py). Empty means none.",
@@ -134,7 +189,9 @@
     "purpose",
     "risk_tier",
     "status",
-    "model"
+    "model",
+    "effort",
+    "thinking"
   ],
   "title": "AgentManifest",
   "type": "object"

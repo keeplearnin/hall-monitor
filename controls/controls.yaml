@@ -120,25 +120,46 @@ controls:
       field that nothing reads at run time.
 
   - id: HM-02
-    name: Pinned models, no silent fallback
+    name: Pinned models and configuration, no silent fallback
     tier: day_one
     part_of: HM-01
     what: >-
-      Each call uses the model its approved manifest names. A refusal or outage never switches to
-      another model; the claim stops and goes to a person.
+      Each call uses the model its approved manifest names, at the effort level and thinking mode
+      the manifest pins (effort is pinned at each model's current default, so pinning it changed
+      no behaviour) and, where a manifest pins one, in its inference region (US-only inference is
+      priced at its 1.1x premium). The response must name the model that served it, and it must
+      be the approved one; a pinned region must be the one the API reports. Otherwise the call is
+      refused before its output or tool calls are used, and the claim goes to a person. No
+      request asks for a server-side fallback model, and a refusal or outage never switches to
+      another model.
     status: built
     code:
       - hall_monitor/agents/base.py::run_agent
+      - hall_monitor/registry.py::AgentManifest
+      - hall_monitor/gateway/cost.py::usage_cost
     tests:
       - tests/test_pipeline.py::test_every_call_records_what_ran
       - tests/test_pipeline.py::test_api_error_stops_the_claim
       - tests/test_cost_routing.py::test_routing_is_off_by_default
+      - tests/test_model_config.py::test_every_call_sends_the_pinned_effort_and_thinking
+      - tests/test_model_config.py::test_a_response_from_another_model_is_refused
+      - tests/test_model_config.py::test_a_response_from_outside_the_pinned_region_is_refused
+      - tests/test_model_config.py::test_a_wrong_model_s_tool_calls_never_run
+      - tests/test_model_config.py::test_a_claim_served_by_another_model_goes_to_a_person
+      - tests/test_model_config.py::test_no_code_asks_for_a_fallback_model
     evidence: []
     nist: [MANAGE 3.1]
     finos:
       risks: [RI-05]
       mitigations: [MI-10]
-    gaps: No fallback model, so a provider outage stops claims; availability is an accepted risk.
+    gaps: >-
+      No fallback model, so a provider outage stops claims; availability is an accepted risk. The
+      served-model and region checks are tested against scripted responses only: no live run has
+      exercised them yet, and the region check relies on the API reporting usage.inference_geo.
+      No shipped agent pins a region (each uses the workspace default), so data residency is a
+      mechanism here, not a setting. Whether a model ID is a dated snapshot or an alias isn't
+      checked. A refused call's cost is priced at the approved model's rates, not the model that
+      served it.
 
   - id: HM-03
     name: Tool gateway with allow-list and claim scope
