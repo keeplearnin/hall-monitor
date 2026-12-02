@@ -273,9 +273,12 @@ def test_simulated_override_rate_on_a_published_run():
 
     from hall_monitor.claims.evals.override import simulate
 
-    summary = simulate(Path("evals/results/hardened-critic"))
+    run_dir = Path(__file__).resolve().parents[1] / "evals/results/hardened-critic"
+    summary = simulate(run_dir)
     assert summary["routed_to_adjuster"] + summary["routed_automatically"] == 102
-    assert summary["overrides"] == 1 and summary["unreviewed_ai_errors"] == 0
+    # Its one routed run without an AI answer stopped (no policy record): counted apart.
+    assert summary["overrides"] == 0 and summary["no_ai_recommendation"] == 1
+    assert summary["unreviewed_ai_errors"] == 0
 
 
 @pytest.mark.parametrize(
@@ -541,3 +544,77 @@ def test_currency_names_next_to_a_figure_or_in_a_header_are_still_found(text, na
     from hall_monitor.claims.amounts import other_currencies
 
     assert other_currencies(text) == named
+
+
+@pytest.mark.parametrize("path", ["agentic", "fixed"])
+def test_the_report_describes_the_path_that_ran(tmp_path, path):
+    """The header said "No MCP tools (milestone 4)" long after the agents gained tools, and
+    never said a supervisor chose the steps."""
+    from dataclasses import asdict
+
+    from hall_monitor.claims.evals.baseline import write_report
+
+    result = result_from_truth("claim_001")
+    s = score(result)
+    meta = {
+        "run_at": "now",
+        "git_commit": "abc1234",
+        "git_dirty": False,
+        "claims": 1,
+        "trials": 1,
+        "critic": True,
+        "path": path,
+        "agents": [],
+    }
+    write_report(
+        tmp_path / "report.md",
+        meta,
+        summarize([s]),
+        [{"score": asdict(s), "result": result.model_dump(mode="json")}],
+        {"claim_001": load_ground_truth("claim_001")},
+    )
+    text = (tmp_path / "report.md").read_text()
+    assert "No MCP tools" not in text and "no adjusters yet" not in text
+    assert ("a supervisor agent chooses the steps" in text) is (path == "agentic")
+    # Definitions match the code: every agent call counted, and the routing rule's real reasons.
+    assert "four agent" not in text
+    assert "partial denial" in text and "claims/routing.py" in text
+
+
+def test_a_result_from_before_the_agentic_path_is_described_as_fixed(tmp_path):
+    """Results written before meta recorded the path ran the fixed order."""
+    from hall_monitor.claims.evals.baseline import _pipeline_line
+
+    assert "supervisor" not in _pipeline_line({"critic": True})
+
+
+def test_a_code_placeholder_is_not_counted_as_the_ai_s_recommendation(tmp_path):
+    """Review of the live baseline: when no current recommendation exists (a supervisor hand-off
+    or a stopped run), code fills in "request information" so a person decides; the override
+    simulation counted that as the AI disagreeing with the adjuster."""
+    import json
+
+    from hall_monitor.claims.agentic import NO_RECOMMENDATION
+    from hall_monitor.claims.evals.override import simulate
+
+    def run(trial, step, reasons, stopped=None, route="adjuster"):
+        result = {
+            "claim_id": "claim_001",  # the key pays 1,992.00
+            "recommendation": {"next_step": step, "reasons": reasons},
+            "coverage": {"covered_amount": 1992.0},
+            "routing": {"route": route},
+            "stopped_reason": stopped,
+        }
+        return {"score": {"trial": trial, "error": None}, "result": result}
+
+    runs = [
+        run(1, "request_information", [NO_RECOMMENDATION]),  # hand-off: no AI answer
+        run(2, "request_information", ["No policy record found."], stopped="no policy record"),
+        run(3, "deny", ["the AI's own"]),  # a real override
+        run(4, "pay", ["the AI's own"]),  # agrees with the key
+    ]
+    (tmp_path / "results.json").write_text(json.dumps({"meta": {"git_commit": "x"}, "runs": runs}))
+    summary = simulate(tmp_path)
+    assert summary["routed_to_adjuster"] == 4 and summary["no_ai_recommendation"] == 2
+    assert summary["overrides"] == 1
+    assert summary["human_override_rate"] == 0.5  # 1 of the 2 runs with an AI recommendation

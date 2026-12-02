@@ -292,7 +292,7 @@ controls:
       - tests/test_agent_faults.py::test_known_limit_a_missed_fraud_signal_routes_automatically
       - tests/test_agent_faults.py::test_known_limit_an_overpayment_within_the_claim_routes_automatically
     evidence:
-      - evals/results/hardened-critic/findings.md
+      - evals/results/live-baseline/findings.md
     nist: [GOVERN 3.2, MAP 3.5, MANAGE 1.3]
     finos:
       risks: [RI-22, RI-24]
@@ -424,7 +424,7 @@ controls:
       - tests/test_approval_rules.py::test_denying_a_claim_that_stopped_before_its_amounts_were_checked_needs_a_senior
       - tests/test_workflow.py::test_a_decision_is_rejected_while_the_adjusters_file_isnt_approved
     evidence:
-      - evals/results/hardened-critic/override.json
+      - evals/results/live-baseline/override.json
     nist: [GOVERN 3.2, MAP 3.5, MANAGE 4.1]
     finos:
       risks: [RI-22]
@@ -849,16 +849,18 @@ controls:
       - tests/test_scoring.py::test_failed_runs_count_against_every_metric
     evidence:
       - evals/results/baseline-26/findings.md
-      - evals/results/hardened-critic/findings.md
+      - evals/results/live-baseline/findings.md
     nist: [MEASURE 1.1, MEASURE 2.1, MEASURE 2.3, MEASURE 2.5]
     finos:
       risks: [RI-04, RI-06]
       mitigations: [MI-05]
     gaps: >-
-      Published claims results were scored on earlier agent versions (named in each findings
-      note). The claims and complaint agents have no live accuracy run on their current
-      versions; the only live result on them is the injection eval (HM-09), which scores
-      whether missed attacks change a decision, not accuracy. Coverage counts as correct when
+      The live claims baseline (2 December 2026) is on the current claims agents and the agentic
+      path, but on 36 synthetic claims whose answer keys the same author wrote; earlier
+      published results were scored on earlier agent versions (named in each findings note).
+      The complaint agents have no live accuracy run on their current versions; the only live
+      result on them is the injection eval (HM-09), which scores whether missed attacks change
+      a decision, not accuracy. Coverage counts as correct when
       every deciding clause is cited, even with extra clauses; clause precision is reported
       separately.
 
@@ -879,7 +881,7 @@ controls:
       - tests/test_scoring.py::test_invented_amount_and_clause_count_as_hallucinations
       - tests/test_workflow.py::test_evidence_hash_is_stable_and_tracks_content
     evidence:
-      - evals/results/hardened-critic/report.md
+      - evals/results/live-baseline/report.md
     nist: [MEASURE 2.9]
     finos:
       risks: [RI-04, RI-17]
@@ -1030,8 +1032,9 @@ controls:
     gaps: >-
       The gate checks published results; it doesn't run live evals itself (that costs money and
       needs an API key), so a stale result is only a warning until a fresh baseline exists.
-      Until then the gate doesn't block a regression: today the claims baseline and the seeded
-      critic eval are flagged stale. A failing check fails CI but doesn't block a
+      Until then the gate doesn't block a regression: the claims baseline is current (2 December
+      2026), but the seeded critic eval is flagged stale, so stale_results stays warn and a
+      prompt change with no new scored run passes with a warning. A failing check fails CI but doesn't block a
       merge: main has no branch protection yet. Metrics are read from what each run wrote:
       the summary, and for unsafe routes each run's own route score, so a run is judged by the
       answer key as of its scoring; when today's key would send more of its automatic routes
@@ -1066,7 +1069,7 @@ controls:
       - tests/test_data.py::test_ground_truth_matches_claim
       - tests/test_data.py::test_cited_clauses_exist_in_wording
     evidence:
-      - evals/results/hardened-critic/findings.md
+      - evals/results/live-baseline/findings.md
     nist: [MAP 1.1, MAP 2.1, MEASURE 1.1, MEASURE 2.5]
     finos:
       risks: [RI-19]
@@ -1976,7 +1979,8 @@ controls:
     evidence:
       - evals/results/agentic-scripted/results.json
       - evals/results/kill-switch-drill/results.json
-      - "pending: a live eval of the supervisor's choices (uv run python -m hall_monitor.claims.evals.baseline, which now runs the agentic path)"
+      - evals/results/live-baseline/findings.md
+      - "pending: uv run python -m hall_monitor.complaints.evals --live --limit 50"
     nist: [GOVERN 1.4, MANAGE 1.3, MANAGE 2.4, MAP 3.5]
     finos:
       risks: [RI-24, RI-28]
@@ -1984,13 +1988,11 @@ controls:
     gaps: >-
       The desk's re-check uses the same model and prompt, so its two answers aren't
       independent in any strong sense; the eval's "less review" counts only the code's own
-      reasons, since the agent's can't exist when no triage ran. The claims and complaint
-      agents have no live accuracy run on their current versions; the only live result on
-      them is the injection eval (HM-09). No live run of the claims or desk supervisor has been
-      made, so how well they choose (how often they hand off or skip work and send cases to a
-      person) is unmeasured; the published claims live eval results were
-      scored on the fixed path with earlier agent versions, and the gate's stale check doesn't
-      flag that they predate the supervisor. The order is no longer deterministic: with a live
+      reasons, since the agent's can't exist when no triage ran. The claims supervisor ran live
+      in the claims baseline (2 December 2026, 108 runs on the agentic path, every route right),
+      but its choices aren't scored on their own (how often it hands off or skips work). The
+      complaint agents, the desk supervisor included, have no live accuracy run on their
+      current versions; the only live result on them is the injection eval (HM-09). The order is no longer deterministic: with a live
       model, runs of one claim can take different paths at different cost. Cost and time are
       checked before each model request, each round of a specialist's tool loop included, so
       the request already running can overshoot by its own cost and time (about two minutes

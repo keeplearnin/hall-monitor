@@ -106,9 +106,9 @@ that read the text, and code checks them). Software checks every choice, stops a
 runs over its budget or whose AI has been stopped, and alone decides where the case goes. The
 supervisor can add review, never remove it: in offline tests with hostile and broken supervisors
 on every test case, no claim went through automatically that the fixed order sent to a person,
-and no complaint got less review. **Neither supervisor has had a live accuracy run**: how often
-they hand work to people, and what they cost, is unmeasured. They ran on the live AI only in the
-attack test below.
+and no complaint got less review. **The claims supervisor has run live** on synthetic claims (every claim routed correctly), but
+how often it hands work to people isn't measured on its own, and **the complaint desk's hasn't
+run live** for accuracy. Before that, both ran on the live AI only in the attack test below.
 
 ## Approved spending limits
 
@@ -141,34 +141,37 @@ against the caps come next.
   taken out when leave was retired.
 - **The stop button.** In simulated trials on both examples, an AI stopped by its owner made no
   further call, and nothing went through without review.
-- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 13 pass, 19
-  partial and 12 gaps, each linked to its evidence ([readiness checklist](readiness-checklist.md)).
+- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 13 pass, 20
+  partial and 11 gaps, each linked to its evidence ([readiness checklist](readiness-checklist.md)).
 
 ## What we've measured
 
 All claims, policies and people are fictional, and one person wrote both the claims and the answer
 keys. Treat these as early signals, not proven rates.
 
-- **No claim that needed a person went through automatically** in 204 test runs on 34 claims,
-  under the routing rule then (earlier AI versions; partial payments, now a person's, were
-  automatic then).
-- **98% of coverage decisions were right**: amount, outcome and every deciding policy rule cited
-  (about a quarter of the rules cited were extra).
-- **The double-check caught 84 of 84 deliberately planted mistakes**, with 1 false alarm in 34
-  clean claims. It costs about 1.5 cents a claim.
+On the current AI steps (2 December 2026: 36 claims, each run 3 times, the AI choosing its own
+steps within code's limits):
+
+- **Every claim went where it should**: 108 of 108 runs routed as the answer keys say, and no
+  claim that needed a person went through automatically. Only small, clean claims paid in full
+  were decided automatically (6 of the 36).
+- **Every coverage decision was right**: outcome, amount and every deciding policy rule cited,
+  though the AI now cites about twice as many rules as decide the outcome.
+- **99.7% of extracted facts were right**; the three misses were all an empty incident location,
+  which doesn't affect the payout.
 - **No invented facts** in what the AI extracted and cited: every value and policy rule traced
   back to a source. Its written reasoning isn't checked this way.
-- **About 4 cents and 21 seconds of AI time per claim.**
-- **An adjuster would have overridden the AI on about 2% of the claims sent to them** (simulated).
+- **About 3 cents and 32 seconds of AI time per claim**, $3.66 for the whole run.
+- **A simulated adjuster deciding as the answer key does would have overridden none of the AI's
+  recommendations** on the 89 runs sent to a person that had one (one more had no recommendation,
+  so a person decided from scratch).
+- **The double-check caught 84 of 84 deliberately planted mistakes**, with 1 false alarm in 34
+  clean claims, on an earlier version of it.
 
-These claims numbers come from runs on earlier versions of every claims AI step, before
-milestones 4 to 8 (3 November 2026). No live accuracy result exists on the current versions; the
-only live run on them is the attack test above. The approved data channel, the approval
-gate, the tamper-evident record, the privacy and attack defences, the signed decisions, the kill
-switch and the tax ID and bank number removal have passed their tests, but haven't yet been
-scored in a full live run. Neither have the new attack and fairness tests. The routing rule is
-stricter than when the numbers were scored: it now also checks the claim against the policy
-record and the claimed amounts against the documents.
+Earlier runs (3 November 2026, earlier AI versions and a looser routing rule) gave similar
+results on 34 claims: none of 204 runs that needed a person went through automatically. The
+complaint desk's AI steps have no accuracy run yet; their only live run is the attack test above.
+New attack and fairness tests haven't been run live either.
 
 What went wrong along the way is published too. One example: an early version said "capped at
 $3,000" and then paid $3,640. The double-check now exists to catch exactly that, and in tests it

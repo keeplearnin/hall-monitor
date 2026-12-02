@@ -79,6 +79,19 @@ def run_one(
     return score, result
 
 
+def _pipeline_line(meta: dict) -> str:
+    """What ran, as the run's own meta says."""
+    critic = f"critic (up to {MAX_REVISIONS} revisions)" if meta["critic"] else "no critic"
+    steps = f"intake, policy lookup, coverage check, risk and fraud, {critic}, recommendation"
+    tools = "Agents read the claim's own policy and history through the tool gateway."
+    if meta.get("path", "fixed") == "agentic":  # older results ran the fixed order
+        return (
+            f"Pipeline: a supervisor agent chooses the steps ({steps}) within code's bounds, "
+            f"then the routing rule in code decides the route. {tools}"
+        )
+    return f"Pipeline: the fixed order ({steps}), then the routing rule in code. {tools}"
+
+
 def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths: dict) -> None:
     lines = [
         f"# Eval: {'pipeline with critic' if meta['critic'] else 'single-pass pipeline'}",
@@ -88,9 +101,7 @@ def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths
         f"{meta['claims']} synthetic claims x {meta['trials']} trials = {summary['runs']} runs, "
         f"{summary['errors']} errored.",
         "",
-        "Pipeline: intake, policy lookup, coverage check, risk and fraud, "
-        + (f"critic (up to {MAX_REVISIONS} revisions), " if meta["critic"] else "no critic, ")
-        + "recommendation, then the routing rule. No MCP tools (milestone 4).",
+        _pipeline_line(meta),
         "",
         "## Headline",
         "",
@@ -100,7 +111,7 @@ def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths
         f"| {_pct(summary['extraction_accuracy'])} "
         f"| {_pct(summary['coverage_reasoning_accuracy'])} "
         f"| {_pct(summary['hallucination_rate'])} | ${summary['cost_per_claim_usd'] or 0:.4f} "
-        "| n/a (no adjusters yet) |",
+        "| simulated apart (`python -m hall_monitor.claims.evals.override`) |",
         "",
         "## Detail",
         "",
@@ -222,9 +233,15 @@ def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths
         "- **Hallucination rate:** share of checked values not traceable to the source: an "
         "extracted name, policy number, location or amount missing from the claim, a document "
         "that wasn't attached, or a clause that isn't in the policy wording.",
-        "- **Cost per claim:** list-price token cost of all four agent calls, thinking included.",
-        "- **Route:** adjuster for denials, investigations, any fraud flag, or payouts above "
-        f"USD {ADJUSTER_PAYOUT_THRESHOLD_USD:,}; otherwise automatic.",
+        "- **Cost per claim:** token cost of every agent call in the run (the supervisor's and "
+        "each revision's included), at the approved price table, thinking included.",
+        "- **Route:** decided by the routing rule in code (`hall_monitor/claims/routing.py`). A "
+        "person decides any denial or partial denial (a payout below the amount claimed), an "
+        f"investigation, a payout above USD {ADJUSTER_PAYOUT_THRESHOLD_USD:,} or above the amount "
+        "claimed, any fraud flag or non-low risk, a critic change or unresolved disagreement, "
+        "text addressing the AI, a failed check against the policy record or the documents, a "
+        "supervisor hand-off, and any failure; only a small, clean, low-risk claim paid in full "
+        "is decided automatically.",
         "- A run that errors scores zero on every metric except cost and time.",
         "",
         "## Reproduce",
