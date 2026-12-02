@@ -68,7 +68,10 @@ ROOT_PUBLIC_KEY = "JEh/5hYDiOOShRNCOlRRCDCOoaMVlBQTatkak1EvHHo="
 # {"claims": "shadow"}; a test checks the two agree). Approving it needs the owner alone.
 SHADOW_ROLLOUT_DIGEST = hashlib.sha256(b'{"claims":"shadow"}').hexdigest()
 
-KINDS = ("budgets", "adjusters", "rollout")
+KINDS = ("budgets", "adjusters", "rollout", "shadow_agreement")
+# Approvals a registry may leave out: a shadow agreement exists only once a shadow run has been
+# measured (claims/rollout.py).
+OPTIONAL_KINDS = frozenset({"shadow_agreement"})
 UNKNOWN_OWNER = "<owner unknown>"
 _AGENT_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -297,6 +300,9 @@ class _Context:
             # Anything else loosens the rollout and needs the second line too (review 56).
             shadow = kind == "rollout" and entry.get("digest") == SHADOW_ROLLOUT_DIGEST
             return {self.claims_owner()}, not shadow
+        if kind == "shadow_agreement":
+            # The evidence that lets claims run automatically: the second line signs it too.
+            return {self.claims_owner()}, True
         raise ValueError(f"unknown approval kind {kind!r}")
 
     # Checking signatures ------------------------------------------------------------------------
@@ -472,6 +478,8 @@ def problems(registry_dir: Path) -> list[str]:
                 found.append(f"agent {agent}: cleared stop {stop} isn't signed by its owner")
     for kind in KINDS:
         entry = ctx.approvals.get(kind)
+        if entry is None and kind in OPTIONAL_KINDS:
+            continue
         why = "no approval" if not isinstance(entry, dict) else ctx.why_not(kind, kind, entry)
         if why:
             found.append(f"{kind}: {why}")

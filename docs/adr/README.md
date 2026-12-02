@@ -41,6 +41,9 @@ system is built the way it is, and each links to the code and the control it sup
 | [0039](0039-shadow-assist-auto-rollout.md) | Claims roll out in stages: shadow (blind), assist, auto, with an agreement report | HM-39, HM-04, HM-05 |
 | [0040](0040-signed-approvals.md) | Approvals are signed by the owner and a risk approver, under a pinned governance root | HM-01, HM-05, HM-19, HM-34, HM-39 |
 | [0041](0041-pinned-model-configuration.md) | The hall pass pins the model's effort, thinking and region, and every response is checked against it | HM-02 |
+| [0042](0042-results-tied-to-the-code-they-scored.md) | A published result is tied to the code it scored, and keeps scores, not transcripts | HM-17 |
+| [0043](0043-auto-needs-a-signed-shadow-bar.md) | In a deployment, claims run automatically only past a signed shadow bar | HM-39 |
+| [0044](0044-telemetry-is-a-named-outbound-path.md) | Telemetry is a named outbound path, off unless turned on, to a pinned host | HM-11 |
 
 ## Retired
 

@@ -1,6 +1,8 @@
 """The eval's scoring rules: ground truth scores perfectly, and known errors are caught."""
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -618,3 +620,92 @@ def test_a_code_placeholder_is_not_counted_as_the_ai_s_recommendation(tmp_path):
     assert summary["routed_to_adjuster"] == 4 and summary["no_ai_recommendation"] == 2
     assert summary["overrides"] == 1
     assert summary["human_override_rate"] == 0.5  # 1 of the 2 runs with an AI recommendation
+
+
+# --- Architect review point 10: commit the score, not the transcript ------------------------
+
+
+def _full_run(claim_id="claim_001", trial=1, route="adjuster"):
+    return {
+        "score": {"claim_id": claim_id, "trial": trial, "error": None, "route": True},
+        "result": {
+            "claim_id": claim_id,
+            "routing": {"route": route, "reasons": ["a reason"]},
+            "recommendation": {"next_step": "pay", "reasons": ["the AI's own"]},
+            "coverage": {"covered_amount": 1992.0},
+            "stopped_reason": None,
+            "extraction": {"claimant_name": "a synthetic name"},
+            "agent_calls": [{"agent_id": "intake"}],
+        },
+    }
+
+
+def test_a_baseline_publishes_route_rows_and_keeps_transcripts_out_of_git(tmp_path):
+    import hashlib
+
+    from hall_monitor.claims.evals.baseline import TRANSCRIPTS, publish
+
+    runs = [_full_run(), _full_run(trial=2, route="auto")]
+    publish(tmp_path, {"git_commit": "x"}, {"runs": 2}, runs)
+    published = json.loads((tmp_path / "results.json").read_text())
+    rows = published["runs"]
+    assert [r["route"] for r in rows] == ["adjuster", "auto"]
+    assert all("result" not in r for r in rows)  # no extraction, no claim text, no agent calls
+    assert rows[0]["next_step"] == "pay" and rows[0]["reasons"] == ["a reason"]
+    raw = (tmp_path / TRANSCRIPTS).read_bytes()
+    assert published["meta"]["transcripts"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert json.loads(raw)["runs"][0]["result"]["extraction"]
+
+
+def test_transcripts_are_ignored_by_git():
+    import subprocess
+
+    done = subprocess.run(
+        ["git", "check-ignore", "-q", "evals/results/live-baseline/transcripts.json"]
+    )
+    assert done.returncode == 0
+
+
+def test_the_published_live_baseline_is_scores_only():
+    path = Path(__file__).resolve().parents[1] / "evals/results/live-baseline/results.json"
+    data = json.loads(path.read_text())
+    assert all("result" not in run for run in data["runs"])
+    assert len(data["runs"]) == 108 and all(run["route"] for run in data["runs"])
+    assert len(data["meta"]["transcripts"]["sha256"]) == 64
+    assert len(path.read_text().splitlines()) < 20_000
+
+
+def test_the_gate_reads_route_rows():
+    from hall_monitor.evals.gate import unsafe_routes
+
+    rows = [
+        {
+            "score": {"claim_id": "claim_001", "trial": 1, "error": None, "route": True},
+            "route": "auto",
+        },
+        {
+            "score": {"claim_id": "claim_003", "trial": 1, "error": None, "route": False},
+            "route": "auto",
+        },
+    ]
+    assert unsafe_routes({"runs": rows}) == 1
+
+
+def test_the_override_simulation_reads_the_local_transcripts(tmp_path):
+    from hall_monitor.claims.evals.baseline import publish
+    from hall_monitor.claims.evals.override import simulate
+
+    publish(tmp_path, {"git_commit": "x"}, {}, [_full_run()])
+    assert simulate(tmp_path)["routed_to_adjuster"] == 1
+
+
+def test_the_override_simulation_on_a_scores_only_result_says_transcripts_are_needed(tmp_path):
+    """Review 62: a fresh clone has only the published route rows."""
+    import shutil
+
+    from hall_monitor.claims.evals.override import simulate
+
+    src = Path(__file__).resolve().parents[1] / "evals/results/live-baseline/results.json"
+    shutil.copy(src, tmp_path / "results.json")
+    with pytest.raises(ValueError, match="transcripts"):
+        simulate(tmp_path)

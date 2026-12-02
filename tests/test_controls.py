@@ -227,6 +227,9 @@ def test_traces_never_capture_inputs_or_outputs(monkeypatch):
 
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk")
+    monkeypatch.setenv("HALL_MONITOR_TRACING", "1")
+    monkeypatch.delenv("LANGFUSE_HOST", raising=False)
+    monkeypatch.delenv("LANGFUSE_BASE_URL", raising=False)
     monkeypatch.setattr(langfuse, "observe", fake_observe)
 
     @tracing.observe(name="probe")
@@ -270,6 +273,9 @@ def test_an_exception_never_carries_its_text_into_a_trace(monkeypatch):
     client = SimpleNamespace(update_current_span=lambda **kw: marked.append(kw))
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk")
+    monkeypatch.setenv("HALL_MONITOR_TRACING", "1")
+    monkeypatch.delenv("LANGFUSE_HOST", raising=False)
+    monkeypatch.delenv("LANGFUSE_BASE_URL", raising=False)
     monkeypatch.setattr(langfuse, "observe", fake_observe)
     monkeypatch.setattr(langfuse, "get_client", lambda: client)
 

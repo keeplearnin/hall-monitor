@@ -24,13 +24,17 @@ No model is called.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-from hall_monitor.claims.rollout import RolloutMode
+import yaml
+
+from hall_monitor.claims.rollout import RolloutMode, measured_agents, routing_digest
 from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR
 
 MODES = (RolloutMode.SHADOW.value, RolloutMode.ASSIST.value)
 PAYOUT_TOLERANCE_USD = 0.005  # as the override rule counts a different payout (approval.py)
@@ -101,16 +105,45 @@ def agreement(audit: AuditLog) -> dict:
     return report
 
 
+def write_agreement(report: dict, path: Path, registry_dir: Path = DEFAULT_REGISTRY_DIR) -> None:
+    """Write the shadow run's figures as the agreement file a deployment's auto setting needs
+    (claims/rollout.py), with the agent versions and routing code it measured: those approved
+    and checked out when it is written, so write it before changing either. Approving it is a
+    separate, signed step."""
+    shadow = report["shadow"]
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
+    agreement = {
+        "report_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+        "decided": shadow["decided"],
+        "same_payout": shadow["same_payout"],
+        "would_auto": shadow["would_auto"],
+        "would_auto_changed": shadow["would_auto_changed"],
+        "agents": measured_agents(registry_dir),
+        "routing_sha256": routing_digest(),
+    }
+    header = (
+        "# A shadow run's agreement (claims/shadow_report.py). Approve it with\n"
+        "# `uv run python -m hall_monitor.approvals`: the claims owner and a risk approver sign.\n"
+    )
+    path.write_text(header + yaml.safe_dump(agreement, sort_keys=True))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m hall_monitor.claims.shadow_report")
     parser.add_argument("--audit-db", type=Path, default=DEFAULT_AUDIT_DB)
+    parser.add_argument(
+        "--agreement-out", type=Path, help="also write the shadow agreement file to approve"
+    )
     args = parser.parse_args(argv)
     if not args.audit_db.exists():
         print(f"no audit log at {args.audit_db}", file=sys.stderr)
         return 1
     audit = AuditLog(args.audit_db, read_only=True)
     try:
-        print(json.dumps(agreement(audit), indent=2))
+        report = agreement(audit)
+        print(json.dumps(report, indent=2))
+        if args.agreement_out is not None:
+            write_agreement(report, args.agreement_out)
     finally:
         audit.close()
     return 0

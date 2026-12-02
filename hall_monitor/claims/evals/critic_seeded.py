@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 
 from hall_monitor import tracing
 from hall_monitor.agents.base import ToolAccess, default_client
+from hall_monitor.budgets import SpendRefused
 from hall_monitor.claims.agents.critic import run_critic
 from hall_monitor.claims.data import (
     iter_claims,
@@ -44,6 +45,7 @@ from hall_monitor.claims.models import (
 from hall_monitor.evals.meta import run_meta
 from hall_monitor.gateway.cost import call_cost
 from hall_monitor.registry import Registry
+from hall_monitor.spend import SpendLedger, finish_case, start_case
 
 
 @dataclass
@@ -139,6 +141,15 @@ def run_case(case: Case, claim: ClaimSubmission, context: dict) -> CaseResult:
     result = CaseResult(
         case.claim_id, case.seed, case.expected_stage.value if case.expected_stage else None
     )
+    # The critic runs alone here, not inside a case, so the eval reserves a case budget itself:
+    # it is held to the claims caps like any live case (HM-34), and a refusal is an error.
+    try:
+        start = start_case(
+            "claims", f"critic-seeded:{case.claim_id}:{case.seed}", context.get("spend")
+        )
+    except SpendRefused as exc:
+        result.error = str(exc)
+        return result
     try:
         run = run_critic(
             claim,
@@ -152,9 +163,12 @@ def run_case(case: Case, claim: ClaimSubmission, context: dict) -> CaseResult:
             tools=ToolAccess(context["gateway"], scope_policy=case.extraction.policy_number),
         )
     except Exception as exc:  # a failed case is reported, not hidden
+        partial = getattr(exc, "partial_call", None) or getattr(exc, "call", None)
+        finish_case(context.get("spend"), start, call_cost(partial) if partial else None)
         result.error = f"{type(exc).__name__}: {exc}"
         return result
     result.cost_usd = call_cost(run.call)
+    finish_case(context.get("spend"), start, result.cost_usd)
     result.issues = [i.model_dump(mode="json") for i in run.output.issues]
     result.issue_stages = sorted({i.stage.value for i in run.output.issues})
     if case.expected_stage is None:
@@ -241,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         "gateway": claims_gateway(registry),
         "wording": load_policy_wording(),
         "client": default_client(),
+        "spend": SpendLedger(),
     }
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         results = list(pool.map(lambda c: run_case(c, claims[c.claim_id], context), cases))

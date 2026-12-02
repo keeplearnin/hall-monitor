@@ -1,6 +1,6 @@
 # ADR 0030: Cost governance: approved budgets and spending caps
 
-- **Status:** Accepted (slice 1: approved budgets, prices and caps)
+- **Status:** Accepted (slice 1: approved budgets, prices and caps); live evals held to the same ledger since 2 December 2026 (architect review point 8)
 - **Control:** [HM-34](../controls.md#hm-34)
 
 ## Context

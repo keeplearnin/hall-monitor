@@ -144,7 +144,8 @@ def render(registry: Registry, approvals: dict, owners: dict, results) -> str:
             f"- **Workflow:** {WORKFLOWS.get(m.id, 'unassigned')}",
             f"- **Owner:** {owner.get('role', '?')} (`{m.owner}`), who can stop it at once "
             "(`python -m hall_monitor.kill_switch stop`)",
-            f"- **Risk tier and status:** {m.risk_tier.value}, {m.status.value}",
+            f"- **Risk tier and status:** {m.risk_tier.value} (an inventory label: no limit "
+            f"reads it yet), {m.status.value}",
             f"- **Model:** `{m.model}` at {m.effort} effort"
             + (
                 f"; economy `{m.economy_model}` at {m.economy_effort} effort for claims up to "

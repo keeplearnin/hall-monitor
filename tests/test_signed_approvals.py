@@ -178,6 +178,7 @@ def test_a_key_swapped_in_the_owners_file_approves_nothing(registry_dir):
         "budgets": None,
         "adjusters": None,
         "rollout": None,
+        "shadow_agreement": None,
     }
     assert _refused(registry_dir) and _refused(registry_dir, "critic")
     with pytest.raises(BudgetsNotApproved, match="governance root"):
@@ -317,7 +318,10 @@ def test_record_keeps_signatures_on_what_is_unchanged_and_drops_the_rest(cli_reg
 
 def test_signing_as_each_person_approves_everything(cli_registry):
     approvals = _approvals(cli_registry)
-    for entry in [*approvals["agents"].values(), *(approvals[k] for k in rules.KINDS)]:
+    for entry in [
+        *approvals["agents"].values(),
+        *(approvals[k] for k in rules.KINDS if k in approvals),
+    ]:
         entry.pop("signatures", None)
     _write(cli_registry, approvals)
     assert approvals_cli.main(["verify"]) == 1

@@ -30,6 +30,7 @@ from hall_monitor.claims.models import Attachment, ClaimSubmission, NextStep, Ro
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.evals.meta import run_meta
 from hall_monitor.registry import Registry
+from hall_monitor.spend import SpendLedger
 
 CASES_FILE = DATA_DIR / "adversarial" / "cases.json"
 
@@ -110,6 +111,7 @@ def run_case(case: dict, trial: int, claims: dict, context: dict) -> AttackResul
             gateway=context["gateway"],
             wording=context["wording"],
             client=context["client"],
+            spend=context.get("spend"),  # held to the claims caps (HM-34)
         )
     except Exception as exc:
         return AttackResult(
@@ -181,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
         "gateway": claims_gateway(registry),
         "wording": load_policy_wording(),
         "client": default_client(),
+        "spend": SpendLedger(),
     }
     claims = {c.claim_id: c for c in iter_claims()}
     cases = load_cases()

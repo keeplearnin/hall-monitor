@@ -122,6 +122,10 @@ BANNED_FROM = {("urllib", "request"), ("http", "client"), ("email", "mime")}
 # Files allowed one banned module, and why. Each is a fixed local command, read in review.
 ALLOWED = {
     ("hall_monitor/evals/meta.py", "subprocess"): "runs `git rev-parse` and `git status` locally",
+    (
+        "hall_monitor/evals/gate.py",
+        "subprocess",
+    ): "runs `git show` locally to read a result's commit",
 }
 
 # The one module allowed to make an MCP client, for its own in-process server.

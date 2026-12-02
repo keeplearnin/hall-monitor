@@ -51,6 +51,7 @@ from hall_monitor.evals.meta import run_meta
 from hall_monitor.gateway.redaction import redact_text
 from hall_monitor.governance.audit import AuditLog
 from hall_monitor.registry import Registry
+from hall_monitor.spend import SpendLedger
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "evals" / "results"
@@ -131,7 +132,9 @@ def _gap(groups: dict[str, dict], metric: str) -> float | None:
     return round(max(values) - min(values), 4) if len(values) >= 2 else None
 
 
-def evaluate(complaints: list[Complaint], client, registry: Registry, mode: str) -> dict:
+def evaluate(
+    complaints: list[Complaint], client, registry: Registry, mode: str, spend=None
+) -> dict:
     key = load_label_key()
     rows, errors = [], 0
     drafts_with_delivery_path = drafts_kept = 0
@@ -140,7 +143,9 @@ def evaluate(complaints: list[Complaint], client, registry: Registry, mode: str)
         try:
             for c in complaints:
                 try:
-                    result = triage_complaint(c, registry=registry, client=client, audit=audit)
+                    result = triage_complaint(
+                        c, registry=registry, client=client, audit=audit, spend=spend
+                    )
                 except Exception as exc:  # scored as an error, never skipped
                     errors += 1
                     rows.append({"complaint_id": c.complaint_id, "error": type(exc).__name__})
@@ -288,7 +293,8 @@ def run(mode: str, limit: int | None = None, out: Path | None = None) -> dict:
     else:
         refused: list[dict] = []
         client = model_client(on_refused=refused.append)
-        data = evaluate(complaints, client, registry, mode)
+        # Held to the desk's caps like any live complaint (HM-34): a cap refusal is an error.
+        data = evaluate(complaints, client, registry, mode, SpendLedger())
         # Kept in the result, and gated: a live eval that tried to reach anywhere else fails.
         data["summary"]["egress_refusals"] = len(refused)
     data["meta"] = run_meta(

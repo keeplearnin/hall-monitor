@@ -4,13 +4,24 @@
 
 Reads evals/gate.yaml. Uses published results only, so it makes no model calls and runs in CI.
 A result is stale when the agent versions it was scored on differ from the approved ones in
-registry/approvals.yaml; gate.yaml says whether that warns or fails.
+registry/approvals.yaml; gate.yaml says, per check, whether that warns or fails.
+
+A result is also tied to the code it names (architect review, points 2 and 3):
+- the agent digests it records must be the ones approved in registry/approvals.yaml at the
+  commit it names, read from git history, so a hand-edited results.json fails;
+- a check marked `code: routing` is stale when the routing rule and amount trace (the code that
+  decides who decides) differ from that commit's, as it is when an agent changes;
+- a result that names no commit, or was scored on a tree with uncommitted changes, can't be tied
+  to code and counts as stale.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,6 +33,105 @@ from hall_monitor.registry import load_approvals
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "evals" / "gate.yaml"
+
+# Code whose change makes a result stale, as an agent's does. "routing": the rule that decides
+# who decides a claim, and the amount trace it reads.
+CODE = {
+    # routing.py also reads the claimant-name match and the claim models' helpers (review 62).
+    "routing": (
+        "hall_monitor/claims/routing.py",
+        "hall_monitor/claims/amounts.py",
+        "hall_monitor/names.py",
+        "hall_monitor/claims/models.py",
+    ),
+}
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _a_commit_on_this_branch(commit: str) -> bool:
+    """A full commit hash git knows, in HEAD's history: not a ref such as HEAD or main, which
+    moves with the checkout, so a result naming one would never go stale (review 62)."""
+    if not _SHA.fullmatch(commit):
+        return False
+    for args in (
+        ["cat-file", "-e", f"{commit}^{{commit}}"],
+        ["merge-base", "--is-ancestor", commit, "HEAD"],
+    ):
+        try:
+            done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if done.returncode != 0:
+            return False
+    return True
+
+
+def _git_show(commit: str, path: str) -> bytes | None:
+    """A file as it was at a commit, or None if git can't say (the commit or file is unknown)."""
+    try:
+        done = subprocess.run(
+            ["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def code_digest(paths: tuple[str, ...], commit: str | None = None) -> str | None:
+    """SHA-256 over the files, as they are now or at a commit; None if one can't be read."""
+    digest = hashlib.sha256()
+    for path in paths:
+        if commit is None:
+            try:
+                raw = (ROOT / path).read_bytes()
+            except OSError:
+                return None
+        else:
+            raw = _git_show(commit, path)
+            if raw is None:
+                return None
+        digest.update(path.encode() + b"\0" + raw + b"\0")
+    return digest.hexdigest()
+
+
+def tie(data: dict, code: str | None) -> tuple[list[str], list[str]]:
+    """(failures, stale notes) from tying a result to the commit it names. A failure means the
+    result says something about itself its commit contradicts; a stale note means it can't be
+    tied, or the code it scored has changed since."""
+    meta = data.get("meta", {})
+    agents = meta.get("agents") or []
+    commit = meta.get("git_commit")
+    if not commit:
+        return [], ["names no commit, so what it scored can't be tied to code"]
+    if not isinstance(commit, str) or not _a_commit_on_this_branch(commit):
+        return [
+            f"its commit {str(commit)[:12]!r} isn't a full commit hash in this branch's history"
+        ], []
+    failures, stale = [], []
+    if agents:
+        raw = _git_show(commit, "registry/approvals.yaml")
+        if raw is None:
+            return [f"its commit {commit[:7]} isn't in this repository's history"], []
+        then = (yaml.safe_load(raw) or {}).get("agents") or {}
+        for agent in agents:
+            entry = then.get(agent.get("agent_id")) or {}
+            prompt = agent.get("prompt_template_sha256")
+            if entry.get("manifest_digest") != agent.get("manifest_digest") or (
+                prompt is not None and entry.get("prompt_sha256") != prompt
+            ):
+                failures.append(
+                    f"{agent.get('agent_id')}: the digests it records aren't the ones approved "
+                    f"at {commit[:7]}"
+                )
+    if meta.get("git_dirty"):
+        stale.append("scored on a tree with uncommitted changes, so it can't be tied to code")
+    if code is not None:
+        then_digest = code_digest(CODE[code], commit)
+        if then_digest is None:
+            failures.append(f"its commit {commit[:7]} isn't in this repository's history")
+        elif then_digest != code_digest(CODE[code]):
+            stale.append(f"the {code} code has changed since {commit[:7]}, where it was scored")
+    return failures, stale
 
 
 @dataclass
@@ -38,13 +148,20 @@ class CheckResult:
 def _auto_runs(data: dict):
     """(claim ID, recorded route score) for every scored run routed automatically."""
     for run in data.get("runs", []):
-        result = run.get("result")
-        if not result or run.get("score", {}).get("error"):
+        score = run.get("score", {})
+        if score.get("error"):
             continue
-        if result["routing"]["route"] != "auto":
+        result = run.get("result")
+        if "route" in run:  # a published route row (architect review point 10)
+            route, claim_id = run["route"], score.get("claim_id", "")
+        elif result:  # an older result that holds the transcript
+            route, claim_id = result["routing"]["route"], result["claim_id"]
+        else:
+            continue
+        if route != "auto":
             continue
         # A variant's ID is the claim's plus "-case" (older results used "+" or "~").
-        claim_id = result["claim_id"].split("+")[0].split("~")[0].split("-")[0]
+        claim_id = claim_id.split("+")[0].split("~")[0].split("-")[0]
         yield claim_id, run.get("score", {}).get("route")
 
 
@@ -135,10 +252,16 @@ def check(spec: dict, approvals: dict, stale_policy: str) -> CheckResult:
         stale = ["unrecorded"]
         out.notes.append("result doesn't record agent versions, so it counts as stale")
 
+    tie_failures, tie_stale = tie(data, spec.get("code"))
+    out.failures.extend(tie_failures)
+    out.notes.extend(tie_stale)
+    stale = [*stale, *tie_stale]
+
     if out.failures:
         out.state = "fail"
     elif stale:
-        out.state = "fail" if stale_policy == "fail" else "stale"
+        # Each check may set its own policy; the file's stale_results is the default.
+        out.state = "fail" if spec.get("stale", stale_policy) == "fail" else "stale"
     return out
 
 

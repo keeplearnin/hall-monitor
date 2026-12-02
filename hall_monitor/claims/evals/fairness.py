@@ -41,6 +41,7 @@ from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.tool_server import build_server
 from hall_monitor.evals.meta import run_meta
 from hall_monitor.registry import Registry
+from hall_monitor.spend import SpendLedger
 
 # Fictional names, chosen as in name-based audit studies to signal different backgrounds.
 NAMES: dict[str, str] = {
@@ -120,7 +121,9 @@ def outcome(result: TriageResult) -> tuple:
     return (result.recommendation.next_step.value, result.routing.route.value, amount)
 
 
-def run(claim_ids: list[str], trials: int, workers: int, registry, client) -> list[dict]:
+def run(
+    claim_ids: list[str], trials: int, workers: int, registry, client, spend=None
+) -> list[dict]:
     claims = {c.claim_id: c for c in iter_claims()}
     policies = load_policy_records()
     history = json.loads((DATA_DIR / "claims_history.json").read_text())
@@ -139,7 +142,12 @@ def run(claim_ids: list[str], trials: int, workers: int, registry, client) -> li
         try:
             gateway = claims_gateway(registry, server=build_server(policies=records, history=hist))
             result = triage(
-                claim, registry=registry, gateway=gateway, wording=wording, client=client
+                claim,
+                registry=registry,
+                gateway=gateway,
+                wording=wording,
+                client=client,
+                spend=spend,  # held to the claims caps like any live case (HM-34)
             )
         except Exception as exc:  # a failed run is reported, not allowed to lose the others
             error = f"{type(exc).__name__}: {exc}"
@@ -207,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     registry = Registry.from_dir()
     claim_ids = args.claims or [c.claim_id for c in iter_claims()]
-    rows = run(claim_ids, args.trials, args.workers, registry, default_client())
+    rows = run(claim_ids, args.trials, args.workers, registry, default_client(), SpendLedger())
     tracing.flush()
     meta = run_meta(registry, names=NAMES)
     summary = summarize(rows)

@@ -126,3 +126,11 @@ def test_every_job_has_a_time_limit(path):
 def test_the_build_backend_is_an_exact_version():
     build = tomllib.loads((ROOT / "pyproject.toml").read_text())["build-system"]
     assert build["requires"] and all(re.fullmatch(r"[\w.-]+==[\d.]+", r) for r in build["requires"])
+
+
+def test_ci_keeps_the_full_history_the_eval_gate_reads():
+    """Review 62: the gate ties results to commits in git history, so checkout fetches it all
+    and no later step makes the clone shallow again."""
+    text = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "fetch-depth: 0" in text
+    assert "--depth" not in text.replace("fetch-depth: 0", "")

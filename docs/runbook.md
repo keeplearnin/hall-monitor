@@ -35,7 +35,7 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
 - **Change control:** a prompt or manifest change needs a version bump and a reviewed, signed
   approval (see "Record and sign an approval"); until it is approved the agent is refused at
   run time.
-  Branch protection is off on GitHub, so CI failing doesn't block a merge (a known gap).
+  `main` has no required status check or review, so CI failing doesn't block a merge (a known gap).
 
 ## Stop an agent (the kill switch)
 
@@ -128,11 +128,14 @@ is rejected (HM-05); claims keep waiting, nothing is decided wrongly.
 ## Rolling out claims (shadow, assist, auto)
 
 `registry/rollout.yaml` says how far claims routing is trusted (HM-39, ADR 0039). Start a
-deployment in shadow, and move on only when the agreement report meets the bar your risk
-function set:
+deployment in shadow. In a deployment (`HALL_MONITOR_DEPLOYMENT=1`), auto takes effect only
+once an approved shadow agreement meets the bar in `claims/rollout.py` (ADR 0043); until then
+an approved auto setting runs in shadow. Set the bar with your risk function, in code:
 
 ```bash
 uv run python -m hall_monitor.claims.shadow_report     # agreement, per mode, from the audit log
+uv run python -m hall_monitor.claims.shadow_report --agreement-out registry/shadow_agreement.yaml
+uv run python -m hall_monitor.approvals                 # record it; the claims owner and a risk approver sign
 ```
 
 Watch `would_auto_changed`: claims the rule would have paid automatically where the adjuster
@@ -167,9 +170,12 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
   sqlite3 -readonly var/spend.sqlite "SELECT workflow, ROUND(SUM(COALESCE(actual_usd, reserved_usd)), 4) AS committed, SUM(actual_usd IS NULL) AS open FROM spend WHERE day = strftime('%Y-%m-%d','now') GROUP BY workflow"
   ```
 
-- **Only live runs count:** `hall_monitor.claims.run`, `complaints.run --live` and `complaints.submit
-  --live` pass the ledger. Demo and scripted runs, and the evals'
-  live runs, aren't held to the caps yet (state the cost before running an eval, CLAUDE.md).
+- **Only live runs count:** `hall_monitor.claims.run`, `complaints.run --live`, `complaints.submit
+  --live` and the live evals pass the ledger, so a live eval uses the day's cap. A full claims
+  baseline (about $3.70, peaking near $4.98 with open reservations at six workers) fits under the
+  $5 claims cap only on a day with no other claims spend; more workers, or other spend that day,
+  and later runs are refused and count as errors. The fairness eval needs a split run or a
+  signed cap change. Demo and scripted runs aren't counted. State the cost before running an eval (CLAUDE.md).
 - **Open reservations:** a crash, an interrupted run, an unpriced cost or a ledger that failed
   while settling leaves a case's reservation counting in full until the day (or month) rolls
   over. There is no tool yet to release one; don't edit the ledger by hand during the day unless
