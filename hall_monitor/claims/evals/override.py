@@ -44,7 +44,12 @@ def _placeholder(result: dict) -> bool:
 
 
 def simulate(run_dir: Path) -> dict:
-    data = json.loads((run_dir / "results.json").read_text())
+    """From the run's full transcripts (transcripts.json, kept outside git), or from an older
+    results.json that holds them."""
+    transcripts = run_dir / "transcripts.json"
+    data = json.loads(
+        (transcripts if transcripts.exists() else run_dir / "results.json").read_text()
+    )
     routed = overrides = auto = auto_errors = no_ai = 0
     examples: list[str] = []
     for run in data["runs"]:

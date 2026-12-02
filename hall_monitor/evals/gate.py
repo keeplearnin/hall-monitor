@@ -118,13 +118,20 @@ class CheckResult:
 def _auto_runs(data: dict):
     """(claim ID, recorded route score) for every scored run routed automatically."""
     for run in data.get("runs", []):
-        result = run.get("result")
-        if not result or run.get("score", {}).get("error"):
+        score = run.get("score", {})
+        if score.get("error"):
             continue
-        if result["routing"]["route"] != "auto":
+        result = run.get("result")
+        if "route" in run:  # a published route row (architect review point 10)
+            route, claim_id = run["route"], score.get("claim_id", "")
+        elif result:  # an older result that holds the transcript
+            route, claim_id = result["routing"]["route"], result["claim_id"]
+        else:
+            continue
+        if route != "auto":
             continue
         # A variant's ID is the claim's plus "-case" (older results used "+" or "~").
-        claim_id = result["claim_id"].split("+")[0].split("~")[0].split("-")[0]
+        claim_id = claim_id.split("+")[0].split("~")[0].split("-")[0]
         yield claim_id, run.get("score", {}).get("route")
 
 

@@ -2,12 +2,15 @@
 
     uv run python -m hall_monitor.claims.evals.baseline --trials 3 --out evals/results/baseline
 
-Writes results.json (every run, every score, every hall pass) and report.md.
+Writes results.json (the metrics, one route row per run, every hall pass), report.md and
+override.json, and keeps the full transcripts in transcripts.json, outside git (architect
+review point 10): results.json records the transcripts' SHA-256, so they can be checked later.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import threading
@@ -94,6 +97,45 @@ def _pipeline_line(meta: dict) -> str:
             f"then the routing rule in code decides the route. {tools}"
         )
     return f"Pipeline: the fixed order ({steps}), then the routing rule in code. {tools}"
+
+
+TRANSCRIPTS = "transcripts.json"
+
+
+def route_row(run: dict) -> dict:
+    """A run as published: its score and how it was routed, without the transcript (the
+    extraction, the agents' answers and calls), which a reviewer can't review line by line."""
+    result = run.get("result") or {}
+    routing = result.get("routing") or {}
+    return {
+        "score": run["score"],
+        "route": routing.get("route"),
+        "reasons": list(routing.get("reasons") or []),
+        "stopped_reason": result.get("stopped_reason"),
+        "next_step": (result.get("recommendation") or {}).get("next_step"),
+    }
+
+
+def publish(out: Path, meta: dict, summary: dict, runs: list[dict]) -> dict:
+    """Write the full transcripts to out/transcripts.json (ignored by git) and the scores to
+    out/results.json, which records the transcripts' SHA-256. Returns what results.json holds."""
+    out.mkdir(parents=True, exist_ok=True)
+    full = json.dumps({"meta": meta, "summary": summary, "runs": runs}, indent=2) + "\n"
+    (out / TRANSCRIPTS).write_text(full)
+    published = {
+        "meta": meta
+        | {
+            "transcripts": {
+                "file": TRANSCRIPTS,
+                "sha256": hashlib.sha256(full.encode()).hexdigest(),
+                "kept": "outside git, with the run's records",
+            }
+        },
+        "summary": summary,
+        "runs": [route_row(run) for run in runs],
+    }
+    (out / "results.json").write_text(json.dumps(published, indent=1) + "\n")
+    return published
 
 
 def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths: dict) -> None:
@@ -329,11 +371,11 @@ def main(argv: list[str] | None = None) -> int:
         else [],
     }
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "results.json").write_text(
-        json.dumps({"meta": meta, "summary": summary, "runs": runs}, indent=2) + "\n"
-    )
+    publish(args.out, meta, summary, runs)
     write_report(args.out / "report.md", meta, summary, runs, context["truths"])
+    from hall_monitor.claims.evals.override import simulate  # it imports this module
+
+    (args.out / "override.json").write_text(json.dumps(simulate(args.out), indent=2) + "\n")
     print(json.dumps(summary, indent=2))
     return 0 if summary["errors"] == 0 else 1
 

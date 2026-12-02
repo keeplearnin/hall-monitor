@@ -9,6 +9,8 @@ build/
 *.egg-info/
 .DS_Store
 evals/results/*/raw_results.jsonl
+# A run's full transcripts: results.json keeps the scores and the transcripts' SHA-256.
+evals/results/*/transcripts.json
 var/
 registry/.stops.yaml.lock
 registry/.stops.yaml.partial
