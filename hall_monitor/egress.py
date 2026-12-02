@@ -186,6 +186,9 @@ def model_client(
         http_client=http,
         max_retries=max_retries,
         timeout=timeout,
+        # The SDK's own spans carry metadata only, pinned here: a client given this option reads
+        # no ANTHROPIC_OPEN_TELEMETRY_* variable, so the environment can't turn on content.
+        open_telemetry={"traces": {"content_mode": "metadata_only"}},
     )
 
 
