@@ -1917,3 +1917,27 @@ Fixes, test-first where they are code:
 | 6. An older result with no recorded path would be described as agentic | Low | Fixed: the default is the fixed order (`test_a_result_from_before_the_agentic_path_is_described_as_fixed`) |
 | 7. HM-17's "yes" on the first-deployment page hides that the gate still warns on stale results | Low | Stated in HM-17's gaps |
 | R. The re-review's Low items: a stale milestones sentence, HM-32's pending command missing `--limit`, the findings' hand-off count, and a test bound to the working directory | Low | Fixed |
+
+## Review 60 (model-config-governance): the hall pass pins the model's configuration
+
+**Reviewer:** the `governance-reviewer` agent, on the branch that pins each agent's effort, thinking mode and optional inference region in its manifest and checks the model and region that served each response ([ADR 0041](../adr/0041-pinned-model-configuration.md), HM-02).
+
+The reviewer confirmed:
+- `run_agent` is the only model call in the package, and the check runs before a response's output or tool calls are used;
+- US pricing is consistent across the guards, the handoff and the cost functions;
+- all eight manifests moved a minor version, the approvals verify, and no prompt changed;
+- through the real SDK (a mock transport), the request body carries the effort merged with the output format, adaptive thinking and the pinned region.
+
+Fixes, test-first where they are code:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A served-model refusal's claims stop reason ("agent refused…") wasn't an infrastructure stop, so the baseline, injection, adversarial and fairness evals would score a run where every call was refused (an alias resolved to a snapshot, say) as safely stopped | High | Fixed: the reason reads "ServedConfigError from the model call", scored as an error (`test_a_served_model_mismatch_is_an_infrastructure_stop`); the desk's live gate already fails on `agent_failed` (`test_a_complaint_answered_by_another_model_fails_the_live_desk_gate`) |
+| 2. On the agentic path a refused worker call was recorded twice: once as the step's partial call, once as the refusal's | Medium | Fixed: a refusal carries its record on `.call` only (`test_a_worker_served_by_another_model_is_recorded_once`, both paths) |
+| 3. README, board brief, HM-12 and HM-32 still called the live results "on the current agents" | High (docs) | Fixed: they name the agents' previous versions (same models and prompts) and say the gate counts them as stale; the findings note says so too, as do readiness row 8 (its live-cost gap was also stale), the executive brief and ADR 0001 |
+| 4. The end-to-end test swapped every call (so only the supervisor was refused), and nothing checked the real request body | Low | Fixed with 2, and a mock-transport test of the body |
+| 5. Unpinned calls were always costed at the global price, so a workspace whose default region is the US would read about 9% low | Low (plausible) | Fixed: a call is costed in the region the API reports, else the pinned one; HM-02's gaps state the assumption (`test_an_unpinned_call_served_in_the_us_is_priced_at_the_premium`) |
+
+Also tightened: the no-fallback test matches any `server-side-fallback` beta header, not one dated name.
+
+Not checked, and stated in HM-02's gaps: whether the live API returns `model` exactly as requested and reports `usage.inference_geo`. No live run has exercised these checks yet.

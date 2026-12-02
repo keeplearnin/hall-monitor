@@ -126,12 +126,13 @@ controls:
     what: >-
       Each call uses the model its approved manifest names, at the effort level and thinking mode
       the manifest pins (effort is pinned at each model's current default, so pinning it changed
-      no behaviour) and, where a manifest pins one, in its inference region (US-only inference is
-      priced at its 1.1x premium). The response must name the model that served it, and it must
+      no behaviour) and, where a manifest pins one, in its inference region. A call is costed in
+      the region the API reports it ran in (else the pinned one), US-only inference at its 1.1x
+      premium. The response must name the model that served it, and it must
       be the approved one; a pinned region must be the one the API reports. Otherwise the call is
-      refused before its output or tool calls are used, and the claim goes to a person. No
-      request asks for a server-side fallback model, and a refusal or outage never switches to
-      another model.
+      refused before its output or tool calls are used, the claim goes to a person, and the
+      evals count the run as an error, never as a safe stop. No request asks for a server-side
+      fallback model, and a refusal or outage never switches to another model.
     status: built
     code:
       - hall_monitor/agents/base.py::run_agent
@@ -147,6 +148,9 @@ controls:
       - tests/test_model_config.py::test_a_wrong_model_s_tool_calls_never_run
       - tests/test_model_config.py::test_a_claim_served_by_another_model_goes_to_a_person
       - tests/test_model_config.py::test_no_code_asks_for_a_fallback_model
+      - tests/test_model_config.py::test_the_request_body_carries_effort_format_and_region
+      - tests/test_model_config.py::test_a_served_model_mismatch_is_an_infrastructure_stop
+      - tests/test_model_config.py::test_a_worker_served_by_another_model_is_recorded_once
     evidence: []
     nist: [MANAGE 3.1]
     finos:
@@ -159,7 +163,8 @@ controls:
       No shipped agent pins a region (each uses the workspace default), so data residency is a
       mechanism here, not a setting. Whether a model ID is a dated snapshot or an alias isn't
       checked. A refused call's cost is priced at the approved model's rates, not the model that
-      served it.
+      served it. Costing by the reported region assumes a call the API reports as US-run is
+      billed at the US premium even when unpinned; if it isn't, such costs read 10% high.
 
   - id: HM-03
     name: Tool gateway with allow-list and claim scope
@@ -876,11 +881,12 @@ controls:
       risks: [RI-04, RI-06]
       mitigations: [MI-05]
     gaps: >-
-      The live claims baseline (2 December 2026) is on the current claims agents and the agentic
-      path, but on 36 synthetic claims whose answer keys the same author wrote; earlier
+      The live claims baseline (2 December 2026) is on the agentic path and the claims agents'
+      previous versions (the same models and prompts; ADR 0041 then pinned the configuration
+      they ran with, so the gate counts it as stale until it runs again), and on 36 synthetic claims whose answer keys the same author wrote; earlier
       published results were scored on earlier agent versions (named in each findings note).
-      The complaint agents have no live accuracy run on their current versions; the only live
-      result on them is the injection eval (HM-09), which scores whether missed attacks change
+      The complaint agents have no live accuracy run; their only live result, on earlier
+      versions, is the injection eval (HM-09), which scores whether missed attacks change
       a decision, not accuracy. Coverage counts as correct when
       every deciding clause is cited, even with extra clauses; clause precision is reported
       separately.
@@ -2012,8 +2018,8 @@ controls:
       reasons, since the agent's can't exist when no triage ran. The claims supervisor ran live
       in the claims baseline (2 December 2026, 108 runs on the agentic path, every route right),
       but its choices aren't scored on their own (how often it hands off or skips work). The
-      complaint agents, the desk supervisor included, have no live accuracy run on their
-      current versions; the only live result on them is the injection eval (HM-09). The order is no longer deterministic: with a live
+      complaint agents, the desk supervisor included, have no live accuracy run; their only
+      live result, on earlier versions, is the injection eval (HM-09). The order is no longer deterministic: with a live
       model, runs of one claim can take different paths at different cost. Cost and time are
       checked before each model request, each round of a specialist's tool loop included, so
       the request already running can overshoot by its own cost and time (about two minutes

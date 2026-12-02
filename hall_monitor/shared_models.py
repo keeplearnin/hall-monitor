@@ -28,8 +28,9 @@ class AgentCall(BaseModel):
     stop_reason: str | None
     api_calls: int = 1  # more than one when the agent used tools
     model_tier: str = "standard"  # "economy" when the routing rule chose the cheaper model
-    # The approved configuration it ran with (HM-02): effort level, and the pinned inference
-    # region (None: the workspace default). A response from another model or region is refused.
+    # The approved configuration it ran with (HM-02): the effort level, and the inference region
+    # the API reported (else the pinned one; None if neither). A response from another model, or
+    # from outside a pinned region, is refused.
     effort: str | None = None
     inference_geo: str | None = None
     input_tokens: int  # uncached input only

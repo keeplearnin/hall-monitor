@@ -77,7 +77,7 @@ class Usage(NamedTuple):
     output_tokens: int
     cache_creation_input_tokens: int = 0
     cache_read_input_tokens: int = 0
-    inference_geo: str | None = None  # the region pinned for the call, priced at its premium
+    inference_geo: str | None = None  # the region it ran in ("us" is priced at its premium)
 
 
 class BudgetGuard(Protocol):
@@ -224,6 +224,9 @@ def run_agent[T: BaseModel](
     messages: list[dict] = [{"role": "user", "content": content}]
     request_ids: list[str] = []
     input_tokens = output_tokens = api_calls = cache_writes = cache_reads = 0
+    # The region the calls ran in: as the API reports it, else the pinned one. Costs follow it,
+    # so a workspace whose default region is the US isn't costed low (review 60).
+    region = manifest.inference_geo
     system_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
 
     def record(stop_reason: str | None) -> AgentCall:
@@ -241,7 +244,7 @@ def run_agent[T: BaseModel](
             api_calls=api_calls,
             model_tier="economy" if use_economy else "standard",
             effort=effort,
-            inference_geo=manifest.inference_geo,
+            inference_geo=region,
             input_tokens=input_tokens,
             cache_creation_input_tokens=cache_writes,
             cache_read_input_tokens=cache_reads,
@@ -267,12 +270,13 @@ def run_agent[T: BaseModel](
                 **configuration,
                 **({"tools": definitions} if definitions else {}),
             )
+            region = getattr(response.usage, "inference_geo", None) or manifest.inference_geo
             usage = Usage(
                 response.usage.input_tokens,
                 response.usage.output_tokens,
                 getattr(response.usage, "cache_creation_input_tokens", 0) or 0,
                 getattr(response.usage, "cache_read_input_tokens", 0) or 0,
-                manifest.inference_geo,
+                region,
             )
             api_calls += 1
             input_tokens += usage.input_tokens
@@ -306,7 +310,10 @@ def run_agent[T: BaseModel](
         # Requests already sent are kept on the error, so a claim stopped part-way (a stop or
         # an API error between tool rounds) still records them and their cost. Always set, so
         # an error object raised again can't carry an earlier claim's record.
-        exc.partial_call = record(None) if api_calls else None  # type: ignore[attr-defined]
+        # A refusal carries its record on .call already; giving it a partial_call too would
+        # count the same requests twice (review 60).
+        refused = isinstance(exc, AgentRefusedError)
+        exc.partial_call = record(None) if api_calls and not refused else None  # type: ignore[attr-defined]
         raise
 
     call = record(response.stop_reason)

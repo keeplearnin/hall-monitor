@@ -39,15 +39,23 @@ longer settles how the agent behaves:
   usage reports. Otherwise `run_agent` raises `ServedConfigError`, a kind of
   `AgentRefusedError`: its output and tool calls are never used, its cost is kept, and the claim
   goes to a person ([ADR 0007](0007-failures-stop-the-claim.md)). The check runs before a tool
-  round, so a call served by the wrong model takes no action.
+  round, so a call served by the wrong model takes no action. The claims stop reason reads
+  "ServedConfigError from the model call", so the evals score the run as an error, like an
+  outage, never as a claim safely stopped: otherwise a run where every call was refused would
+  publish as perfectly safe (review 60).
 - **No fallback is requested.** A test walks the package's source and fails if any code names
-  the `fallbacks` parameter or its beta header. The served-model check would refuse a
+  the `fallbacks` parameter or a `server-side-fallback` beta header, and a test through the
+  real SDK (a mock transport) checks the request body: effort and output format merged in
+  `output_config`, adaptive thinking, the pinned region, no fallbacks. The served-model check would refuse a
   fallback's answer anyway.
 - **US-only inference is priced.** The approved price table (`registry/budgets.yaml`) carries
-  `us_inference_multiplier: 1.1`, applied to every token of a call pinned to `"us"`, so budgets
-  and recorded costs stay right if an agent pins it.
-- **The record says what ran.** Each `AgentCall` records the effort and the pinned region next to
-  the model, and the model cards show them.
+  `us_inference_multiplier: 1.1`, applied to every token of a call that ran in the US: the
+  region the API reports, else the pinned one. So budgets and recorded costs stay right if an
+  agent pins it, or if a workspace's default region is the US (review 60). If an unpinned call
+  the API reports as US-run is in fact billed at the global price, its cost reads 10% high,
+  the safe side for a budget.
+- **The record says what ran.** Each `AgentCall` records the effort and the region next to the
+  model, and the model cards show them.
 
 ## Alternatives considered
 

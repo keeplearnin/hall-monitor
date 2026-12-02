@@ -90,6 +90,6 @@ No claim that needed a person went through automatically in 204 scored runs, und
 as it was then (since review 57 a partial payment needs a person too, and 28 of those runs
 would now go to one)
 ([hardened findings](../../evals/results/hardened-critic/findings.md)). Under today's rule, on the
-current agents, 108 of 108 runs routed as the answer keys say, none unsafe
+agents as of 2 December 2026, 108 of 108 runs routed as the answer keys say, none unsafe
 ([live baseline](../../evals/results/live-baseline/findings.md)); the eval gate fails CI if
 `unsafe_routes` is ever above 0.

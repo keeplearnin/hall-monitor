@@ -4,9 +4,13 @@ by another model, or from another region than the one pinned, is refused before 
 tool calls are used. No network: the client is faked."""
 
 import ast
+import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+import anthropic
+import httpx2
 import pytest
 import yaml
 
@@ -249,6 +253,124 @@ def test_no_code_asks_for_a_fallback_model():
                 names.append(node.arg)
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 names.append(node.value)
-            if any(n in ("fallbacks", "server-side-fallback-2026-07-01") for n in names):
+            if any(n == "fallbacks" or n.startswith("server-side-fallback") for n in names):
                 offenders.append(f"{path.relative_to(REPO)}:{node.lineno}")
     assert offenders == []
+
+
+# --- Review 60 -------------------------------------------------------------------------------
+
+
+def _swapped(client, only=None, to="claude-opus-5-5"):
+    """Answer as before, but say another model served the calls (all, or one output type's)."""
+    answer = client.messages.parse
+
+    def parse(**kwargs):
+        response = answer(**kwargs)
+        if only is None or kwargs["output_format"] is only:
+            response = SimpleNamespace(**{**vars(response), "model": to})
+        return response
+
+    client.messages.parse = parse
+    return client
+
+
+def test_a_served_model_mismatch_is_an_infrastructure_stop(tmp_path):
+    """A run refused because another model answered says nothing about the agents: the evals
+    count it as an error, so a run where every call is refused can't publish as all safe."""
+    from hall_monitor.claims.evals import baseline
+
+    claim = CLAIMS["claim_001"]
+    client = _swapped(fake_client(outputs_from_truth(load_ground_truth(claim.claim_id))))
+    context = {
+        "registry": REGISTRY,
+        "gateway": claims_gateway(REGISTRY),
+        "wording": load_policy_wording(),
+        "client": client,
+        "critic": True,
+        "model_routing": False,
+    }
+    context |= {"truths": {}, "lock": threading.Lock(), "raw_path": tmp_path / "raw.jsonl"}
+    score, _ = baseline.run_one(claim, 1, context)
+    assert score.error and "ServedConfigError" in score.error
+
+
+@pytest.mark.parametrize("agentic", [True, False])
+def test_a_worker_served_by_another_model_is_recorded_once(agentic):
+    from hall_monitor.gateway.cost import total_cost
+
+    claim = CLAIMS["claim_001"]
+    client = fake_client(outputs_from_truth(load_ground_truth(claim.claim_id)))
+    result = triage(
+        claim,
+        registry=REGISTRY,
+        gateway=claims_gateway(REGISTRY),
+        wording=load_policy_wording(),
+        client=_swapped(client, only=CoverageFinding),
+        agentic=agentic,
+    )
+    assert result.routing.route is Route.ADJUSTER
+    assert "ServedConfigError" in result.stopped_reason
+    coverage = [c for c in result.agent_calls if c.agent_id == "coverage_check"]
+    assert len(coverage) == 1 and coverage[0].api_calls == 1
+    assert result.cost_usd == pytest.approx(total_cost(result.agent_calls), abs=1e-6)
+
+
+def test_the_request_body_carries_effort_format_and_region():
+    """Through the real SDK: parse() must merge the effort with the output format, not replace
+    it, and the pinned region must reach the body."""
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        answer = {"applicable_clauses": ["2.1"], "covered_amount": 1.0, "reasoning": "ok"}
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": body["model"],
+                "content": [{"type": "text", "text": json.dumps(answer)}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 10, "output_tokens": 5, "inference_geo": "us"},
+            },
+        )
+
+    client = anthropic.Anthropic(
+        api_key="test-key",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
+    )
+    run = _run(Registry([_manifest(inference_geo="us")]), client)
+    [body] = bodies
+    assert body["thinking"] == {"type": "adaptive"}
+    assert body["output_config"]["effort"] == "high"
+    assert body["output_config"]["format"]["type"] == "json_schema"
+    assert body["inference_geo"] == "us"
+    assert "fallbacks" not in body
+    assert run.call.inference_geo == "us"
+
+
+def test_an_unpinned_call_served_in_the_us_is_priced_at_the_premium():
+    """The cost follows the region the API reports, so a workspace whose default region is the
+    US isn't costed 9% low."""
+    client, _ = _client()
+    global_call = _run(Registry([_manifest()]), client).call
+    client, _ = _client(geo="us")
+    reported = _run(Registry([_manifest()]), client).call
+    assert reported.inference_geo == "us"
+    assert call_cost(reported) == pytest.approx(call_cost(global_call) * 1.1)
+
+
+def test_a_complaint_answered_by_another_model_fails_the_live_desk_gate():
+    from hall_monitor.complaints import evals
+    from hall_monitor.complaints.ingest import PINNED_NAME, load_pinned
+    from hall_monitor.complaints.scripted import scripted_client
+    from hall_monitor.complaints.triage_agent import ComplaintTriage
+
+    complaints = load_pinned(PINNED_NAME)[:5]
+    client = _swapped(scripted_client(), only=ComplaintTriage)
+    data = evals.evaluate(complaints, client, REGISTRY, "live")
+    assert data["summary"]["agent_failed"] == 5

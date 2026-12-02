@@ -1,4 +1,8 @@
-# Findings: live baseline on the current agents, 36 claims
+# Findings: live baseline on the agents as approved on 2 December 2026, 36 claims
+
+> Later the same day the manifests moved a version ([ADR 0041](../../../docs/adr/0041-pinned-model-configuration.md))
+> to pin the effort and thinking these agents already ran with by default. The models and
+> prompts are unchanged, but the eval gate counts this result as stale until it runs again.
 
 Written by hand after one run on commit `dc08774` (clean tree), the first scored live run on the
 agents as approved today: intake-v3, coverage-check-v4, risk-fraud-v2, critic-v3,
@@ -59,7 +63,7 @@ other run went to a person.
 
 ## What this shows, and what it doesn't
 
-It shows the current agents, on the production path, read these 36 claims as the answer keys do,
+It shows these agent versions, on the production path, read these 36 claims as the answer keys do,
 and that code routed every run correctly, at about three cents a claim.
 
 It doesn't show accuracy on real claims: the 36 are synthetic, weighted to edge cases, and the
