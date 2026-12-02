@@ -39,7 +39,28 @@ from hall_monitor.registry import DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME, SHADOW
 # set, not numbers anyone has agreed.
 MIN_SHADOW_DECIDED = 200  # claims decided blind by adjusters
 MIN_AGREEMENT_RATE = 0.95  # same payout as the AI's
+MIN_WOULD_AUTO = 50  # of them, claims the rule would have paid automatically (review 62)
 MAX_WOULD_AUTO_CHANGED = 0  # claims the rule would pay automatically that an adjuster changed
+
+
+def routing_digest() -> str | None:
+    """The routing code as it is now (evals/gate.py's `routing` set)."""
+    from hall_monitor.evals.gate import CODE, code_digest  # the gate reads claims code
+
+    return code_digest(CODE["routing"])
+
+
+def measured_agents(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> dict[str, str]:
+    """The claims agents' approved versions now: agent ID to its manifest digest and prompt
+    hash, from the signed approvals."""
+    from hall_monitor.approvals import CLAIMS_AGENTS  # it imports this module
+
+    agents = verified_approvals(registry_dir)["agents"]
+    return {
+        agent: f"{agents[agent].get('manifest_digest')}:{agents[agent].get('prompt_sha256')}"
+        for agent in CLAIMS_AGENTS
+        if agent in agents
+    }
 
 
 class RolloutMode(StrEnum):
@@ -66,9 +87,13 @@ class ShadowAgreement(BaseModel):
 
     report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     decided: int = Field(ge=0)
-    agreement_rate: float = Field(ge=0, le=1)
+    same_payout: int = Field(ge=0)  # counts, not a rounded rate (review 62)
     would_auto: int = Field(ge=0)
     would_auto_changed: int = Field(ge=0)
+    # What the shadow run measured: evidence about one set of agents and routing code doesn't
+    # carry over to another (review 62).
+    agents: dict[str, str]
+    routing_sha256: str | None
 
     def digest(self) -> str:
         canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
@@ -77,8 +102,13 @@ class ShadowAgreement(BaseModel):
     def short_of_bar(self) -> str | None:
         if self.decided < MIN_SHADOW_DECIDED:
             return f"{self.decided} claims decided in shadow, fewer than {MIN_SHADOW_DECIDED}"
-        if self.agreement_rate < MIN_AGREEMENT_RATE:
-            return f"agreement {self.agreement_rate:.1%}, below {MIN_AGREEMENT_RATE:.0%}"
+        if self.same_payout > self.decided or self.same_payout < MIN_AGREEMENT_RATE * self.decided:
+            return f"agreement {self.same_payout} of {self.decided}, below {MIN_AGREEMENT_RATE:.0%}"
+        if self.would_auto < MIN_WOULD_AUTO:
+            return (
+                f"{self.would_auto} claims the rule would pay automatically, fewer than "
+                f"{MIN_WOULD_AUTO}"
+            )
         if self.would_auto_changed > MAX_WOULD_AUTO_CHANGED:
             return (
                 f"{self.would_auto_changed} claims the rule would pay automatically were "
@@ -103,6 +133,10 @@ def auto_refused(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> str | None:
     approved = verified_approvals(registry_dir).get("shadow_agreement") or {}
     if agreement.digest() != approved.get("digest"):
         return "no approved shadow agreement"
+    if agreement.agents != measured_agents(registry_dir):
+        return "the shadow agreement was measured on other agent versions"
+    if agreement.routing_sha256 is None or agreement.routing_sha256 != routing_digest():
+        return "the shadow agreement was measured on other routing code"
     return agreement.short_of_bar()
 
 

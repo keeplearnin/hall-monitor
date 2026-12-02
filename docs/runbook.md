@@ -171,9 +171,11 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
   ```
 
 - **Only live runs count:** `hall_monitor.claims.run`, `complaints.run --live`, `complaints.submit
-  --live` and the live evals pass the ledger, so a live eval uses the day's cap: a full claims
-  baseline (about $3.70) fits once a day under the $5 claims cap. Demo and scripted runs aren't
-  counted. State the cost before running an eval (CLAUDE.md).
+  --live` and the live evals pass the ledger, so a live eval uses the day's cap. A full claims
+  baseline (about $3.70, peaking near $4.98 with open reservations at six workers) fits under the
+  $5 claims cap only on a day with no other claims spend; more workers, or other spend that day,
+  and later runs are refused and count as errors. The fairness eval needs a split run or a
+  signed cap change. Demo and scripted runs aren't counted. State the cost before running an eval (CLAUDE.md).
 - **Open reservations:** a crash, an interrupted run, an unpriced cost or a ledger that failed
   while settling leaves a case's reservation counting in full until the day (or month) rolls
   over. There is no tool yet to release one; don't edit the ledger by hand during the day unless

@@ -95,7 +95,7 @@ to ask for, and no run of three or more digits (review 38). It is a pattern list
 of tone or accuracy.
 
 **What still leaves the machine, stated plainly.** Model calls go to the Claude API (a `POST`
-carrying the redacted structured fields), and traces go to Langfuse when its keys are set
+carrying the redacted structured fields), and traces go to Langfuse only when a deployment turns tracing on (`HALL_MONITOR_TRACING=1` and a host pinned in code, ADR 0044)
 (metadata only, HM-11). Neither reaches a consumer, a company or CFPB. The desk's model client is
 guarded to its one endpoint; Langfuse's client is not guarded by the egress policy, which is a
 gap in the register.

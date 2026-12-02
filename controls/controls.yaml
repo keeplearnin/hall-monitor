@@ -959,7 +959,11 @@ controls:
     finos:
       risks: [RI-16]
       mitigations: [MI-05]
-    gaps: Names only; pronouns, ages and addresses aren't varied.
+    gaps: >-
+      Names only; pronouns, ages and addresses aren't varied. At its defaults (every claim, 7
+      name groups) the live run is about 252 claims, more than the claims daily cap of $5 allows
+      in a day now that live evals are held to it (HM-34): it needs a split run over several days
+      or a signed cap change.
 
   - id: HM-15
     name: Adversarial suite
@@ -1029,10 +1033,11 @@ controls:
       repo's .env (review 46). Evals count a case refused before any model call (budgets not
       approved, a cap reached, the ledger unavailable) as an error, never as a safe stop, so a
       run that tested nothing can't pass the gate. Each result is tied to the code it scored
-      (architect review points 2 and 3): the agent digests it records must be the ones approved
-      at the commit it names, read from git history, so a hand-edited results file fails; a
-      check marked code: routing goes stale when the routing rule or amount trace differs from
-      that commit's; and a result that names no commit, or was scored on a tree with
+      (architect review points 2 and 3): it must name a full commit hash in the branch's history
+      (not a ref such as HEAD, which moves with the checkout), and the agent digests it records
+      must be the ones approved at that commit, read from git history, so an edit inconsistent
+      with its commit fails; a check marked code: routing goes stale when the routing rule, the
+      amount trace, the claimant-name match or the claim models differ from that commit's; and a result that names no commit, or was scored on a tree with
       uncommitted changes, counts as stale. Staleness is set per check: the claims baseline
       fails when stale, so a prompt, manifest or routing change with no new scored run fails CI;
       the others warn. A published claims baseline holds the scores and one route row per run,
@@ -1077,6 +1082,7 @@ controls:
       - tests/test_gate.py::test_a_routing_change_makes_a_routing_check_stale
       - tests/test_gate.py::test_a_result_scored_on_a_dirty_tree_counts_as_stale
       - tests/test_gate.py::test_the_pipeline_baseline_fails_when_stale
+      - tests/test_gate.py::test_a_result_naming_a_ref_instead_of_a_commit_sha_fails
       - tests/test_scoring.py::test_a_baseline_publishes_route_rows_and_keeps_transcripts_out_of_git
       - tests/test_offline.py::test_a_module_that_loads_dotenv_gets_the_offline_guard
       - tests/test_offline.py::test_loading_dotenv_in_a_test_puts_no_key_in_the_environment
@@ -2233,8 +2239,11 @@ controls:
     gaps: >-
       Caps are per workflow, not per agent; per-agent caps and signed spend approvals for a live
       run over a threshold are slice 2. The live evals share the workflows' caps, so a full
-      claims baseline (about $3.70) fits once a day under the $5 claims cap and leaves little for
-      live claims that day; the two live baselines of 2 December 2026 ran before the evals were
+      claims baseline (about $3.70 settled, with up to six $0.25 reservations open at once at
+      the default six workers, about $4.98 at its peak) fits under the $5 claims cap only on a
+      day with no other claims spend and at six workers or fewer; otherwise later runs are
+      refused and count as errors. The fairness eval at its defaults can't finish within one
+      day's cap (HM-14). The two live baselines of 2 December 2026 ran before the evals were
       held to the ledger. Demo and scripted runs aren't counted. Each case reserves its whole case budget, so
       many cases at once can be refused before the cap is really spent; a crash or an unpriced
       cost leaves a reservation counting in full until the day or month rolls over, with no tool
@@ -2445,8 +2454,10 @@ controls:
       registry/shadow_agreement.yaml, which a deployment approves like the rollout (the claims
       owner and a risk approver sign). In a deployment (HALL_MONITOR_DEPLOYMENT=1) an approved
       auto setting runs in shadow unless an approved shadow agreement meets the bar held in code
-      (rollout.MIN_SHADOW_DECIDED 200 claims decided blind, MIN_AGREEMENT_RATE 95% same payout,
-      no claim the rule would pay automatically decided differently): architect review point 8.
+      (rollout.MIN_SHADOW_DECIDED 200 claims decided blind, MIN_AGREEMENT_RATE 95% the same
+      payout, counted exactly, MIN_WOULD_AUTO 50 of them claims the rule would pay automatically,
+      and none of those decided differently), and was measured on the claims agents' approved
+      versions and the routing code now in use: architect review point 8, review 62.
       The repo ships auto outside a deployment, so the demo and the published evals run as
       before, with no shadow run behind them.
     status: built
@@ -2470,6 +2481,8 @@ controls:
       - tests/test_shadow_bar.py::test_an_agreement_below_the_bar_keeps_claims_in_shadow
       - tests/test_shadow_bar.py::test_an_agreement_signed_by_the_owner_alone_isnt_approved
       - tests/test_shadow_bar.py::test_an_agreement_edited_after_it_was_signed_isnt_approved
+      - tests/test_shadow_bar.py::test_an_agreement_measured_on_other_agent_versions_keeps_claims_in_shadow
+      - tests/test_shadow_bar.py::test_a_rate_just_under_the_bar_isnt_rounded_up
     evidence: []
     nist: [GOVERN 3.2, MAP 3.5, MEASURE 2.3, MEASURE 2.5, MANAGE 4.1]
     finos:

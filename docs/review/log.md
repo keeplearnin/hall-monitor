@@ -1963,3 +1963,34 @@ Fixes:
 | 6. The README's claims row read as if the injection eval ran on the current agents | Medium | It says earlier agent versions |
 | 7. The README, readiness row 32, the runbook and the gate's comment still tied `stale_results: warn` to a fresh live baseline | Low | They name the two results still stale: the seeded critic eval and the live injection eval |
 | 8. The findings over-attributed hand-offs to the missing location | Low | Corrected: two of three; claim_005's hand-off was the critic disputing a correct history flag it has no tool to check |
+
+## Review 62 (pre-thursday-tier1): an external architect's review, tier 1
+
+**Source:** an external architect's ten-point review of the repository. Tier 1 is what changes no claim outcome:
+- point 8: shadow before auto, and live evals held to the spend caps;
+- points 2 and 3: the gate ties each result to its commit and the routing code;
+- point 6: the tracing path;
+- point 10: scores, not transcripts;
+- honest docs for points 1, 3, 7, 8 and 9.
+
+New ADRs: [0042](../adr/0042-results-tied-to-the-code-they-scored.md), [0043](../adr/0043-auto-needs-a-signed-shadow-bar.md), [0044](../adr/0044-telemetry-is-a-named-outbound-path.md). Points 1, 2, 4, 5, 7 and 9 need routing or approval changes, or a live run, so they are left for tier 2 and named in the register's gaps.
+
+**Reviewer:** the `governance-reviewer` agent, on the branch. It confirmed:
+- every offline test and the gate pass;
+- cap refusals count as errors in every live eval;
+- the only Anthropic client is built in `egress.py`, and Langfuse is imported only behind `enabled()`;
+- the route rows carry codes and amounts only, and the transcripts' SHA-256s match the files at `61abd87`.
+
+Fixes, test-first where they are code:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The gate took any git ref as the scored commit: a result naming `HEAD` or `main` matched whatever was checked out and never went stale | Medium | Fixed: a full commit hash in the branch's history is required (`test_a_result_naming_a_ref_instead_of_a_commit_sha_fails`) |
+| 2. The bar had no minimum of claims the rule would pay automatically, so "none changed" held trivially with none | Medium | Fixed: at least 50 (`test_an_agreement_below_the_bar_keeps_claims_in_shadow`) |
+| 3. An approved agreement didn't record which agents or routing code it measured, so it outlived a prompt or routing change | Medium | Fixed: it records both, and auto is refused if either has changed (`test_an_agreement_measured_on_other_agent_versions_keeps_claims_in_shadow`, and the routing equivalent) |
+| 4. The agreement rate was rounded to three places before the 95% comparison (379 of 399 passed) | Low | Fixed: the agreement stores counts and the bar compares them exactly (`test_a_rate_just_under_the_bar_isnt_rounded_up`) |
+| 5. "A full baseline fits once a day under the $5 cap" held only on an empty ledger at six workers or fewer (peak about $4.98), and the fairness eval can't finish within a day's cap | Low (docs) | Fixed in HM-34, HM-14 and the runbook |
+| 6. The threat model, the desk design and the claims page contradicted the code or left the change out | Low (docs) | Fixed |
+| 7. On a fresh clone the override simulation crashed on route rows | Low | Fixed: it says the transcripts are needed (`test_the_override_simulation_on_a_scores_only_result_says_transcripts_are_needed`) |
+| 8. The routing hash left out `names.py` (who counts as the insured) and the claim models' helpers | Low | Fixed: both are in the routing set (`test_a_change_to_the_claimant_name_match_stales_the_baseline`) |
+| 9. The ledger test only searched the source; fairness and the live desk eval had no cap-refusal test | Low | Fixed: behavioural tests for both |

@@ -178,7 +178,7 @@ def test_digests_that_match_the_scored_commit_pass(tmp_path):
 
 def test_digests_the_scored_commit_never_approved_fail(tmp_path):
     """A hand-edited results.json: today's digests written onto a run at an older commit."""
-    ok, [result] = run_gate(_tied(tmp_path, commit="d711df8"))
+    ok, [result] = run_gate(_tied(tmp_path, commit="d711df81139f4bd6b54c7062cbfc8a330e96013f"))
     assert not ok and result.state == "fail"
     assert any("approved at d711df8" in f for f in result.failures)
 
@@ -220,3 +220,18 @@ def test_the_pipeline_baseline_fails_when_stale():
     config = yaml.safe_load((__import__("hall_monitor.evals.gate").evals.gate.CONFIG).read_text())
     [spec] = [s for s in config["checks"] if s["name"].startswith("Pipeline baseline")]
     assert spec.get("stale") == "fail" and spec.get("code") == "routing"
+
+
+@pytest.mark.parametrize("ref", ["HEAD", "main", "HEAD~0", "-p"])
+def test_a_result_naming_a_ref_instead_of_a_commit_sha_fails(tmp_path, ref):
+    """Review 62: a ref moves with the checkout, so a result naming one would never go stale."""
+    ok, [result] = run_gate(_tied(tmp_path, commit=ref, extra={"code": "routing"}))
+    assert not ok and any("commit" in f for f in result.failures)
+
+
+def test_a_change_to_the_claimant_name_match_stales_the_baseline():
+    """Review 62: who counts as the insured decides automatic payment too."""
+    from hall_monitor.evals.gate import CODE
+
+    assert "hall_monitor/names.py" in CODE["routing"]
+    assert "hall_monitor/claims/models.py" in CODE["routing"]

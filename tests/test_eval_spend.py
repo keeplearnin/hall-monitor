@@ -124,3 +124,29 @@ def test_every_live_eval_entry_point_builds_a_ledger():
 
     for module in (baseline, adversarial, critic_seeded, fairness, desk_evals, injection_live):
         assert "SpendLedger()" in inspect.getsource(module), module.__name__
+
+
+def test_the_fairness_eval_counts_a_cap_refusal_as_an_error(tmp_path):
+    """Review 62: the ledger is passed through, not only built."""
+    from hall_monitor.claims.evals import fairness
+
+    client = fake_client(outputs_from_truth(load_ground_truth(CLAIM.claim_id)))
+    rows = fairness.run([CLAIM.claim_id], 1, 1, REGISTRY, client, _full_ledger(tmp_path))
+    assert rows and all(r["error"] and "spend cap reached" in r["error"] for r in rows)
+
+
+def test_the_live_desk_eval_counts_a_cap_refusal_as_an_error(tmp_path):
+    from hall_monitor.budgets import approved_budgets as budgets_now
+    from hall_monitor.complaints import evals as desk_evals
+    from hall_monitor.complaints.ingest import PINNED_NAME, load_pinned
+    from hall_monitor.complaints.scripted import scripted_client
+
+    ledger = SpendLedger(tmp_path / "spend.sqlite", clock=_fixed_clock)
+    budgets = budgets_now()
+    limits = budgets.workflows["complaints"]
+    for i in range(int(limits.daily_usd / limits.case.max_cost_usd)):
+        ledger.reserve(budgets, "complaints", f"filler-{i}")
+    data = desk_evals.evaluate(
+        load_pinned(PINNED_NAME)[:3], scripted_client(), REGISTRY, "live", ledger
+    )
+    assert data["summary"]["errors"] == 3

@@ -697,3 +697,15 @@ def test_the_override_simulation_reads_the_local_transcripts(tmp_path):
 
     publish(tmp_path, {"git_commit": "x"}, {}, [_full_run()])
     assert simulate(tmp_path)["routed_to_adjuster"] == 1
+
+
+def test_the_override_simulation_on_a_scores_only_result_says_transcripts_are_needed(tmp_path):
+    """Review 62: a fresh clone has only the published route rows."""
+    import shutil
+
+    from hall_monitor.claims.evals.override import simulate
+
+    src = Path(__file__).resolve().parents[1] / "evals/results/live-baseline/results.json"
+    shutil.copy(src, tmp_path / "results.json")
+    with pytest.raises(ValueError, match="transcripts"):
+        simulate(tmp_path)

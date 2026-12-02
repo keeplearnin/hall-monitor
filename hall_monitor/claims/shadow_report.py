@@ -32,8 +32,9 @@ from pathlib import Path
 
 import yaml
 
-from hall_monitor.claims.rollout import RolloutMode
+from hall_monitor.claims.rollout import RolloutMode, measured_agents, routing_digest
 from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR
 
 MODES = (RolloutMode.SHADOW.value, RolloutMode.ASSIST.value)
 PAYOUT_TOLERANCE_USD = 0.005  # as the override rule counts a different payout (approval.py)
@@ -104,17 +105,21 @@ def agreement(audit: AuditLog) -> dict:
     return report
 
 
-def write_agreement(report: dict, path: Path) -> None:
+def write_agreement(report: dict, path: Path, registry_dir: Path = DEFAULT_REGISTRY_DIR) -> None:
     """Write the shadow run's figures as the agreement file a deployment's auto setting needs
-    (claims/rollout.py). Approving it is a separate, signed step."""
+    (claims/rollout.py), with the agent versions and routing code it measured: those approved
+    and checked out when it is written, so write it before changing either. Approving it is a
+    separate, signed step."""
     shadow = report["shadow"]
     canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
     agreement = {
         "report_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
         "decided": shadow["decided"],
-        "agreement_rate": shadow["agreement_rate"] or 0.0,
+        "same_payout": shadow["same_payout"],
         "would_auto": shadow["would_auto"],
         "would_auto_changed": shadow["would_auto_changed"],
+        "agents": measured_agents(registry_dir),
+        "routing_sha256": routing_digest(),
     }
     header = (
         "# A shadow run's agreement (claims/shadow_report.py). Approve it with\n"

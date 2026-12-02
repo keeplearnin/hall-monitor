@@ -20,8 +20,13 @@ the safe default and the shipped file point opposite ways, and no shadow run has
   report. It is approved by digest like the rollout setting, signed by the claims owner and a
   risk approver (`shadow_agreement` in `governance/approval_signing.py`).
 - **The bar is in code.** `claims/rollout.py` holds it: at least 200 claims decided blind, at
-  least 95% with the same payout, and none the rule would pay automatically decided
-  differently. Moving it is a reviewed code change.
+  least 95% with the same payout (counted exactly, not from a rounded rate), at least 50 of
+  them claims the rule would pay automatically, and none of those decided differently. Moving
+  it is a reviewed code change.
+- **The evidence is for these agents and this routing.** The agreement records the claims
+  agents' approved digests and prompt hashes, and the hash of the routing code, when it is
+  written. If either has changed since, auto is refused: evidence about one set of agents
+  doesn't carry over to another (review 62).
 - **Deployment mode enforces it.** With `HALL_MONITOR_DEPLOYMENT=1`, an approved auto setting
   runs in shadow unless an approved agreement meets the bar. `rollout.auto_refused` says why.
   Assist isn't held to the bar: every claim still goes to a person.

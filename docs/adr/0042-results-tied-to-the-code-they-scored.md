@@ -25,13 +25,15 @@ empty promise.
 
 ## Decision
 
-- **Tied to the commit.** A result names the commit it was scored at (`meta.git_commit`). The
-  gate reads `registry/approvals.yaml` at that commit from git history and requires the agent
+- **Tied to the commit.** A result names the commit it was scored at (`meta.git_commit`), as a
+  full hash in the branch's history; a ref such as `HEAD` or `main`, which moves with the
+  checkout, fails (review 62). The gate reads `registry/approvals.yaml` at that commit from git history and requires the agent
   digests and prompt hashes the result records to be the ones approved there. A mismatch is a
   failure: the result says something about itself that its own commit contradicts. A commit the
   history doesn't have is a failure too. CI fetches the full history.
 - **Routing is code that can go stale.** A check marked `code: routing` hashes
-  `claims/routing.py` and `claims/amounts.py` at the result's commit and now; if they differ,
+  `claims/routing.py`, `claims/amounts.py`, `names.py` (the claimant-name match) and
+  `claims/models.py` (the helpers routing reads) at the result's commit and now; if they differ,
   the result is stale, as it is when an agent changes. The claims baseline, the live injection
   eval, the adversarial and fairness evals, and the scripted agentic and day-one results are
   marked.
@@ -58,7 +60,7 @@ empty promise.
 
 ## Consequences
 
-- Any change to `routing.py` or `amounts.py` fails CI until the claims baseline is run again
+- Any change to that routing code fails CI until the claims baseline is run again
   (about $4). That is the intent; it also makes routing work slower and costlier.
 - The tie needs the history: a shallow clone fails the gate.
 - A results file edited consistently with its commit (its summary numbers, say) still passes:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -36,8 +37,33 @@ CONFIG = ROOT / "evals" / "gate.yaml"
 # Code whose change makes a result stale, as an agent's does. "routing": the rule that decides
 # who decides a claim, and the amount trace it reads.
 CODE = {
-    "routing": ("hall_monitor/claims/routing.py", "hall_monitor/claims/amounts.py"),
+    # routing.py also reads the claimant-name match and the claim models' helpers (review 62).
+    "routing": (
+        "hall_monitor/claims/routing.py",
+        "hall_monitor/claims/amounts.py",
+        "hall_monitor/names.py",
+        "hall_monitor/claims/models.py",
+    ),
 }
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _a_commit_on_this_branch(commit: str) -> bool:
+    """A full commit hash git knows, in HEAD's history: not a ref such as HEAD or main, which
+    moves with the checkout, so a result naming one would never go stale (review 62)."""
+    if not _SHA.fullmatch(commit):
+        return False
+    for args in (
+        ["cat-file", "-e", f"{commit}^{{commit}}"],
+        ["merge-base", "--is-ancestor", commit, "HEAD"],
+    ):
+        try:
+            done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if done.returncode != 0:
+            return False
+    return True
 
 
 def _git_show(commit: str, path: str) -> bytes | None:
@@ -77,6 +103,10 @@ def tie(data: dict, code: str | None) -> tuple[list[str], list[str]]:
     commit = meta.get("git_commit")
     if not commit:
         return [], ["names no commit, so what it scored can't be tied to code"]
+    if not isinstance(commit, str) or not _a_commit_on_this_branch(commit):
+        return [
+            f"its commit {str(commit)[:12]!r} isn't a full commit hash in this branch's history"
+        ], []
     failures, stale = [], []
     if agents:
         raw = _git_show(commit, "registry/approvals.yaml")
