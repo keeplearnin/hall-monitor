@@ -110,3 +110,59 @@ def _registry_without_stops() -> Path:
 
 
 TEST_REGISTRY_DIR = _registry_without_stops()
+
+
+# --- Signed approvals in a registry copy ---------------------------------------------------------
+
+RISK_APPROVER = "risk-101"
+
+
+def sign_approvals(registry_dir: Path, at: str | None = None) -> None:
+    """Sign everything in a registry copy's approvals file as it now stands, with the demo keys:
+    the root signs owners.yaml, and each item gets its owners' and the risk approver's
+    signatures. For tests that approve a change on purpose; approvals.yaml's content (and any
+    signed cleared stops) is kept as it is."""
+    from hall_monitor.governance import approval_signing as signing_rules
+
+    at = at or signing_rules.today().isoformat()
+    path = registry_dir / APPROVALS_FILENAME
+    approvals = yaml.safe_load(path.read_text())
+    owners_doc = yaml.safe_load((registry_dir / "owners.yaml").read_text())
+    root = signing_rules.demo_key(signing_rules.ROOT_ID)
+    approvals["owners"] = signing_rules.sign_owners(owners_doc, root)
+    budgets = yaml.safe_load((registry_dir / "budgets.yaml").read_text())["workflows"]
+    claims_owner = budgets["claims"]["owner"]
+    workflow_owners = sorted({w["owner"] for w in budgets.values()})
+
+    def sign(kind: str, item: str, entry: dict, people: list[str]) -> None:
+        entry["signatures"] = [
+            signing_rules.sign_item(kind, item, entry, p, signing_rules.demo_key(p), at)
+            for p in people
+        ]
+
+    for agent, entry in approvals["agents"].items():
+        manifest = yaml.safe_load((registry_dir / f"{agent}.yaml").read_text())
+        sign("agent", agent, entry, [manifest["owner"], RISK_APPROVER])
+    for kind, people in (
+        ("budgets", [*workflow_owners, RISK_APPROVER]),
+        ("adjusters", [claims_owner, RISK_APPROVER]),
+        ("rollout", [claims_owner, RISK_APPROVER]),
+    ):
+        if kind in approvals:
+            sign(kind, kind, approvals[kind], people)
+    path.write_text(yaml.safe_dump(approvals, sort_keys=True))
+
+
+def clear_stop(registry_dir: Path, agent: str, stop: str, by: str | None = None) -> None:
+    """Record a stop as cleared in a registry copy, signed by the agent's owner (or `by`)."""
+    from hall_monitor.governance import approval_signing as signing_rules
+
+    if by is None:
+        by = yaml.safe_load((registry_dir / f"{agent}.yaml").read_text())["owner"]
+    path = registry_dir / APPROVALS_FILENAME
+    approvals = yaml.safe_load(path.read_text())
+    record = signing_rules.sign_stop(
+        agent, stop, by, signing_rules.demo_key(by), signing_rules.today().isoformat()
+    )
+    approvals["agents"][agent].setdefault("cleared_stops", []).append(record)
+    path.write_text(yaml.safe_dump(approvals, sort_keys=True))

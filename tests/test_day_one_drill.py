@@ -90,7 +90,7 @@ def test_the_drill_fails_when_the_registry_crashes_at_load(monkeypatch):
     real = registry_module.Registry.from_dir.__func__
 
     def crash(cls, path=registry_module.DEFAULT_REGISTRY_DIR):
-        if path.name in ("manifest_edited", "prompt_changed", "no_hall_pass"):
+        if path.name in ("manifest_edited", "prompt_changed", "owner_alone", "no_hall_pass"):
             raise KeyError("broken")
         return real(cls, path)
 
@@ -141,3 +141,20 @@ def test_the_api_failure_scenario_is_a_real_api_error():
 def test_the_drill_runs_with_the_audit_key_in_the_environment(monkeypatch):
     monkeypatch.setenv("HALL_MONITOR_AUDIT_KEY", "drill-test-key")
     assert day_one_drill.run()["summary"]["failed"] == 0
+
+
+def test_the_drill_fails_when_approval_signatures_are_not_checked(monkeypatch):
+    """Signed approvals: an approval its owner signed alone must not count."""
+    import yaml
+
+    from hall_monitor.governance import approval_signing
+
+    def unchecked(registry_dir):
+        raw = yaml.safe_load((registry_dir / "approvals.yaml").read_text())
+        return {
+            "agents": {a: approval_signing.content(e) for a, e in raw["agents"].items()},
+            **{k: approval_signing.content(raw[k]) for k in approval_signing.KINDS},
+        }
+
+    monkeypatch.setattr(approval_signing, "verified_approvals", unchecked)
+    assert "HM-01" in _failed(day_one_drill.run())

@@ -24,7 +24,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-from hall_monitor.registry import APPROVALS_FILENAME, DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME
+from hall_monitor.governance.approval_signing import verified_approvals
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME
 
 
 class RolloutMode(StrEnum):
@@ -53,9 +54,10 @@ def approved_mode(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> RolloutMode:
     approved version."""
     try:
         setting = load_rollout(registry_dir / ROLLOUT_FILENAME)
-        approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text()) or {}
     except Exception:
         return RolloutMode.SHADOW
-    if setting.digest() != (approvals.get("rollout") or {}).get("digest"):
+    # Only a signed approval counts: a risk approver's, or the claims owner's alone for shadow.
+    approved = verified_approvals(registry_dir)["rollout"] or {}
+    if setting.digest() != approved.get("digest"):
         return RolloutMode.SHADOW
     return setting.claims

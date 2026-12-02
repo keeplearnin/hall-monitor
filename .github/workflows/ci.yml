@@ -59,6 +59,10 @@ jobs:
               "$RUNNER_TEMP/base-stops.yaml" registry/stops.yaml
           fi
 
+      # Every approval must be signed by the right people (HM-01, ADR 0040).
+      - name: Approvals are signed
+        run: uv run python -m hall_monitor.approvals verify
+
       # Published eval results must meet evals/gate.yaml. No model calls.
       - name: Eval gate
         run: uv run python -m hall_monitor.evals.gate

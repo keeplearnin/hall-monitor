@@ -18,8 +18,8 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
+from hall_monitor.governance.approval_signing import unsigned_reason, verified_approvals
 from hall_monitor.registry import (
-    APPROVALS_FILENAME,
     BUDGETS_FILENAME,
     DEFAULT_REGISTRY_DIR,
     OWNERS_FILENAME,
@@ -101,8 +101,9 @@ def load_budgets(path: Path = DEFAULT_REGISTRY_DIR / BUDGETS_FILENAME) -> Budget
 
 
 def approved_budget_digest(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> str | None:
-    approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text()) or {}
-    return (approvals.get("budgets") or {}).get("digest")
+    """The budgets digest in approvals.yaml, if the workflow owners and a risk approver signed
+    it (governance/approval_signing.py); None otherwise."""
+    return (verified_approvals(registry_dir)["budgets"] or {}).get("digest")
 
 
 def approved_budgets(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> Budgets:
@@ -116,6 +117,7 @@ def approved_budgets(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> Budgets:
         ) from None
     if budgets.digest() != approved_budget_digest(registry_dir):
         raise BudgetsNotApproved(
-            f"spend budgets not approved: {BUDGETS_FILENAME} is not the approved version"
+            f"spend budgets not approved: {BUDGETS_FILENAME} "
+            f"{unsigned_reason(registry_dir, 'budgets', budgets.digest())}"
         )
     return budgets

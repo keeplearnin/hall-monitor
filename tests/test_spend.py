@@ -19,6 +19,7 @@ from hall_monitor.complaints.pipeline import DeskLimits
 from hall_monitor.gateway import cost
 from hall_monitor.registry import APPROVALS_FILENAME, BUDGETS_FILENAME, DEFAULT_REGISTRY_DIR
 from hall_monitor.spend import SpendCapReached, SpendLedger, finish_case, start_case
+from tests.fakes import sign_approvals
 
 NOON = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
 
@@ -44,6 +45,7 @@ def _approve(registry_dir):
     approvals = yaml.safe_load(path.read_text())
     approvals["budgets"] = {"digest": load_budgets(registry_dir / BUDGETS_FILENAME).digest()}
     path.write_text(yaml.safe_dump(approvals))
+    sign_approvals(registry_dir)
 
 
 # --- The budgets file is approved like a hall pass ----------------------------------------------

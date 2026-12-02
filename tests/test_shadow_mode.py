@@ -19,7 +19,13 @@ from hall_monitor.claims.models import NextStep
 from hall_monitor.claims.rollout import RolloutMode, approved_mode
 from hall_monitor.claims.workflow import open_workflow
 from hall_monitor.registry import APPROVALS_FILENAME, Registry
-from tests.fakes import TEST_REGISTRY_DIR, fake_client, outputs_from_truth, signed_decision
+from tests.fakes import (
+    TEST_REGISTRY_DIR,
+    fake_client,
+    outputs_from_truth,
+    sign_approvals,
+    signed_decision,
+)
 
 REGISTRY = Registry.from_dir(TEST_REGISTRY_DIR)
 GATEWAY = claims_gateway(REGISTRY)
@@ -110,6 +116,8 @@ def test_an_approved_setting_is_read_from_the_file(tmp_path):
     approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text())
     approvals["rollout"] = {"digest": rollout.load_rollout(path).digest()}
     (registry_dir / APPROVALS_FILENAME).write_text(yaml.safe_dump(approvals))
+    assert approved_mode(registry_dir) is RolloutMode.SHADOW  # recorded, not yet signed
+    sign_approvals(registry_dir)
     assert approved_mode(registry_dir) is RolloutMode.ASSIST
 
 

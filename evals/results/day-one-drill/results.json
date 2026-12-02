@@ -1,10 +1,10 @@
 {
   "summary": {
-    "scenarios": 16,
+    "scenarios": 17,
     "failed": 0,
     "by_control": {
       "HM-01": {
-        "passed": 4
+        "passed": 5
       },
       "HM-03": {
         "passed": 4
@@ -39,6 +39,21 @@
     {
       "control": "HM-01",
       "scenario": "a prompt changed without approval stops the claim for a person",
+      "expected": {
+        "route": "adjuster",
+        "stopped": true,
+        "stop_kind": "hall pass refused"
+      },
+      "observed": {
+        "route": "adjuster",
+        "stopped": true,
+        "stop_kind": "hall pass refused"
+      },
+      "passed": true
+    },
+    {
+      "control": "HM-01",
+      "scenario": "a manifest change signed by its owner but no risk approver stops the claim",
       "expected": {
         "route": "adjuster",
         "stopped": true,
@@ -267,8 +282,8 @@
     }
   ],
   "meta": {
-    "run_at": "2026-12-01 21:25 UTC",
-    "git_commit": "aded29d7c069e2ef0599fe9aa609eaff1f04d1b6",
+    "run_at": "2026-12-02 00:07 UTC",
+    "git_commit": "ea87928ca44c5adf012dc4d097b5ebc6f23172d4",
     "git_dirty": false,
     "mode": "scripted-drill",
     "agents": [

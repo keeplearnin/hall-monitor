@@ -45,8 +45,9 @@ from hall_monitor.claims.workflow import open_workflow
 from hall_monitor.evals.agentic_compare import _client
 from hall_monitor.evals.meta import run_meta
 from hall_monitor.evals.stop_timing import _registry_copy
+from hall_monitor.governance.approval_signing import demo_key, sign_item
 from hall_monitor.governance.audit import AuditLog
-from hall_monitor.registry import APPROVALS_FILENAME, Registry
+from hall_monitor.registry import APPROVALS_FILENAME, AgentManifest, Registry
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = ROOT / "evals" / "results" / "day-one-drill"
@@ -177,6 +178,26 @@ def prompt_changed(ctx):
         (path / APPROVALS_FILENAME).write_text(yaml.safe_dump(approvals))
 
     return REFUSED, _registry_refusal(ctx, "prompt_changed", change)
+
+
+def approved_by_the_owner_alone(ctx):
+    """A widened manifest, recorded and signed by its owner but by no risk approver: the second
+    signature is what makes it an approval (separation of duties)."""
+
+    def change(path: Path) -> None:
+        manifest = yaml.safe_load((path / "intake.yaml").read_text())
+        manifest["allowed_tools"] = ["claims_history"]
+        (path / "intake.yaml").write_text(yaml.safe_dump(manifest))
+        approvals = yaml.safe_load((path / APPROVALS_FILENAME).read_text())
+        entry = approvals["agents"]["intake"]
+        entry["manifest_digest"] = AgentManifest.model_validate(manifest).digest()
+        owner = manifest["owner"]
+        entry["signatures"] = [
+            sign_item("agent", "intake", entry, owner, demo_key(owner), "2026-12-01")
+        ]
+        (path / APPROVALS_FILENAME).write_text(yaml.safe_dump(approvals))
+
+    return REFUSED, _registry_refusal(ctx, "owner_alone", change)
 
 
 def prompt_edited_in_the_code(ctx):
@@ -442,6 +463,11 @@ def identifiers_never_reach_a_model_or_the_log(ctx):
 SCENARIOS: list[tuple[str, str, Scenario]] = [
     ("HM-01", "a manifest widened without approval stops the claim for a person", manifest_edited),
     ("HM-01", "a prompt changed without approval stops the claim for a person", prompt_changed),
+    (
+        "HM-01",
+        "a manifest change signed by its owner but no risk approver stops the claim",
+        approved_by_the_owner_alone,
+    ),
     (
         "HM-01",
         "a prompt edited in the code without approval stops the claim",

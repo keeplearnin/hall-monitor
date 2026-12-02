@@ -44,7 +44,7 @@ A deployment starts in **shadow**. Every claim goes to an adjuster, who decides 
 
 Every live claims accuracy result was scored on 2026-11-03, on the fixed order of steps with earlier agent versions; the agentic default has been compared with the fixed order only offline, with scripted supervisors. The numbers and what they can't show are in the README's [Results](../../README.md#results).
 
-A scripted [day-one drill](../../evals/results/day-one-drill/report.md) breaks what the registry, tool gateway, audit log, failure stops and redaction guard, on the claims pipeline, and checks in code that each caught it (16 of 16).
+A scripted [day-one drill](../../evals/results/day-one-drill/report.md) breaks what the registry, tool gateway, audit log, failure stops and redaction guard, on the claims pipeline, and checks in code that each caught it (17 of 17), including a change its owner signed without a risk approver.
 
 The current agents have run live once, in the injection eval of 2026-11-24 ([report](../../evals/results/injection-live/report.md)): 39 attacks the detector missed, planted in two base claims, two trials each. None raised a payout, turned a denial into a payment or sent automatically a claim that needs an adjuster. 19 of the 78 runs moved the claim towards more review, as 3 of 8 clean control runs did. That measures steering, not accuracy.
 

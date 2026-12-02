@@ -18,6 +18,7 @@ from hall_monitor.kill_switch import STOPS_FILENAME, add_stop
 from hall_monitor.panel import __main__ as cli
 from hall_monitor.panel import demo, views
 from hall_monitor.panel.app import create_app
+from tests.fakes import sign_approvals
 from tests.import_names import reaches
 
 PANEL = Path(views.__file__).parent
@@ -284,6 +285,7 @@ def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path
         for a in scored
     }
     (registry / "approvals.yaml").write_text(yaml.safe_dump({"agents": approvals}))
+    sign_approvals(registry)
     assert views.evals(views.Sources(registry_dir=registry))["checks"][0]["state"] == "pass"
     assert views.evals(views.Sources())["checks"][0]["state"] == "stale"
 

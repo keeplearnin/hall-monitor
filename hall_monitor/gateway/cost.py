@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
 from hall_monitor.budgets import SpendRefused, approved_budgets
-from hall_monitor.registry import APPROVALS_FILENAME, BUDGETS_FILENAME, DEFAULT_REGISTRY_DIR
+from hall_monitor.registry import (
+    APPROVALS_FILENAME,
+    BUDGETS_FILENAME,
+    DEFAULT_REGISTRY_DIR,
+    OWNERS_FILENAME,
+)
 from hall_monitor.shared_models import AgentCall
 
 _REGISTRY_DIR = DEFAULT_REGISTRY_DIR
@@ -27,11 +33,14 @@ def _approved_prices() -> tuple[dict[str, tuple[float, float]], float, float]:
 def _source() -> tuple | None:
     """What the prices were read from: the two files' change times and sizes."""
     try:
-        return tuple(
+        # Today's date too: with an approval maximum age, the budgets' approval can lapse
+        # overnight without any file changing (review 56).
+        return (datetime.now(UTC).date(),) + tuple(
             (s.st_mtime_ns, s.st_size)
             for s in (
                 (_REGISTRY_DIR / BUDGETS_FILENAME).stat(),
                 (_REGISTRY_DIR / APPROVALS_FILENAME).stat(),
+                (_REGISTRY_DIR / OWNERS_FILENAME).stat(),  # the keys the approval is checked by
             )
         )
     except OSError:
