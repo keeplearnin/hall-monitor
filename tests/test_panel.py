@@ -276,18 +276,29 @@ def test_a_snapshot_saves_every_page_and_every_link_resolves(src, tmp_path):
 
 
 def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path, demo_data):
-    """Approvals that match what the baseline scored make that result current for this panel,
-    while the repository's approvals still find it stale."""
-    registry = _registry_copy(demo_data, tmp_path)
+    """Approvals that match what the baseline scored make it current for this panel; the same
+    approvals naming another version of one agent make it stale. The repository's approvals
+    find it current (the live baseline of 2 December 2026)."""
     scored = views.evals(views.Sources())["checks"][0]["agents"]
     approvals = {
-        a["agent_id"]: {"manifest_digest": a["manifest_digest"], "version": a["agent_version"]}
+        a["agent_id"]: {
+            "manifest_digest": a["manifest_digest"],
+            "version": a["agent_version"],
+            "prompt_sha256": a["prompt_template_sha256"],
+        }
         for a in scored
     }
-    (registry / "approvals.yaml").write_text(yaml.safe_dump({"agents": approvals}))
-    sign_approvals(registry)
-    assert views.evals(views.Sources(registry_dir=registry))["checks"][0]["state"] == "pass"
-    assert views.evals(views.Sources())["checks"][0]["state"] == "stale"
+
+    def panel_state(name, agents):
+        registry = _registry_copy(demo_data, tmp_path / name)
+        (registry / "approvals.yaml").write_text(yaml.safe_dump({"agents": agents}))
+        sign_approvals(registry)
+        return views.evals(views.Sources(registry_dir=registry))["checks"][0]["state"]
+
+    assert panel_state("same", approvals) == "pass"
+    other = {**approvals, "intake": {**approvals["intake"], "manifest_digest": "0" * 64}}
+    assert panel_state("other", other) == "stale"
+    assert views.evals(views.Sources())["checks"][0]["state"] == "pass"
 
 
 # --- Review 7 findings -----------------------------------------------------------------------

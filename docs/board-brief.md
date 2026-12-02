@@ -26,7 +26,7 @@ show, claim by claim, what the AI was allowed to do and who decided.
 
 | Risk | Control | How we know it works |
 |---|---|---|
-| AI decides something it shouldn't | A fixed software rule sends any denial (a partial one too: paying less than was claimed), payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | 0 of 204 test runs let a claim through that needed a person (those runs scored earlier versions of the AI steps and an older, looser rule) |
+| AI decides something it shouldn't | A fixed software rule sends any denial (a partial one too: paying less than was claimed), payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | On the current AI steps, 108 of 108 test runs routed correctly and none let a claim through that needed a person (36 synthetic claims, 2 December 2026) |
 | Wrong amount paid | A second AI checks the first and sends errors back; corrections that change a decision go to a person | Caught 84 of 84 planted errors, 1 false alarm in 34 (on an earlier version) |
 | Unapproved AI in use | Each AI step needs an approved permit; any change to its model, tools or core instructions is refused at run time until re-approved (not yet covered: the policy wording it reads, the descriptions of the look-ups it may use, and the text sending a correction back) | Automated tests on every change |
 | AI misbehaving in use | Each AI step has a named owner who can stop it at once, without an approval; turning it back on needs one | Automated tests; relies on repository controls not yet switched on |
@@ -34,7 +34,7 @@ show, claim by claim, what the AI was allowed to do and who decided.
 | Manipulated claims | Claim text treated as evidence, never instructions; suspicious text sent to a person; AI can look up only that claim's records (earlier claims are matched by name, so namesakes share them) | 10 attack tests built, not yet run live. Separately, in a live run on the current AI steps, none of 39 attacks the detector missed raised a payout, turned a denial into a payment or let a claim through that needed a person (two claims, two trials each) |
 | Unfair outcomes | Each claim re-run with names from six groups to see if outcomes change | Test built; not yet run live |
 | No record for the regulator | Tamper-evident log of each claim's AI steps, look-ups, corrections, decision and cost | Automated tests |
-| AI choosing its own steps skips work | A supervising AI picks each next step but sees only codes, can't choose the outcome, and is checked by software at every step; skipped work sends the case to a person | Offline tests with hostile supervisors: no claim went through automatically that the fixed order sent to a person, and no complaint got less review. Neither supervisor has a live accuracy run |
+| AI choosing its own steps skips work | A supervising AI picks each next step but sees only codes, can't choose the outcome, and is checked by software at every step; skipped work sends the case to a person | Offline tests with hostile supervisors: no claim went through automatically that the fixed order sent to a person, and no complaint got less review. The claims supervisor ran live in the accuracy run on synthetic claims, but its choices aren't scored on their own; the complaint desk's hasn't run live |
 | AI spending runs away | Approved budgets per case and caps per day and month for each kind of work; a live case over a cap goes to a person with no AI call; changing a cap needs an approval | Automated tests, including many workers, each with its own connection, racing for the last of a cap; live runs only |
 | AI contacts a customer | The complaint desk is built never to send: one allow-listed outbound path, no sending tools, drafts with no address, and an automated check that fails if an ordinary way to send is added (a deliberately hidden one needs review to catch) | Automated tests on every change |
 | Manipulated complaints | Complaint text treated as evidence, never instructions; code sets which complaints need a specialist at minimum; the AI can only add review | An automated attacker got harm through in 3 of 18 attacks on the desk (8 of 18 before the fixes), assuming the AI fully taken over; the 3 left are complaints whose seriousness shows only in the free text, which the rules don't read |
@@ -47,19 +47,20 @@ each design choice are in the [decision records](adr/README.md).
 
 - **Fictional data, one author.** The same person wrote the claims and the answer keys. The
   numbers are early signals, not rates to rely on.
-- **Accuracy results are from earlier versions.** Every claims AI step has been revised since
-  its scored runs (3 November 2026), and the complaint desk's AI has never run live. No live
-  accuracy result exists on the current versions. The one live run on them tested attacks, not
-  accuracy.
+- **Accuracy is measured on synthetic claims only.** On the current claims AI steps, 36
+  fictional claims run 3 times each routed correctly every time, with 99.7% of facts and every
+  coverage decision right (2 December 2026). One person wrote both the claims and the answers,
+  and no real claim has been scored. The complaint desk's AI steps have no accuracy run yet.
 - **Recent controls untested live.** The privacy, attack and fairness defences pass automated
   tests but haven't had a scored live run (about $20 of AI usage).
-- **The supervising AIs haven't had a live accuracy run.** Their choices, and what they cost,
-  are measured only with scripted stand-ins.
+- **The supervising AIs' choices aren't scored on their own.** The claims supervisor ran live in
+  the accuracy run above, but how often it hands off or skips work isn't measured apart; the
+  complaint desk's supervisor is measured only with scripted stand-ins.
 - **Open attack findings.** The red-team run still gets 3 of 18 attacks through: complaints
   whose seriousness is only in the free text.
 - **No independent review yet.** An external review package is ready
   ([review](review/README.md)); nobody outside the project has reviewed it. A readiness check
-  against what a CIO or Chief AI Officer would ask scores 13 pass, 19 partial and 12 gaps of 44
+  against what a CIO or Chief AI Officer would ask scores 13 pass, 20 partial and 11 gaps of 44
   ([readiness checklist](readiness-checklist.md)).
 
 ## Decisions a board would need to make before any pilot

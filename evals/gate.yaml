@@ -7,8 +7,8 @@
 stale_results: warn
 
 checks:
-  - name: Pipeline baseline (34 claims)
-    results: evals/results/hardened-critic/results.json
+  - name: Pipeline baseline (36 claims, current agents, agentic path)
+    results: evals/results/live-baseline/results.json
     required: true
     min:
       extraction_accuracy: 0.97
@@ -32,7 +32,7 @@ checks:
 
   # The agentic claims path (HM-32, ADR 0028), offline: scripted supervisor policies, some
   # hostile, against the fixed path, with the specialists answering from the answer key. It
-  # measures code's bounds; no live supervisor has been evaluated.
+  # measures code's bounds; the claims supervisor's live run is the pipeline baseline above, and no live desk supervisor has been evaluated.
   - name: Agentic paths against the fixed paths, scripted (claims, complaint desk)
     results: evals/results/agentic-scripted/results.json
     required: true

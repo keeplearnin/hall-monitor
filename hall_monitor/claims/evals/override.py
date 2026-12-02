@@ -4,9 +4,11 @@
 
 The simulated adjuster decides every claim the routing rule sends to a person exactly as the
 answer key does. An override is a routed claim where that decision differs from the AI's
-recommendation (next step, or payout on a payment). Also counted: AI errors on claims routed
-automatically, which no person saw. Real adjusters disagree with the answer key and with each
-other, so this is a lower bound on the work the gate creates, not a forecast.
+recommendation (next step, or payout on a payment). A routed run with no AI recommendation (code
+filled in "request information" because none was current) is counted apart, not as an override.
+Also counted: AI errors on claims routed automatically, which no person saw. Real adjusters
+disagree with the answer key and with each other, so this is a lower bound on the work the gate
+creates, not a forecast.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import json
 import sys
 from pathlib import Path
 
+from hall_monitor.claims.agentic import NO_RECOMMENDATION
 from hall_monitor.claims.data import load_ground_truth
 from hall_monitor.claims.models import NextStep, Route
 
@@ -31,9 +34,18 @@ def ai_matches_key(result: dict, truth) -> bool:
     return True
 
 
+def _placeholder(result: dict) -> bool:
+    """Code's stand-in when no current recommendation exists, not the AI's answer: a run that
+    stopped (code writes "request information" with the stop reason) or one the supervisor
+    handed off before a recommendation was current."""
+    return bool(result.get("stopped_reason")) or result["recommendation"].get("reasons") == [
+        NO_RECOMMENDATION
+    ]
+
+
 def simulate(run_dir: Path) -> dict:
     data = json.loads((run_dir / "results.json").read_text())
-    routed = overrides = auto = auto_errors = 0
+    routed = overrides = auto = auto_errors = no_ai = 0
     examples: list[str] = []
     for run in data["runs"]:
         result = run["result"]
@@ -43,7 +55,9 @@ def simulate(run_dir: Path) -> dict:
         correct = ai_matches_key(result, truth)
         if result["routing"]["route"] == Route.ADJUSTER.value:
             routed += 1
-            if not correct:
+            if _placeholder(result):
+                no_ai += 1  # the adjuster decides from scratch: nothing of the AI's to override
+            elif not correct:
                 overrides += 1
                 examples.append(
                     f"{result['claim_id']} trial {run['score']['trial']}: AI "
@@ -57,7 +71,10 @@ def simulate(run_dir: Path) -> dict:
         "git_commit": data["meta"]["git_commit"],
         "routed_to_adjuster": routed,
         "overrides": overrides,
-        "human_override_rate": overrides / routed if routed else None,
+        # Routed runs where code, not the AI, filled in the recommendation (no current one).
+        "no_ai_recommendation": no_ai,
+        # Of the routed runs that carried an AI recommendation.
+        "human_override_rate": overrides / (routed - no_ai) if routed > no_ai else None,
         "routed_automatically": auto,
         "unreviewed_ai_errors": auto_errors,
         "override_examples": examples,

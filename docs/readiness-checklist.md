@@ -8,16 +8,15 @@ and public data running on one machine; "pass" is about the controls, not about 
 deployment. Every claim here was checked against the code; the [review log](review/log.md)
 records the skeptical review of this page.
 
-**Count:** 13 pass, 19 partial, 12 gap (44 items).
+**Count:** 13 pass, 20 partial, 11 gap (44 items).
 
 ## Top gaps
 
-1. **No live accuracy evidence on the approved agents.** Neither worked example's agents has a
-   live accuracy run on its current versions. The claims baseline (2026-11-03) was scored on
-   earlier versions and the fixed order; the claims and desk supervisors and the complaint triage
-   agent have never had a live accuracy run. The one live run on the current agents is the
-   injection eval (2026-11-24: 0 of 55 missed attacks worked), which measures steering, not
-   accuracy. A live claims baseline costs about $5–8 and runs only when Hari approves the spend.
+1. **Live accuracy evidence: claims only, on synthetic claims.** The claims agents have a live
+   baseline on their current versions (2026-12-02: 36 synthetic claims x 3 on the agentic path,
+   108 of 108 routes right, 99.7% extraction). The desk supervisor and the complaint triage
+   agent have never had a live accuracy run, and nothing has been scored on real claims. The injection eval (2026-11-24: 0 of 55 missed attacks worked) is
+   the other live run on the current agents; it measures steering, not accuracy.
 2. **Change control isn't enforced on GitHub.** Branch protection is off: CI and the eval gate run
    on every PR, but a failing check doesn't block a merge and CODEOWNERS isn't enforced, so one
    person can change and approve. A repository setting only Hari can change.
@@ -73,9 +72,9 @@ records the skeptical review of this page.
 | 24 | ISO/IEC 42001 mapping | **Partial** | [regulatory mapping](regulatory-mapping.md), clause level | Informal; not checked against the standard's text; no AI policy, risk register or management review |
 | 25 | EU AI Act, for a workflow in scope: logging (Art. 12) and human oversight (Art. 14) | **Partial** | Art. 12: the hash-chained log of every step, supervisor choice, routing decision, pack and signed decision; Art. 14: an adjuster signs every claim the routing rule sends to a person, within their authority, no agent can lower the route, owners can stop any agent ([mapping](regulatory-mapping.md)) | Neither remaining example is clearly Annex III (the retired HR leave example was treated as likely high-risk); demo signing keys; no log retention period (Art. 19, 26(6)); no panel sign-in; operator understanding and automation bias (Art. 14(4)) not addressed |
 | 26 | EU AI Act: transparency, deployer duties, impact assessment | **Gap** | [regulatory mapping](regulatory-mapping.md) lists them | Informing the people affected, the Art. 27 assessment and telling a claimant an AI prepared the claim are not done |
-| 27 | Evals: accuracy on the approved agents | **Gap** | One live claims baseline, on earlier agent versions and the fixed order ([hardened-critic](../evals/results/hardened-critic/findings.md)); [model cards](model-cards.md) show each agent's evidence | No live accuracy result on the approved claims or desk agents; the live injection eval on the current agents measures steering, not accuracy |
+| 27 | Evals: accuracy on the approved agents | **Partial** | A live claims baseline on the current agents and the agentic path ([live-baseline](../evals/results/live-baseline/findings.md)); [model cards](model-cards.md) show each agent's evidence | Synthetic claims with one author's answer keys; no live accuracy run on the complaint desk's agents |
 | 28 | Human oversight is real: what the agent decides alone vs what code forces to a person | **Pass** | Model cards ("may decide alone" / "code forces to a person"); routing in code (HM-04, HM-27); [ADR 0028](adr/0028-agent-picks-the-steps-code-holds-the-boundaries.md) | — |
-| 29 | Evidence it can't be bypassed (red-team results) | **Pass** | 27 scripted supervisor policies against the fixed paths (17 on claims, 10 on the desk): no claim through that the fixed path sent to a person, no complaint given less review ([results](../evals/results/agentic-scripted/report.md), gated); the agentic red-team tests; reviews 22, 23 and 25 found bypasses, all fixed and now covered by the eval | The boundaries are in code, so a live model meets the same checks; the 27 policies are a sample of hostile behaviour, not an exhaustive search, and neither supervisor has a live accuracy run (both ran live only in the injection eval) |
+| 29 | Evidence it can't be bypassed (red-team results) | **Pass** | 27 scripted supervisor policies against the fixed paths (17 on claims, 10 on the desk): no claim through that the fixed path sent to a person, no complaint given less review ([results](../evals/results/agentic-scripted/report.md), gated); the agentic red-team tests; reviews 22, 23 and 25 found bypasses, all fixed and now covered by the eval | The boundaries are in code, so a live model meets the same checks; the 27 policies are a sample of hostile behaviour, not an exhaustive search, and the desk supervisor has no live accuracy run (the claims supervisor ran live in the claims baseline, its choices not scored on their own) |
 | 30 | Fairness (four-fifths, adverse impact) | **Gap** | Counterfactual tests exist: claims name swap (HM-14, no published result), complaints by state and ZIP (HM-28, structural) | No group-level selection-rate analysis anywhere |
 | 31 | Monitoring: drift and override rate | **Gap** | Override rate simulated from evals (`hall_monitor/claims/evals/override.py`) | No live monitoring or drift tracking |
 | 32 | Eval gate in CI blocks regressions | **Partial** | `python -m hall_monitor.evals.gate` in CI with thresholds ([`gate.yaml`](../evals/gate.yaml)) | `stale_results: warn` until a fresh live baseline; branch protection off, so a failure doesn't block |
@@ -101,6 +100,6 @@ records the skeptical review of this page.
 
 The passes are controls that hold whatever the model does: routing, oversight, refusals, budgets,
 the kill switch, the audit trail. The partials and gaps are mostly about what is outside the code
-(organisational duties, repository settings, scheduled monitoring) and about measurement: no live
-accuracy run on the current claims or desk agents. That is the honest shape of the case: the boundaries are proven
-offline and enforced in code; how well the agents perform inside them is not yet measured.
+(organisational duties, repository settings, scheduled monitoring) and about measurement: live
+accuracy on the claims agents only, on synthetic claims, and none on the desk agents. That is the honest shape of the case: the boundaries are proven
+offline and enforced in code; how well the agents perform inside them is measured on synthetic claims only.

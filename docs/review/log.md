@@ -1895,3 +1895,25 @@ Five findings, all fixed test-first:
 | 3. The SDK retries a refused request, so it would be logged twice | Medium | Fixed: a refusal is recorded once per URL per client; the retry itself still happens, and is refused again |
 | 4. No test of the older-log fallback or of a forged entry | Medium | Fixed: tests for both |
 | 5. An earlier keyed entry copied as a fresh append could vouch for an older claim version | Low | Fixed with 1: a copy at a new position fails its MAC, and only entries before the pack count |
+
+## Review 59 (live-baseline-current-agents): the first live baseline on the current agents
+
+**Reviewer:** the `governance-reviewer` agent, over two passes, on the publication of the live baseline: 36 synthetic claims × 3 trials on the agentic path with the critic, run on main at `dc08774` from a clean tree. The user approved the spend; the run cost $3.66.
+
+The reviewer confirmed against `results.json`:
+- every headline number;
+- that the recorded agent digests and prompt hashes match the approvals, so "on the current agents" is true;
+- that `results.json` is fit to publish.
+
+Fixes, test-first where they are code:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The run's one "override" was code's placeholder recommendation, not the AI's. After a supervisor hand-off, or in any stopped run, code writes "request information" so a person decides, and the override simulation scored it as the AI disagreeing | High | Fixed: such runs are counted apart as `no_ai_recommendation`, and the rate's denominator leaves them out (`test_a_code_placeholder_is_not_counted_as_the_ai_s_recommendation`). This also corrects the older published rates: hardened with critic goes from 1 of 59 to 0 of 58, and without critic from 2 of 60 to 1 of 59 |
+| 2. About a dozen lines across the README, business summary, board brief, readiness checklist, regulatory mapping, model cards, the gate comment and HM-32 still said there was no live run on the current agents | High | Fixed; HM-32's evidence now cites the baseline, with a pending live desk run |
+| 3. The report's Definitions were stale: "four agent calls", and a route rule missing partial denials and most other reasons | High | Fixed in the generator; `report.md` re-rendered from the saved results, no number changed (`test_the_report_describes_the_path_that_ran`) |
+| 4. The panel staleness test passed for the wrong reason (approvals without prompt hashes) | Medium | Fixed: it asserts pass for matching approvals, stale for another digest, and pass for the repository |
+| 5. The findings understated the critic: it flagged the missing locations that drove the two unresolved runs and the hand-offs | Medium | Fixed |
+| 6. An older result with no recorded path would be described as agentic | Low | Fixed: the default is the fixed order (`test_a_result_from_before_the_agentic_path_is_described_as_fixed`) |
+| 7. HM-17's "yes" on the first-deployment page hides that the gate still warns on stale results | Low | Stated in HM-17's gaps |
+| R. The re-review's Low items: a stale milestones sentence, HM-32's pending command missing `--limit`, the findings' hand-off count, and a test bound to the working directory | Low | Fixed |

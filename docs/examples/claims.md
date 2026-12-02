@@ -1,9 +1,9 @@
 # Insurance claims triage
 
 > **Status:** the first example and the most complete: agents, the agentic path, routing in code,
-> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live accuracy results
-> are from older agent versions;** the current agents have run live only in the injection eval
-> (see [Results](#results)).
+> the adjuster approval gate, signed decisions, the audit log and panel pages. **Live accuracy on the
+> current agents is from 36 synthetic claims** (2 December 2026), plus the injection eval (see
+> [Results](#results)).
 
 ## Why this domain
 
@@ -42,7 +42,7 @@ A deployment starts in **shadow**. Every claim goes to an adjuster, who decides 
 
 ## Results
 
-Every live claims accuracy result was scored on 2026-11-03, on the fixed order of steps with earlier agent versions; the agentic default has been compared with the fixed order only offline, with scripted supervisors. The numbers and what they can't show are in the README's [Results](../../README.md#results).
+The current agents were scored live on 2 December 2026, on the agentic path with the critic: 36 synthetic claims x 3 trials, 108 of 108 routes right, 99.7% extraction, 100% coverage reasoning, $0.034 a claim ([findings](../../evals/results/live-baseline/findings.md)). Earlier live results were scored on 2026-11-03, on the fixed order with earlier agent versions. The numbers and what they can't show are in the README's [Results](../../README.md#results).
 
 A scripted [day-one drill](../../evals/results/day-one-drill/report.md) breaks what the registry, tool gateway, audit log, failure stops and redaction guard, on the claims pipeline, and checks in code that each caught it (18 of 18), including a change its owner signed without a risk approver and a decision appended to the log file without the audit key.
 
@@ -59,7 +59,7 @@ uv run python -m hall_monitor.evals.agentic_compare        # agentic vs fixed wi
 uv run python -m hall_monitor.claims.evals.critic_seeded         # critic vs planted errors, about $2
 uv run python -m hall_monitor.claims.evals.adversarial            # attack suite, about $1
 uv run python -m hall_monitor.claims.evals.fairness               # name-swap fairness, about $10
-uv run python -m hall_monitor.claims.evals.override evals/results/hardened-critic  # no API calls
+uv run python -m hall_monitor.claims.evals.override evals/results/live-baseline  # no API calls
 ```
 
 `run` triages a claim with the claims supervisor choosing which of the five agents run, in what order (code checks each step and decides the route), then decides it automatically or leaves it waiting for an adjuster. The commands marked with a cost call the Claude API; those marked no API calls don't.

@@ -99,6 +99,11 @@ MAX_REFUSALS = 3
 STAGE_ORDER = (ReviewedStage.INTAKE, ReviewedStage.COVERAGE_CHECK, ReviewedStage.RISK_FRAUD)
 
 
+# The recommendation code fills in when no current one exists, so a person decides. It is code's
+# placeholder, not the AI's answer: evals must not score it as one (claims/evals/override.py).
+NO_RECOMMENDATION = "No current recommendation: a person decides."
+
+
 @dataclass(frozen=True)
 class Limits:
     """A claim's budget. The largest published claim cost about 0.05 USD over five agent calls;
@@ -549,10 +554,7 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
     recommendation = (
         state.recommendation
         if state.recommendation_current()
-        else Recommendation(
-            next_step=NextStep.REQUEST_INFORMATION,
-            reasons=["No current recommendation: a person decides."],
-        )
+        else Recommendation(next_step=NextStep.REQUEST_INFORMATION, reasons=[NO_RECOMMENDATION])
     )
     return TriageResult(
         claim_id=ctx.claim.claim_id,

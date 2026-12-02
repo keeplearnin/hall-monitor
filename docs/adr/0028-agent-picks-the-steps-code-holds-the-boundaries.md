@@ -138,6 +138,6 @@ The claims workflow runs agentic by default (the workflow, the CLI, the drills a
 demo data), and so does the complaint desk (its CLI, evals, the red-team arena and the demo
 data); the
 offline fakes, drills, arena and scripted stand-ins answer the supervisors with the
-old order as a scripted policy. Published live eval results were scored on the fixed path with earlier agent versions;
-no live accuracy run of either supervisor has been made (they ran live only in the injection
-eval), so their choices are unmeasured.
+old order as a scripted policy. The claims supervisor ran live in the claims baseline of 2 December
+2026 (108 runs, every route right), but its choices aren't scored on their own; the desk
+supervisor has run live only in the injection eval, so its choices are unmeasured.
