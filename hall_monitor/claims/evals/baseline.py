@@ -35,6 +35,7 @@ from hall_monitor.evals.meta import git
 from hall_monitor.gateway.cost import total_cost
 from hall_monitor.registry import Registry
 from hall_monitor.shared_models import AgentCall
+from hall_monitor.spend import SpendLedger
 
 
 def _pct(value: float | None) -> str:
@@ -54,6 +55,9 @@ def run_one(
             critic=context["critic"],
             model_routing=context["model_routing"],
             agentic=context.get("agentic", True),
+            # Held to the claims caps like any live case (HM-34): a live eval can't spend past
+            # the approved daily and monthly limits. A run refused by a cap scores as an error.
+            spend=context.get("spend"),
         )
     except Exception as exc:  # a failed run is scored, not hidden
         return scoring.failed_run(claim.claim_id, trial, f"{type(exc).__name__}: {exc}"), None
@@ -278,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         "gateway": claims_gateway(registry),
         "wording": load_policy_wording(),
         "client": default_client(),
+        "spend": SpendLedger(),
         "truths": {c.claim_id: load_ground_truth(c.claim_id) for c in claims},
         "critic": not args.no_critic,
         "model_routing": args.model_routing,
