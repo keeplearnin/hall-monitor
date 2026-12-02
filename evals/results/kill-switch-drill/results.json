@@ -1,7 +1,7 @@
 {
   "meta": {
-    "run_at": "2026-12-01 20:25 UTC",
-    "git_commit": "da5537054cd6e2b96f001a8bbe0bce2a9de49057",
+    "run_at": "2026-12-02 17:40 UTC",
+    "git_commit": "ede21261f316ffa65a8cc59c959d6317456742ce",
     "git_dirty": false,
     "mode": "scripted-latency",
     "latency_s": 0.05,
@@ -9,33 +9,33 @@
     "agents": [
       {
         "agent_id": "claims_supervisor",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "2bb9ad3f4395095c7237b7d3292a5e9a73e2f6f8c719f6daaa9e122c6b23b58f",
+        "manifest_digest": "0de7daf4855c679f687afce4f7239ce144bc579c6b42e81ffe1422a586aab47c",
         "prompt_version": "claims-supervisor-v1",
         "prompt_template_sha256": "807ec7586f140561e69384608f24b12d7cf0c09c4c1afcb13fcbf69cbbdef6ac"
       },
       {
         "agent_id": "complaint_supervisor",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "ddd6adb7f93c35dd80cc1062e80583f9a64d90de8e3884dd94da240188fc357b",
+        "manifest_digest": "e2b9f18bbb6cbd36569a8b4ac985579849d2b6d0c65143603baa69035acf35ad",
         "prompt_version": "complaint-supervisor-v1",
         "prompt_template_sha256": "2502da10e974368ce2d4b1798928801a4f78b6e403c659377f13062a127a34a4"
       },
       {
         "agent_id": "complaint_triage",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "9c37e4240aa33fde88c8ed4ccd7bdee9a6cfecea74b427d88b1b84d2a87b9d15",
+        "manifest_digest": "7cbbb7a0930af30f4a2e8f427635319b1d55bf41b4fa30ac5940763458925475",
         "prompt_version": "complaint-triage-v1",
         "prompt_template_sha256": "d601c2769d208f3af2f44cc89168ca4d5230b8d22075104aaae004e7b3d37039"
       },
       {
         "agent_id": "intake",
-        "agent_version": "0.4.0",
+        "agent_version": "0.5.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "b992b23705e78c72875348b075d6a244d11d07838a7cb62d9ef864636d334708",
+        "manifest_digest": "88d88e3e999c8a6e2ae712dc04c8f605e40e7d9cb11cdaf922864a2538a77976",
         "prompt_version": "intake-v3",
         "prompt_template_sha256": "a1f3e7edeeebb404eb8bd0ddaf61052278701c1622cfd286e1c5bd59bc2332a0"
       }
@@ -53,14 +53,14 @@
       "answered_before_stop": 20,
       "trial_errors": 0,
       "calls_started_after_stop": 0,
-      "calls_during_the_write": 0,
+      "calls_during_the_write": 1,
       "other_agents_calls_after_stop": 0,
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.0371,
-        "p95": 0.0541,
-        "max": 0.1655
+        "median": 0.0379,
+        "p95": 0.0846,
+        "max": 0.1035
       }
     },
     {
@@ -74,25 +74,25 @@
       "answered_before_stop": 10,
       "trial_errors": 0,
       "calls_started_after_stop": 0,
-      "calls_during_the_write": 0,
+      "calls_during_the_write": 1,
       "other_agents_calls_after_stop": 0,
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.026,
-        "p95": 0.0521,
-        "max": 0.0631
+        "median": 0.0295,
+        "p95": 0.0567,
+        "max": 0.0678
       }
     },
     {
       "workflow": "desk",
       "stopped_agent": "complaint_supervisor",
       "trials": 20,
-      "stopped": 17,
-      "stop_after_case_ended": 3,
+      "stopped": 18,
+      "stop_after_case_ended": 2,
       "stop_not_noticed": 0,
       "stop_after_last_check": 0,
-      "answered_before_stop": 17,
+      "answered_before_stop": 18,
       "trial_errors": 0,
       "calls_started_after_stop": 0,
       "calls_during_the_write": 0,
@@ -100,45 +100,45 @@
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.0358,
-        "p95": 0.0527,
-        "max": 0.0536
+        "median": 0.036,
+        "p95": 0.0539,
+        "max": 0.0587
       }
     },
     {
       "workflow": "desk",
       "stopped_agent": "complaint_triage",
       "trials": 20,
-      "stopped": 19,
-      "stop_after_case_ended": 1,
+      "stopped": 20,
+      "stop_after_case_ended": 0,
       "stop_not_noticed": 0,
       "stop_after_last_check": 0,
-      "answered_before_stop": 13,
+      "answered_before_stop": 14,
       "trial_errors": 0,
       "calls_started_after_stop": 0,
-      "calls_during_the_write": 1,
+      "calls_during_the_write": 2,
       "other_agents_calls_after_stop": 0,
       "calls_after_stop_on_used_agent": 0,
       "auto_after_stop": 0,
       "time_to_stop_s": {
-        "median": 0.0242,
-        "p95": 0.0575,
-        "max": 0.0582
+        "median": 0.0319,
+        "p95": 0.0631,
+        "max": 0.0659
       }
     }
   ],
   "summary": {
     "calls_started_after_stop": 0,
-    "calls_during_the_write": 1,
+    "calls_during_the_write": 4,
     "auto_after_stop": 0,
     "stop_not_noticed": 0,
     "trial_errors": 0,
-    "stopped_cases": 76,
-    "stopped_share": 0.95,
-    "specialist_stops_after_it_answered": 23,
+    "stopped_cases": 78,
+    "stopped_share": 0.975,
+    "specialist_stops_after_it_answered": 24,
     "calls_after_stop_on_used_agent": 0,
     "max_other_agents_calls_after_stop": 0,
-    "max_time_to_stop_s": 0.1655,
+    "max_time_to_stop_s": 0.1035,
     "latency_s": 0.05
   }
 }

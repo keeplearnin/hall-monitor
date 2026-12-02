@@ -80,6 +80,7 @@ class _ScriptedMessages:
         else:
             answer = scripted_triage(content)
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="end_turn",
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=0, output_tokens=0),

@@ -1,10 +1,12 @@
 id: intake
 name: Intake
-version: 0.4.0
+version: 0.5.0
 owner: own-301
 purpose: Extract structured fields from a claim submission and its attachments.
 risk_tier: medium
 status: active
 model: claude-haiku-5-5
+effort: medium
+thinking: adaptive
 allowed_tools: []
 data_classes: [pii, health, financial]

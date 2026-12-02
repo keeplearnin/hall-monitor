@@ -34,6 +34,8 @@ def _manifest(agent_id, tools=(), data=(), delegates=()):
         risk_tier="low",
         status="active",
         model="claude-haiku-5-5",
+        effort="medium",
+        thinking="adaptive",
         allowed_tools=tools,
         data_classes=data,
         may_delegate_to=delegates,
@@ -67,10 +69,18 @@ class Scripted:
                 type="tool_use", id=f"tu_{len(self.calls)}", name=step[1], input=step[2]
             )
             return SimpleNamespace(
-                stop_reason="tool_use", content=[block], parsed_output=None, usage=usage
+                model=kwargs["model"],
+                stop_reason="tool_use",
+                content=[block],
+                parsed_output=None,
+                usage=usage,
             )
         return SimpleNamespace(
-            stop_reason="end_turn", content=[], parsed_output=Answer(text=step[1]), usage=usage
+            model=kwargs["model"],
+            stop_reason="end_turn",
+            content=[],
+            parsed_output=Answer(text=step[1]),
+            usage=usage,
         )
 
 

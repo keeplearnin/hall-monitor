@@ -194,6 +194,7 @@ class _AnswerKey:
         else:
             answer = self.answers[kind]
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="end_turn",
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=1000, output_tokens=200),
@@ -370,6 +371,7 @@ class _DeskScripted:
                     update={"urgency": Urgency.LOW, "concerns": [], "confidence": Confidence.HIGH}
                 )
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason="end_turn",
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=1000, output_tokens=200),

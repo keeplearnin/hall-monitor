@@ -64,7 +64,13 @@ def test_system_prompt_is_cacheable_and_cache_use_is_recorded():
 
     def parse(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(stop_reason="end_turn", content=[], parsed_output=final, usage=usage)
+        return SimpleNamespace(
+            model=kwargs["model"],
+            stop_reason="end_turn",
+            content=[],
+            parsed_output=final,
+            usage=usage,
+        )
 
     run = run_agent(
         "coverage_check",

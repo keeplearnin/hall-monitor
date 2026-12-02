@@ -246,10 +246,11 @@ def test_running_out_of_time_stops_the_claim_for_a_person():
     assert result.stopped_reason == "budget exhausted: 250 seconds"
 
 
-def _tool_round(request_id):
+def _tool_round(request_id, model):
     from types import SimpleNamespace
 
     return SimpleNamespace(
+        model=model,
         stop_reason="tool_use",
         content=[
             SimpleNamespace(
@@ -277,7 +278,7 @@ def test_the_time_budget_holds_inside_a_specialist_s_tool_loop():
         if kwargs["output_format"] is CoverageFinding:
             rounds.append(1)
             now[0] += 100.0  # each round takes 100 s
-            return _tool_round(f"req_{len(rounds)}")
+            return _tool_round(f"req_{len(rounds)}", kwargs["model"])
         return answer(**kwargs)
 
     client.messages.parse = parse
@@ -309,7 +310,7 @@ def test_the_cost_budget_counts_the_rounds_a_specialist_has_already_sent():
     def parse(**kwargs):
         if kwargs["output_format"] is CoverageFinding:
             rounds.append(1)
-            return _tool_round(f"req_{len(rounds)}")
+            return _tool_round(f"req_{len(rounds)}", kwargs["model"])
         return answer(**kwargs)
 
     client.messages.parse = parse

@@ -26,6 +26,7 @@ from hall_monitor import tracing
 from hall_monitor.agents.base import (
     AgentRefusedError,
     AgentRun,
+    ServedConfigError,
     ToolAccess,
     default_client,
     render_feedback,
@@ -328,6 +329,11 @@ def _triage_with_stop(
                     "injection_signals": signals,
                 }
             )
+        except ServedConfigError as exc:
+            # Another model or region answered: says nothing about the agents, so the evals
+            # count it as an error, like an API failure (review 60).
+            run.calls.append(exc.call)
+            reason = f"ServedConfigError from the model call: {exc}"
         except AgentRefusedError as exc:
             run.calls.append(exc.call)
             reason = f"agent refused or returned no usable output: {exc}"

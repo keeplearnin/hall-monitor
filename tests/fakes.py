@@ -68,6 +68,7 @@ class FakeMessages:
         if isinstance(stop_reason, dict):
             stop_reason = stop_reason.get(kwargs["output_format"], "end_turn")
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason=stop_reason,
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=1000, output_tokens=200),

@@ -145,13 +145,16 @@ def render(registry: Registry, approvals: dict, owners: dict, results) -> str:
             f"- **Owner:** {owner.get('role', '?')} (`{m.owner}`), who can stop it at once "
             "(`python -m hall_monitor.kill_switch stop`)",
             f"- **Risk tier and status:** {m.risk_tier.value}, {m.status.value}",
-            f"- **Model:** `{m.model}`"
+            f"- **Model:** `{m.model}` at {m.effort} effort"
             + (
-                f"; economy `{m.economy_model}` for claims up to {m.economy_max_claim_usd:,.0f} "
-                "USD, off unless model routing is on"
+                f"; economy `{m.economy_model}` at {m.economy_effort} effort for claims up to "
+                f"{m.economy_max_claim_usd:,.0f} USD, off unless model routing is on"
                 if m.economy_model
                 else ""
             ),
+            f"- **Thinking and region:** {m.thinking} thinking; inference "
+            + (f"pinned to `{m.inference_geo}`" if m.inference_geo else "in the workspace default")
+            + "; a response from another model or region is refused (HM-02)",
             f"- **Tools:** {', '.join(f'`{t}`' for t in m.allowed_tools) or 'none'}",
             f"- **Data classes it may receive:** "
             f"{', '.join(c.value for c in m.data_classes) or 'none'}",

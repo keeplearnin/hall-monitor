@@ -51,6 +51,9 @@ class Prices(BaseModel):
     per_mtok_usd: dict[str, ModelPrice]
     cache_write_multiplier: float = Field(ge=1)
     cache_read_multiplier: float = Field(ge=0, le=1)
+    # US-only inference (an agent whose hall pass pins inference_geo: us) costs this many times
+    # the list price, on every token.
+    us_inference_multiplier: float = Field(ge=1)
 
 
 class CaseBudget(BaseModel):

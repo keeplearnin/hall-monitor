@@ -278,7 +278,7 @@ def test_a_snapshot_saves_every_page_and_every_link_resolves(src, tmp_path):
 def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path, demo_data):
     """Approvals that match what the baseline scored make it current for this panel; the same
     approvals naming another version of one agent make it stale. The repository's approvals
-    find it current (the live baseline of 2 December 2026)."""
+    find it current (the live baseline of 2 December 2026, run again after ADR 0041)."""
     scored = views.evals(views.Sources())["checks"][0]["agents"]
     approvals = {
         a["agent_id"]: {

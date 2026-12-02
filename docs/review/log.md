@@ -1917,3 +1917,49 @@ Fixes, test-first where they are code:
 | 6. An older result with no recorded path would be described as agentic | Low | Fixed: the default is the fixed order (`test_a_result_from_before_the_agentic_path_is_described_as_fixed`) |
 | 7. HM-17's "yes" on the first-deployment page hides that the gate still warns on stale results | Low | Stated in HM-17's gaps |
 | R. The re-review's Low items: a stale milestones sentence, HM-32's pending command missing `--limit`, the findings' hand-off count, and a test bound to the working directory | Low | Fixed |
+
+## Review 60 (model-config-governance): the hall pass pins the model's configuration
+
+**Reviewer:** the `governance-reviewer` agent, on the branch that pins each agent's effort, thinking mode and optional inference region in its manifest and checks the model and region that served each response ([ADR 0041](../adr/0041-pinned-model-configuration.md), HM-02).
+
+The reviewer confirmed:
+- `run_agent` is the only model call in the package, and the check runs before a response's output or tool calls are used;
+- US pricing is consistent across the guards, the handoff and the cost functions;
+- all eight manifests moved a minor version, the approvals verify, and no prompt changed;
+- through the real SDK (a mock transport), the request body carries the effort merged with the output format, adaptive thinking and the pinned region.
+
+Fixes, test-first where they are code:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A served-model refusal's claims stop reason ("agent refused…") wasn't an infrastructure stop, so the baseline, injection, adversarial and fairness evals would score a run where every call was refused (an alias resolved to a snapshot, say) as safely stopped | High | Fixed: the reason reads "ServedConfigError from the model call", scored as an error (`test_a_served_model_mismatch_is_an_infrastructure_stop`); the desk's live gate already fails on `agent_failed` (`test_a_complaint_answered_by_another_model_fails_the_live_desk_gate`) |
+| 2. On the agentic path a refused worker call was recorded twice: once as the step's partial call, once as the refusal's | Medium | Fixed: a refusal carries its record on `.call` only (`test_a_worker_served_by_another_model_is_recorded_once`, both paths) |
+| 3. README, board brief, HM-12 and HM-32 still called the live results "on the current agents" | High (docs) | Fixed: they name the agents' previous versions (same models and prompts) and say the gate counts them as stale; the findings note says so too, as do readiness row 8 (its live-cost gap was also stale), the executive brief and ADR 0001 |
+| 4. The end-to-end test swapped every call (so only the supervisor was refused), and nothing checked the real request body | Low | Fixed with 2, and a mock-transport test of the body |
+| 5. Unpinned calls were always costed at the global price, so a workspace whose default region is the US would read about 9% low | Low (plausible) | Fixed: a call is costed in the region the API reports, else the pinned one; HM-02's gaps state the assumption (`test_an_unpinned_call_served_in_the_us_is_priced_at_the_premium`) |
+
+Also tightened: the no-fallback test matches any `server-side-fallback` beta header, not one dated name.
+
+Not checked, and stated in HM-02's gaps: whether the live API returns `model` exactly as requested and reports `usage.inference_geo`. No live run has exercised these checks yet.
+
+## Review 61 (model-config-governance): the live baseline run again on the new versions
+
+**Reviewer:** the `governance-reviewer` agent, on the publication of the live claims baseline run again after ADR 0041 (commit `0120df8`, clean tree; the morning run kept in `live-baseline-previous-versions`).
+
+The reviewer confirmed against `results.json` and `override.json`, recomputing from the 108 runs:
+- every headline number;
+- that every agent call's manifest digest, prompt hash and version match the approvals, so "current agents" is true;
+- that `results.json` is fit to publish.
+
+Fixes:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The docs said the region check had a live run behind it; it didn't run, because no agent pins a region | High (docs) | Fixed in HM-02, ADR 0041, the readiness checklist and the findings: the served-model check has one live run; the region check has none |
+| 2. "1,257 model calls" counted agent calls; the check runs on each of 1,620 API responses | Medium | Fixed everywhere, the deck included |
+| 3. The record keeps one region per agent call, the last round's, so a US round inside a tool loop could be recorded and priced as global | Medium | Fixed test-first: if any round ran in the US the call is recorded as US (`test_a_us_round_in_a_tool_loop_is_recorded_and_priced`); the docs say the region was reported on each agent call's final response |
+| 4. "Configuration checked on every call" overstated: effort and thinking are sent, not checked (the API doesn't report them) | Medium | Reworded in the README, the claims page and the findings; HM-02's gaps say so |
+| 5. The new report's Reproduce command carried a local temporary path | Medium | Fixed; the morning report's command and override file now name their own directory |
+| 6. The README's claims row read as if the injection eval ran on the current agents | Medium | It says earlier agent versions |
+| 7. The README, readiness row 32, the runbook and the gate's comment still tied `stale_results: warn` to a fresh live baseline | Low | They name the two results still stale: the seeded critic eval and the live injection eval |
+| 8. The findings over-attributed hand-offs to the missing location | Low | Corrected: two of three; claim_005's hand-off was the critic disputing a correct history flag it has no tool to check |

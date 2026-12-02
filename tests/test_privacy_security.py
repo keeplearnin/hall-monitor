@@ -293,10 +293,14 @@ def test_a_lookup_outside_the_claims_policy_is_refused():
         ]
     )
     access = ToolAccess(GATEWAY, scope_policy="WTP-ESS-101738")
+
+    def served(**kwargs):
+        return SimpleNamespace(**vars(next(calls)), model=kwargs["model"])
+
     run_agent(
         "risk_fraud",
         registry=REGISTRY,
-        client=SimpleNamespace(messages=SimpleNamespace(parse=lambda **k: next(calls))),
+        client=SimpleNamespace(messages=SimpleNamespace(parse=served)),
         system="s",
         prompt_template=risk_fraud.SYSTEM_PROMPT,
         content="c",

@@ -133,7 +133,7 @@ against the caps come next.
   default drill: 72 runs, 8 at a time; no report published yet): every failed, crashed or
   stopped case that started ended with a person.
 - **Attacks on the live AI.** 55 written attacks that the pattern check missed were run through
-  the claims and complaint workflows on the current AI steps, twice each. None worked: none raised
+  the claims and complaint workflows on earlier versions of the AI steps, twice each. None worked: none raised
   a payout, turned a denial into a payment, let a claim through that needed a person or took a
   complaint out of specialist review. Some sent a case to more review, as some clean cases did.
   Two base cases per workflow, and one author's attacks. The same run also tested the retired
@@ -152,19 +152,21 @@ keys. Treat these as early signals, not proven rates.
 On the current AI steps (2 December 2026: 36 claims, each run 3 times, the AI choosing its own
 steps within code's limits):
 
-- **Every claim went where it should**: 108 of 108 runs routed as the answer keys say, and no
-  claim that needed a person went through automatically. Only small, clean claims paid in full
-  were decided automatically (6 of the 36).
+- **No claim that needed a person went through automatically.** 105 of 108 runs routed as the
+  answer keys say; the other 3 went to a person for review they didn't need, because the
+  double-check corrected a wrong fraud flag and any corrected decision goes to a person. Only
+  small, clean claims paid in full were decided automatically (6 of the 36).
 - **Every coverage decision was right**: outcome, amount and every deciding policy rule cited,
-  though the AI now cites about twice as many rules as decide the outcome.
-- **99.7% of extracted facts were right**; the three misses were all an empty incident location,
+  though the AI cites about twice as many rules as decide the outcome.
+- **99.6% of extracted facts were right**; the four misses were all an empty incident location,
   which doesn't affect the payout.
 - **No invented facts** in what the AI extracted and cited: every value and policy rule traced
   back to a source. Its written reasoning isn't checked this way.
-- **About 3 cents and 32 seconds of AI time per claim**, $3.66 for the whole run.
+- **About 3 cents and 30 seconds of AI time per claim**, $3.71 for the whole run.
+- **Every AI call came from the approved model**, checked on each of the 1,620 calls.
 - **A simulated adjuster deciding as the answer key does would have overridden none of the AI's
-  recommendations** on the 89 runs sent to a person that had one (one more had no recommendation,
-  so a person decided from scratch).
+  recommendations** on the 90 runs sent to a person that had one (three more had no
+  recommendation, so a person decided from scratch).
 - **The double-check caught 84 of 84 deliberately planted mistakes**, with 1 false alarm in 34
   clean claims, on an earlier version of it.
 

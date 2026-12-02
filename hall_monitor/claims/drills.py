@@ -192,6 +192,7 @@ class _Answers:
                 case "timeout":
                     raise anthropic.APITimeoutError(request=request)
         return SimpleNamespace(
+            model=kwargs["model"],
             stop_reason=stop_reason,
             parsed_output=answer,
             usage=SimpleNamespace(input_tokens=1000, output_tokens=200),

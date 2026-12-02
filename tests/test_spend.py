@@ -120,7 +120,7 @@ def test_with_unapproved_budgets_no_model_has_a_price(monkeypatch):
         raise BudgetsNotApproved("spend budgets not approved: budgets.yaml is not the approved")
 
     monkeypatch.setattr(cost, "approved_budgets", refuse)
-    table, _, _ = cost._approved_prices()
+    table, *_ = cost._approved_prices()
     assert table == {}
 
 

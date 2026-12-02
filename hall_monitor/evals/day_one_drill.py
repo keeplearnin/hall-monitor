@@ -87,6 +87,7 @@ class _Scripted:
             self.ask = None  # once; the agent then answers from the key
             block = SimpleNamespace(type="tool_use", id="drill-1", name=tool, input=arguments)
             return SimpleNamespace(
+                model=kwargs["model"],
                 stop_reason="tool_use",
                 content=[block],
                 parsed_output=None,

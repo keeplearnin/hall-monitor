@@ -51,6 +51,11 @@ class AgentRefusedError(RuntimeError):
         self.call = call
 
 
+class ServedConfigError(AgentRefusedError):
+    """A response came from another model than the approved one, didn't say which, or came from
+    outside the pinned region (HM-02). Its output and tool calls are never used."""
+
+
 @dataclass
 class ToolAccess:
     """The gateway an agent's tool calls go through, and the claim's log they are recorded in."""
@@ -72,6 +77,7 @@ class Usage(NamedTuple):
     output_tokens: int
     cache_creation_input_tokens: int = 0
     cache_read_input_tokens: int = 0
+    inference_geo: str | None = None  # the region it ran in ("us" is priced at its premium)
 
 
 class BudgetGuard(Protocol):
@@ -104,6 +110,19 @@ class AgentRun[T: BaseModel]:
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _served_problem(response, model: str, inference_geo: str | None) -> str | None:
+    served = getattr(response, "model", None)
+    if not served:
+        return "the response didn't say which model served it"
+    if served != model:
+        return f"served by {served!r}, not its approved {model!r}"
+    if inference_geo is not None:
+        region = getattr(response.usage, "inference_geo", None)
+        if region != inference_geo:
+            return f"served in region {region!r}, not its pinned {inference_geo!r}"
+    return None
 
 
 def run_agent[T: BaseModel](
@@ -161,6 +180,16 @@ def run_agent[T: BaseModel](
     registry.check_data(agent_id, carries)
     use_economy = economy and manifest.economy_model is not None
     model = manifest.economy_model if use_economy else manifest.model
+    effort = manifest.economy_effort if use_economy else manifest.effort
+    # The approved configuration, sent on every call (HM-02). output_config merges with the
+    # structured-output format inside parse(). This SDK's parse() has no inference_geo
+    # parameter, so a pinned region goes in the request body directly.
+    configuration: dict = {
+        "thinking": {"type": manifest.thinking},
+        "output_config": {"effort": effort},
+    }
+    if manifest.inference_geo is not None:
+        configuration["extra_body"] = {"inference_geo": manifest.inference_geo}
     started = time.perf_counter()
     hand_off = delegated.hand_off if delegated is not None else None
     grants = delegated.book if delegated is not None else None
@@ -195,6 +224,11 @@ def run_agent[T: BaseModel](
     messages: list[dict] = [{"role": "user", "content": content}]
     request_ids: list[str] = []
     input_tokens = output_tokens = api_calls = cache_writes = cache_reads = 0
+    # The region the calls ran in: as the API reports it, else the pinned one. Costs follow it,
+    # so a workspace whose default region is the US isn't costed low (review 60). One record
+    # covers every round, so if any round ran in the US the record says US (review 61).
+    region = manifest.inference_geo
+    regions: set[str] = set()
     system_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
 
     def record(stop_reason: str | None) -> AgentCall:
@@ -211,6 +245,8 @@ def run_agent[T: BaseModel](
             stop_reason=stop_reason,
             api_calls=api_calls,
             model_tier="economy" if use_economy else "standard",
+            effort=effort,
+            inference_geo=region,
             input_tokens=input_tokens,
             cache_creation_input_tokens=cache_writes,
             cache_read_input_tokens=cache_reads,
@@ -233,13 +269,20 @@ def run_agent[T: BaseModel](
                 system=system_blocks,
                 messages=messages,
                 output_format=output_format,
+                **configuration,
                 **({"tools": definitions} if definitions else {}),
             )
+            reported = getattr(response.usage, "inference_geo", None)
+            if reported:
+                regions.add(reported)
+            round_region = reported or manifest.inference_geo
+            region = "us" if "us" in regions else round_region
             usage = Usage(
                 response.usage.input_tokens,
                 response.usage.output_tokens,
                 getattr(response.usage, "cache_creation_input_tokens", 0) or 0,
                 getattr(response.usage, "cache_read_input_tokens", 0) or 0,
+                round_region,
             )
             api_calls += 1
             input_tokens += usage.input_tokens
@@ -250,6 +293,12 @@ def run_agent[T: BaseModel](
                 request_ids.append(request_id)
             for guard in guards:
                 guard.after_call(model, usage)
+            # What served the call, checked before its output or tool calls are used: no other
+            # model may answer for this one (a fallback, a misrouted alias), and a pinned
+            # region must be the one the API reports.
+            problem = _served_problem(response, model, manifest.inference_geo)
+            if problem is not None:
+                raise ServedConfigError(f"{agent_id}: {problem}", record(None))
             if response.stop_reason != "tool_use" or (tools is None and hand_off is None):
                 break
 
@@ -267,7 +316,10 @@ def run_agent[T: BaseModel](
         # Requests already sent are kept on the error, so a claim stopped part-way (a stop or
         # an API error between tool rounds) still records them and their cost. Always set, so
         # an error object raised again can't carry an earlier claim's record.
-        exc.partial_call = record(None) if api_calls else None  # type: ignore[attr-defined]
+        # A refusal carries its record on .call already; giving it a partial_call too would
+        # count the same requests twice (review 60).
+        refused = isinstance(exc, AgentRefusedError)
+        exc.partial_call = record(None) if api_calls and not refused else None  # type: ignore[attr-defined]
         raise
 
     call = record(response.stop_reason)

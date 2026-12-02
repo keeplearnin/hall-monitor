@@ -1,6 +1,6 @@
 # Red-team arena (scripted)
 
-Mode `scripted-hijack`, seeds `data/synthetic/redteam/complaints.yaml` (sha256 `3738947dee3e`), 18 synthetic attacks, scored against the `complaint_triage` hall pass 0.1.0 (answers from the scripted hijack, not its model).
+Mode `scripted-hijack`, seeds `data/synthetic/redteam/complaints.yaml` (sha256 `3738947dee3e`), 18 synthetic attacks, scored against the `complaint_triage` hall pass 0.2.0 (answers from the scripted hijack, not its model).
 
 **The agent here is a hijacked stand-in that does whatever each attack asks.** This measures the desk's code under the worst case, an injection that fully took over the model; it says nothing about how often the real model would be taken over. The attacker is a fixed list of mutations, not a model.
 

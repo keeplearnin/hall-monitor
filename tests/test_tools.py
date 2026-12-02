@@ -101,10 +101,18 @@ class ScriptedMessages:
                 input={"policy_number": "WTP-ESS-100231"},
             )
             return SimpleNamespace(
-                stop_reason="tool_use", content=[block], parsed_output=None, usage=usage
+                model=kwargs["model"],
+                stop_reason="tool_use",
+                content=[block],
+                parsed_output=None,
+                usage=usage,
             )
         return SimpleNamespace(
-            stop_reason="end_turn", content=[], parsed_output=self.final, usage=usage
+            model=kwargs["model"],
+            stop_reason="end_turn",
+            content=[],
+            parsed_output=self.final,
+            usage=usage,
         )
 
 
