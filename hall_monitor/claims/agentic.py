@@ -548,6 +548,7 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             policy=state.policy,
             claim_text=source_text(ctx.claim),
             documents_text=documents_text(ctx.claim),
+            submitted_on=ctx.claim.submitted_at.date(),
         )
         if reasons:
             routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons + routing.reasons)

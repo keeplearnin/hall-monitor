@@ -302,10 +302,25 @@ controls:
       case, spacing and order, scoped by the policy numbers code finds in the claim as sent (the
       documents alone when it names none), never by the agent's extraction, so a claim stopped
       before intake or with no policy number is hashed and checked too; the next claim's is
-      compared with the results already logged.
+      compared with the results already logged. The payout is held to the schedule of benefits
+      in code (claims/benefits.py, ADR 0045): from the plan, the claim type and items and, for a
+      baggage delay, the arrival and delivery times on the carrier's report, code computes the
+      most the policy pays (each plan's limit, the Essentials medical deductible, the daily
+      delay amount per full or part day past 12 hours up to the maximum days, each lost item at
+      most the per-item limit); a claim whose ceiling is below the amount claimed, a payout above
+      the ceiling, or a ceiling code can't compute goes to a person. Code finds three fraud
+      signals itself (claims/fraud_signals.py): a policy bought 14 days or fewer before the
+      incident, a claim submitted more than 90 days after it (no submission date goes to a
+      person), and a receipt or invoice number written twice. The document checks are their own
+      module (claims/documents.py) with one entry point, and their findings on the 36 claims
+      and 10 adversarial cases are pinned in tests/golden/document_findings.json under a
+      CHECKER_VERSION; the writer refuses changed findings under the same version.
     status: built
     code:
       - hall_monitor/claims/routing.py::route_claim
+      - hall_monitor/claims/benefits.py::payable_ceiling
+      - hall_monitor/claims/fraud_signals.py::code_fraud_flags
+      - hall_monitor/claims/documents.py::check_documents
     tests:
       - tests/test_pipeline.py::test_a_payout_below_the_claimed_total_goes_to_a_person
       - tests/test_pipeline.py::test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person
@@ -335,7 +350,19 @@ controls:
       - tests/test_scoring.py::test_wont_and_hotel_names_dont_make_a_us_claim_strict
       - tests/test_scoring.py::test_currency_names_next_to_a_figure_or_in_a_header_are_still_found
       - tests/test_agent_faults.py::test_known_limit_a_missed_fraud_signal_routes_automatically
-      - tests/test_agent_faults.py::test_known_limit_an_overpayment_within_the_claim_routes_automatically
+      - tests/test_agent_faults.py::test_an_overpayment_within_the_claim_now_goes_to_a_person
+      - tests/test_payable_in_code.py::test_the_schedule_in_code_matches_the_policy_wording
+      - tests/test_payable_in_code.py::test_no_payout_in_the_answer_key_is_above_the_ceiling
+      - tests/test_payable_in_code.py::test_a_capped_benefit_paid_in_full_goes_to_a_person
+      - tests/test_payable_in_code.py::test_a_delay_code_cant_read_goes_to_a_person
+      - tests/test_payable_in_code.py::test_known_limit_a_cancellation_cut_by_the_72_hour_rule_paid_in_full_still_pays
+      - tests/test_code_fraud_signals.py::test_a_policy_bought_days_before_the_incident_goes_to_a_person
+      - tests/test_code_fraud_signals.py::test_a_claim_sent_more_than_90_days_after_the_incident_goes_to_a_person
+      - tests/test_code_fraud_signals.py::test_the_same_receipt_filed_twice_goes_to_a_person
+      - tests/test_code_fraud_signals.py::test_code_never_flags_what_the_answer_key_doesnt
+      - tests/test_code_fraud_signals.py::test_known_limit_a_history_only_signal_still_rests_on_the_risk_agent
+      - tests/test_document_checker.py::test_the_checker_s_findings_match_the_pinned_ones
+      - tests/test_document_checker.py::test_the_writer_refuses_changed_findings_under_the_same_version
     evidence:
       - evals/results/live-baseline/findings.md
     nist: [GOVERN 3.2, MAP 3.5, MANAGE 1.3]
@@ -360,11 +387,19 @@ controls:
       naming themselves or a forged receipt passes; and a name
       with a suffix ("Jr"), a two-word label ("Date of birth:" straight after the name on one
       line) or a label the list doesn't know sends a genuine claim to a person. A critic's change to the claimant or the currency isn't a
-      routing reason or in the revision record (review 46, open). A wrong answer that agrees with every fact the rule checks still routes automatically: a
-      risk step that misses a fraud signal, or a coverage step that ignores a limit but pays no
-      more than was claimed and no more than $2,500. Tests pin both. So automatic payment trusts
-      the risk agent alone on fraud the claim's narrative signals, and the coverage agent alone on
-      a policy limit under $2,500: code recomputes neither (architect review point 1). The amount trace checks the
+      routing reason or in the revision record (review 46, open). A wrong answer that agrees with every fact the rule checks still routes automatically. The
+      schedule of benefits is a ceiling, not the payout: a coverage step that ignores judgement
+      (the 72-hour rule, the waiting period, depreciation, the valuables limit, reasonable and
+      customary charges, an exclusion) but pays within the ceiling and $2,500 goes through
+      (claim_010 is pinned), and the ceiling uses the intake's claim type, so a claim labelled
+      with the wrong type is held to that type's limit. A lost-baggage line bundling several
+      articles is held to the per-item limit as one, sending a genuine claim to a person. The
+      delay times are read in the format these synthetic carrier reports use; a deployment
+      would read the carrier's record. Code finds three fraud signals; the rest (a receipt
+      dated after a loss, a missing carrier report, inconsistent amounts or dates, and an
+      earlier claim in the history for the same item or event, which code doesn't read) rest on
+      the risk agent alone (claim_035 is pinned). A receipt number repeated inside one document
+      counts as written twice, which errs towards review. The amount trace checks the
       agents' figures against what the claimant sent, not the claimant's own figures, and a figure
       written in both the narrative and a receipt counts twice, so wrong items whose total happens
       to appear in the documents as dollars would pass it. The currency comes from the claimant's

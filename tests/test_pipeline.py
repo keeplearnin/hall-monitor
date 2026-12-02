@@ -134,6 +134,7 @@ def _route(amount=None, flags=(), step=NextStep.PAY, level=RiskLevel.LOW, **kwar
     kwargs.setdefault("policy", POLICY)
     kwargs.setdefault("claim_text", CLAIM_TEXT)
     kwargs.setdefault("documents_text", DOCUMENTS_TEXT)
+    kwargs.setdefault("submitted_on", CLAIMS[0].submitted_at.date())
     extraction = kwargs.pop("extraction", EXTRACTION)
     return route_claim(extraction, coverage, risk, recommendation, **kwargs)
 

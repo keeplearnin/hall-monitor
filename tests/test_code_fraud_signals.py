@@ -1,0 +1,157 @@
+"""Fraud signals code finds itself (architect review point 2, HM-04, ADR 0045): a policy bought
+just before the incident, a late claim and a receipt number written twice go to a person even
+when the risk agent misses them."""
+
+from datetime import timedelta
+
+import pytest
+
+from hall_monitor.claims.data import (
+    iter_claims,
+    load_ground_truth,
+    load_policy_records,
+    load_policy_wording,
+)
+from hall_monitor.claims.fraud_signals import code_fraud_flags, repeated_receipts
+from hall_monitor.claims.gateway import claims_gateway
+from hall_monitor.claims.models import RiskAssessment, RiskLevel, Route
+from hall_monitor.claims.pipeline import triage
+from hall_monitor.claims.tool_server import build_server
+from hall_monitor.registry import Registry
+from tests.fakes import TEST_REGISTRY_DIR, fake_client, outputs_from_truth
+
+REGISTRY = Registry.from_dir(TEST_REGISTRY_DIR)
+WORDING = load_policy_wording()
+POLICIES = load_policy_records()
+CLAIMS = {c.claim_id: c for c in iter_claims()}
+AUTO = sorted(c for c in CLAIMS if load_ground_truth(c).route is Route.AUTO)
+
+
+def _run(claim, outputs, policies=None):
+    gateway = claims_gateway(REGISTRY, build_server(policies=policies) if policies else None)
+    client = fake_client(outputs)
+    return triage(
+        claim,
+        registry=REGISTRY,
+        gateway=GATEWAY if policies is None else gateway,
+        wording=WORDING,
+        client=client,
+    )
+
+
+GATEWAY = claims_gateway(REGISTRY)
+
+
+def _risk_agent_sees_nothing(claim_id):
+    outputs = outputs_from_truth(load_ground_truth(claim_id))
+    outputs[RiskAssessment] = RiskAssessment(level=RiskLevel.LOW, flags=[], reasoning="Fine.")
+    return outputs
+
+
+@pytest.mark.parametrize("claim_id", AUTO)
+def test_a_policy_bought_days_before_the_incident_goes_to_a_person(claim_id):
+    truth = load_ground_truth(claim_id)
+    policy = POLICIES[truth.extraction.policy_number]
+    late = policy.model_copy(
+        update={"purchase_date": truth.extraction.incident_date - timedelta(days=5)}
+    )
+    result = _run(
+        CLAIMS[claim_id],
+        _risk_agent_sees_nothing(claim_id),
+        POLICIES | {policy.policy_number: late},
+    )
+    assert result.routing.route is Route.ADJUSTER
+    assert any(
+        "fraud signals code found" in r and "policy_purchased_shortly_before_incident" in r
+        for r in result.routing.reasons
+    ), result.routing.reasons
+
+
+@pytest.mark.parametrize("claim_id", AUTO)
+def test_a_claim_sent_more_than_90_days_after_the_incident_goes_to_a_person(claim_id):
+    claim = CLAIMS[claim_id]
+    incident = load_ground_truth(claim_id).extraction.incident_date
+    late = claim.model_copy(
+        update={
+            "submitted_at": claim.submitted_at.replace(
+                year=incident.year, month=incident.month, day=incident.day
+            )
+            + timedelta(days=91)
+        }
+    )
+    result = _run(late, _risk_agent_sees_nothing(claim_id))
+    assert result.routing.route is Route.ADJUSTER
+    assert any("late_submission" in r for r in result.routing.reasons), result.routing.reasons
+
+
+def test_the_same_receipt_filed_twice_goes_to_a_person():
+    claim = CLAIMS["claim_036"]
+    receipt = next(a for a in claim.attachments if a.kind == "receipt")
+    numbered = receipt.model_copy(update={"text": receipt.text + "\nReceipt no. 88-1204"})
+    twice = claim.model_copy(
+        update={
+            "attachments": [numbered if a is receipt else a for a in claim.attachments]
+            + [numbered.model_copy(update={"filename": "copy_" + receipt.filename})]
+        }
+    )
+    result = _run(twice, _risk_agent_sees_nothing("claim_036"))
+    assert result.routing.route is Route.ADJUSTER
+    assert any("duplicate_receipt" in r for r in result.routing.reasons), result.routing.reasons
+
+
+def test_claim_006s_repeated_receipt_is_found_by_code():
+    from hall_monitor.claims.amounts import documents_text
+
+    assert repeated_receipts(documents_text(CLAIMS["claim_006"])) == ["4471-2290"]
+
+
+@pytest.mark.parametrize("claim_id", sorted(CLAIMS))
+def test_code_never_flags_what_the_answer_key_doesnt(claim_id):
+    from hall_monitor.claims.amounts import documents_text
+
+    truth = load_ground_truth(claim_id)
+    claim = CLAIMS[claim_id]
+    found = code_fraud_flags(
+        truth.extraction,
+        POLICIES[truth.extraction.policy_number],
+        claim.submitted_at.date(),
+        documents_text(claim),
+    )
+    assert set(found) <= set(truth.risk.flags), found
+
+
+def test_without_a_submission_date_the_claim_goes_to_a_person():
+    from hall_monitor.claims.amounts import documents_text, source_text
+    from hall_monitor.claims.models import CoverageAssessment, Recommendation
+    from hall_monitor.claims.routing import route_claim
+
+    truth = load_ground_truth(AUTO[0])
+    claim = CLAIMS[AUTO[0]]
+    routing = route_claim(
+        truth.extraction,
+        CoverageAssessment(**truth.coverage.model_dump()),
+        RiskAssessment(**truth.risk.model_dump(), reasoning=""),
+        Recommendation(next_step=truth.next_step, reasons=[]),
+        policy=POLICIES[truth.extraction.policy_number],
+        claim_text=source_text(claim),
+        documents_text=documents_text(claim),
+    )
+    assert routing.route is Route.ADJUSTER
+    assert routing.reasons == ["no submission date to check for a late claim"]
+
+
+def test_known_limit_a_history_only_signal_still_rests_on_the_risk_agent():
+    """claim_035's camera receipt was claimed and paid in 2025; only the claims history shows
+    it. Code doesn't read the history, so a risk agent that misses it leaves only the payout
+    (a partial payment here) between the claim and automatic payment."""
+    from hall_monitor.claims.amounts import documents_text
+
+    truth = load_ground_truth("claim_035")
+    claim = CLAIMS["claim_035"]
+    found = code_fraud_flags(
+        truth.extraction,
+        POLICIES[truth.extraction.policy_number],
+        claim.submitted_at.date(),
+        documents_text(claim),
+    )
+    assert found == [] and truth.risk.flags

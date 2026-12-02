@@ -235,3 +235,15 @@ def test_a_change_to_the_claimant_name_match_stales_the_baseline():
 
     assert "hall_monitor/names.py" in CODE["routing"]
     assert "hall_monitor/claims/models.py" in CODE["routing"]
+
+
+def test_a_routing_file_added_since_the_scored_commit_makes_the_check_stale(tmp_path):
+    """ADR 0045 split the routing rule into new files; a result scored before they existed is
+    stale, not "a commit that isn't in the history" (its commit is)."""
+    from hall_monitor.evals import gate
+
+    scored = "0120df87b6deed45fb0cb8d1ab0e207f23d54075"  # the live baseline before the split
+    assert gate._git_show(scored, "hall_monitor/claims/benefits.py") is None
+    ok, [result] = run_gate(_tied(tmp_path, agents=[], commit=scored, extra={"code": "routing"}))
+    assert result.state == "stale", result.failures
+    assert any("routing" in n for n in result.notes)

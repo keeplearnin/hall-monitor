@@ -1,6 +1,8 @@
 # ADR 0001: A code rule, not a model, decides who decides
 
-- **Status:** Accepted (milestone 2, hardened after the first code review)
+- **Status:** Accepted (milestone 2, hardened after the first code review); extended by
+  [ADR 0045](0045-limits-and-fraud-signals-in-code.md), which adds the schedule of benefits and
+  code's own fraud signals and moves the document checks to `claims/documents.py`
 - **Control:** [HM-04](../controls.md#hm-04)
 
 ## Context
@@ -57,10 +59,12 @@ and found that invented amounts passed; the amount trace was added for that. The
 only asked whether each figure appeared anywhere, and the pre-PR review showed a duplicated item
 or a total line counted as an item still passed; tracing the total closed that.
 
-What it can't catch is a wrong answer that agrees with every fact it checks: a risk step that
-misses a fraud signal, or a coverage step that ignores a limit but pays no more than was
-claimed. Those tests pin both as known limits; the critic, the evals and the adjuster are what
-stand against them. The amount trace has a limit too: a figure written in both the narrative and
+What it can't catch is a wrong answer that agrees with every fact it checks. Since ADR 0045 code
+holds the payout to the schedule of benefits and finds three fraud signals itself, so what is
+left is judgement: a coverage step that ignores the 72-hour rule, depreciation or an exclusion
+but pays within the ceiling, or a risk step that misses a signal code doesn't check (an earlier
+claim in the history, inconsistent dates). Tests pin both as known limits; the critic, the evals
+and the adjuster are what stand against them. The amount trace has a limit too: a figure written in both the narrative and
 a receipt counts as two occurrences, so a wrong set of items whose total happens to appear in the
 documents would pass it.
 

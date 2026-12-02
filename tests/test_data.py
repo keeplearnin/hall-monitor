@@ -55,6 +55,7 @@ def test_route_follows_routing_rule(claim):
         policy=policy,
         claim_text=source_text(redact_claim(claim)[0]),
         documents_text=documents_text(redact_claim(claim)[0]),
+        submitted_on=claim.submitted_at.date(),
     )
     assert routing.route == truth.route, routing.reasons
 
