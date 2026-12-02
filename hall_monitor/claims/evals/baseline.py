@@ -138,6 +138,40 @@ def publish(out: Path, meta: dict, summary: dict, runs: list[dict]) -> dict:
     return published
 
 
+def why_not_resumable(previous: dict, settings: dict) -> str | None:
+    """Why an earlier run can't be resumed, or None: it must be from a clean tree, scored on
+    the routing code there is now (ADR 0042), on the agents approved now, with the same
+    settings, so the merged result is one system's."""
+    from hall_monitor.evals.gate import CODE, code_digest
+    from hall_monitor.registry import load_approvals
+
+    meta = previous.get("meta") or {}
+    if meta.get("git_dirty") or not meta.get("git_commit"):
+        return "the earlier run had uncommitted changes or names no commit"
+    then = code_digest(CODE["routing"], meta["git_commit"])
+    if then is None or then != code_digest(CODE["routing"]):
+        return "the routing code has changed since the earlier run"
+    approved = load_approvals()
+    for agent in meta.get("agents") or []:
+        entry = approved.get(agent.get("agent_id")) or {}
+        prompt = agent.get("prompt_template_sha256")
+        if entry.get("manifest_digest") != agent.get("manifest_digest") or (
+            prompt is not None and entry.get("prompt_sha256") != prompt
+        ):
+            return f"the approved agents have changed since ({agent.get('agent_id')})"
+    if any(meta.get(k) != v for k, v in settings.items()):
+        return "the earlier run used other settings"
+    return None
+
+
+def resume_plan(previous: dict, jobs: list[tuple[str, int]]) -> tuple[list[dict], list]:
+    """(runs kept, jobs to run): an earlier run that finished is kept; one that errored, or a
+    job it never ran, runs again."""
+    kept = [r for r in previous.get("runs", []) if not r["score"].get("error")]
+    done = {(r["score"]["claim_id"], r["score"]["trial"]) for r in kept}
+    return kept, [job for job in jobs if job not in done]
+
+
 def write_report(path: Path, meta: dict, summary: dict, runs: list[dict], truths: dict) -> None:
     lines = [
         f"# Eval: {'pipeline with critic' if meta['critic'] else 'single-pass pipeline'}",
@@ -314,7 +348,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fixed", action="store_true", help="Run the old fixed order, not the supervisor."
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Re-run only the runs in OUT/transcripts.json that errored or never ran.",
+    )
     args = parser.parse_args(argv)
+    settings = {
+        "trials": args.trials,
+        "critic": not args.no_critic,
+        "model_routing": args.model_routing,
+        "path": "fixed" if args.fixed else "agentic",
+    }
+    previous = None
+    if args.resume:
+        source = args.out / TRANSCRIPTS
+        previous = json.loads(source.read_text()) if source.exists() else {}
+        why = why_not_resumable(previous, settings)
+        if why:
+            print(f"can't resume: {why}", file=sys.stderr)
+            return 2
 
     load_dotenv()
     claims = list(iter_claims())
@@ -333,20 +386,32 @@ def main(argv: list[str] | None = None) -> int:
         "raw_path": args.out / "raw_results.jsonl",
     }
     args.out.mkdir(parents=True, exist_ok=True)
-    context["raw_path"].unlink(missing_ok=True)
+    if previous is None:
+        context["raw_path"].unlink(missing_ok=True)
     jobs = [(claim, trial) for trial in range(1, args.trials + 1) for claim in claims]
+    kept: list[dict] = []
+    if previous is not None:
+        by_id = {c.claim_id: c for c in claims}
+        kept, todo = resume_plan(previous, [(c.claim_id, t) for c, t in jobs])
+        jobs = [(by_id[cid], t) for cid, t in todo]
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         outcomes = list(pool.map(lambda job: run_one(*job, context), jobs))
     tracing.flush()
 
-    runs = [
+    runs = kept + [
         {"score": asdict(score), "result": result.model_dump(mode="json") if result else None}
         for score, result in outcomes
     ]
-    summary = scoring.summarize([score for score, _ in outcomes])
+    order = {
+        (c.claim_id, t): i
+        for i, (c, t) in enumerate((c, t) for t in range(1, args.trials + 1) for c in claims)
+    }
+    runs.sort(key=lambda r: order.get((r["score"]["claim_id"], r["score"]["trial"]), 0))
+    summary = scoring.summarize([scoring.RunScore(**r["score"]) for r in runs])
     # The run that used the most agents lists every hall pass, critic included.
+    results = [TriageResult.model_validate(r["result"]) for r in runs if r["result"]]
     first = max(
-        (result for _, result in outcomes if result),
+        results,
         key=lambda r: len({c.agent_id for c in r.agent_calls}),
         default=None,
     )
@@ -370,6 +435,15 @@ def main(argv: list[str] | None = None) -> int:
         if first
         else [],
     }
+    if previous is not None:
+        # One result from two sittings on the same routing code and agents (why_not_resumable):
+        # git_commit is this sitting's, and the earlier one is named.
+        meta["resumed"] = {
+            "from_commit": previous["meta"]["git_commit"],
+            "first_run_at": previous["meta"].get("run_at"),
+            "runs_kept": len(kept),
+            "runs_rerun": len(outcomes),
+        }
 
     publish(args.out, meta, summary, runs)
     write_report(args.out / "report.md", meta, summary, runs, context["truths"])

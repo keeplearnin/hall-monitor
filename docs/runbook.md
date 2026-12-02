@@ -183,7 +183,10 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
   --live` and the live evals pass the ledger, so a live eval uses the day's cap. A full claims
   baseline (about $3.70, peaking near $4.98 with open reservations at six workers) fits under the
   $5 claims cap only on a day with no other claims spend; more workers, or other spend that day,
-  and later runs are refused and count as errors. The fairness eval needs a split run or a
+  and later runs are refused and count as errors. Such a run resumes the next day with
+  `--resume` (same `--out` and settings): only the runs that errored or never ran are run again,
+  and only if the routing code, the approved agents and the settings match the earlier run; the
+  result names both sittings (`meta.resumed`). The fairness eval needs a split run or a
   signed cap change. Demo and scripted runs aren't counted. State the cost before running an eval (CLAUDE.md).
 - **Open reservations:** a crash, an interrupted run, an unpriced cost or a ledger that failed
   while settling leaves a case's reservation counting in full until the day (or month) rolls
