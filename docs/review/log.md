@@ -1790,3 +1790,40 @@ Eleven findings, all fixed on the branch. The code fixes are test-first.
 | 9. Any figure, a cover limit too, can block a senior denial | Low | Stated in HM-05 |
 | 10. The name match had no word boundaries ("Okaforth", "Okafor-Smith") | Low | Fixed by the exact-value match (`test_a_longer_name_isnt_the_claimant`) |
 | 11. The panel's reason test never produced the incident-date reason; Review 46 L1 still read open | Low | Fixed: the test produces both new reasons; L1 notes the USD part fixed |
+
+## Review 56 (signed-approvals): approvals signed by the owner and a risk approver
+
+**Reviewer:** the `governance-reviewer` agent on the signed-approvals branch, with probe scripts.
+
+The change makes an approval count only if the right people signed it. Each person in `registry/owners.yaml` has an Ed25519 key, and the owners file is signed by a governance root pinned in the code. An agent's approval needs its owner and a risk approver, a different person, and budgets, adjusters and rollout follow the same pattern (ADR 0040). Every reader goes through one verifier, which fails closed.
+
+The reviewer confirmed these hold:
+- a signature binds kind, item, content, signer and date, so it can't be moved between items or kinds;
+- nothing is approved unless the root signed the owners file;
+- the risk signer must be someone other than the owners;
+- future-dated signatures are refused;
+- the claims owner comes only from the signed budgets;
+- every decision reader goes through the verifier, and CI runs `approvals verify`.
+
+Eight findings, all fixed on the branch. The fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A risk approver alone could approve a rollout other than shadow, though the docs said two people for any loosening | High | Fixed: the claims owner and risk (`test_moving_rollout_out_of_shadow_needs_the_claims_owner_and_a_risk_approver`); the restart, signed by the owner alone, is named as the one single-signer loosening |
+| 2. A malformed value (an int agent key, `signatures: 5`, a YAML date, `workflows` as a list) crashed every reader instead of refusing | Medium | Fixed: the verifier never raises; such an entry counts as not approved (`test_a_malformed_approvals_or_budgets_file_refuses_rather_than_crashes`) |
+| 3. `sign` signed whatever approvals.yaml recorded, so a digest of a file held back from the tree could be signed unseen | Medium | Fixed: `sign` refuses unless the record is the files as they are (`test_sign_refuses_when_the_recorded_content_is_not_the_current_files`) |
+| 4. After a signed restart, the approvals test compared stop IDs with signed records and would fail on every PR | Medium | Fixed: compared without signatures or stops (`test_approvals_still_match_after_a_signed_resume`) |
+| 5. A budgets change waiting for signatures revoked the adjusters with a misleading "owner unknown" message | Medium | Message fixed, and the coupling is documented as deliberate (`test_a_pending_budgets_change_says_why_adjuster_decisions_are_refused`) |
+| 6. The cache key was hashed before the files were parsed, so a file changed between the two could be cached under the wrong key | Low | Fixed: key and parse from one snapshot of bytes (`test_the_cache_is_keyed_on_the_bytes_it_read`) |
+| 7. The optional maximum age also expired cleared stops, and the price cache had no date | Low | Fixed: stops don't expire, and the price cache key includes the date (`test_expiry_does_not_reinstate_a_cleared_stop`) |
+| 8. A malformed owners file or signature entry crashed the CLI | Low | Fixed (`test_a_malformed_owners_file_gets_a_message_not_a_crash`) |
+
+Also added: `test_yaml_type_tricks_do_not_count_as_signatures`, which the reviewer had reasoned through but no test tried. While testing, a stray signed cleared stop briefly reached the shipped approvals file. It came from a CLI test written before `write()` resolved its path at call time. It was removed before any commit, and the CLI test fixture now fails if the shipped registry changes.
+
+**Re-review.** The reviewer re-ran its probes on the fixes. All eight hold, and it found no new way to get something approved without the required signatures. Three Low findings, all fixed:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| R1. The docs said a pending budgets change blocks only adjuster decisions and rollout changes; the approved rollout stops verifying too, so claims run in shadow | Low | Stated in ADR 0040, HM-01 and the runbook (`test_a_pending_budgets_change_moves_claims_to_shadow`) |
+| R2. The verifier caught every exception and cached "nothing approved", so a bug or a one-off error looked like missing signatures until a file changed | Low | Fixed: only data errors count as malformed; anything else propagates and isn't cached (`test_an_unexpected_verifier_error_is_not_cached`) |
+| R3. `sign` gave a traceback on an invalid file in the tree, and indexed approvals.yaml from a second read | Low | Fixed: a message, and a guarded lookup (`test_sign_with_an_invalid_file_in_the_tree_gets_a_message`) |

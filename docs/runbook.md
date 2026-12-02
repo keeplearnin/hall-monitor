@@ -24,8 +24,9 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
 - **What runs agentic:** claims (`python -m hall_monitor.claims.run`) and the complaint desk
   (`python -m hall_monitor.complaints.run`) let their supervisors choose steps within code's bounds (ADR 0028). The fixed order is kept for
   comparison only (`triage(..., agentic=False)`, `baseline --fixed`).
-- **Change control:** a prompt or manifest change needs a version bump and a reviewed approval
-  (`python -m hall_monitor.approvals`); until it is approved the agent is refused at run time.
+- **Change control:** a prompt or manifest change needs a version bump and a reviewed, signed
+  approval (see "Record and sign an approval"); until it is approved the agent is refused at
+  run time.
   Branch protection is off on GitHub, so CI failing doesn't block a merge (a known gap).
 
 ## Stop an agent (the kill switch)
@@ -74,12 +75,35 @@ gated in CI (no call by the stopped agent after its stop, nothing through withou
   first drill would have passed with the switch broken; it now counts every stop written in
   time.
 
-## Restart an agent
+## Record and sign an approval
 
-A restart is an approval, reviewed like any other:
+An approval counts only if the right people signed it (HM-01, ADR 0040): an agent's owner and
+a risk approver; every workflow owner and risk for the budgets; the claims owner and risk for
+the adjusters; the claims owner and risk for the rollout setting (the claims owner alone to
+move to shadow); the agent's owner alone for a restart. `sign` refuses unless `approvals.yaml`
+records the files as they are, so record first and review the diff. While a budgets change
+waits for its signatures, adjuster decisions are refused ("the claims owner is unknown until
+the budgets are approved and signed") and claims run in shadow: sign the budgets first.
 
 ```bash
-uv run python -m hall_monitor.approvals --resume stop-0001   # writes registry/approvals.yaml
+uv run python -m hall_monitor.approvals                              # record what changed
+uv run python -m hall_monitor.approvals sign --as own-301 --key ~/keys/own-301.pem
+uv run python -m hall_monitor.approvals sign --as risk-101 --key ~/keys/risk-101.pem
+uv run python -m hall_monitor.approvals verify                       # what still needs signing
+```
+
+Recording keeps the signatures on anything unchanged and drops them from anything that changed,
+so a change is unapproved until it is signed again. The fictional people here have demo keys
+(`--demo` instead of `--key`), public by design. A key or a role changes in
+`registry/owners.yaml`, which the governance root then signs (`sign-owners`); until it does,
+nothing is approved.
+
+## Restart an agent
+
+A restart is an approval, signed by the agent's owner and reviewed like any other:
+
+```bash
+uv run python -m hall_monitor.approvals resume stop-0001 --as own-301 --key ~/keys/own-301.pem
 ```
 
 Commit the change and open a PR; the diff to `approvals.yaml` is the approval. Stops are never
@@ -88,8 +112,8 @@ removed (CI checks the file is append-only), so a restart can't be done by delet
 ## Adjusters and their authority
 
 `registry/adjusters.yaml` lists the adjusters, their authority limits and public keys. It is
-approved by digest like the budgets: edit it on a branch, run `uv run python -m
-hall_monitor.approvals` and get the diff reviewed. Until the new digest is approved, or if the
+approved by digest like the budgets: edit it on a branch, record and sign it (the claims owner
+and a risk approver) and get the diff reviewed. Until the new digest is approved, or if the
 file lists an ID twice or a limit that isn't a finite number above 0, every adjuster decision
 is rejected (HM-05); claims keep waiting, nothing is decided wrongly.
 
@@ -105,13 +129,16 @@ uv run python -m hall_monitor.claims.shadow_report     # agreement, per mode, fr
 
 Watch `would_auto_changed`: claims the rule would have paid automatically where the adjuster
 decided otherwise. To change the mode, edit `claims:` in `registry/rollout.yaml`, then record the
-approval and have it reviewed like any approval:
+approval, have the claims owner and a risk approver sign it (the claims owner alone can sign a
+move to shadow), and have it reviewed like any approval:
 
 ```bash
 uv run python -m hall_monitor.approvals
+uv run python -m hall_monitor.approvals sign --as own-301 --key ~/keys/own-301.pem
+uv run python -m hall_monitor.approvals sign --as risk-101 --key ~/keys/risk-101.pem
 ```
 
-Until the change is approved, claims run in shadow. Claims already triaged keep the mode they
+Until the change is approved and signed, claims run in shadow. Claims already triaged keep the mode they
 were triaged under. In shadow, adjusters decide from `python -m hall_monitor.claims.review show`,
 which prints the blind pack; `--accept` is refused there, so give `--next-step`, `--payout` and
 `--reason`.
@@ -122,8 +149,8 @@ which prints the blind pack; `--accept` is refused there, so give `--next-step`,
 monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and months are UTC.
 
 - **Change a cap, a case budget or a price:** edit the file on a branch, run
-  `uv run python -m hall_monitor.approvals` (it records the file's digest in `approvals.yaml`)
-  and get the diff reviewed by the workflow's owner. Until the new digest is approved every case
+  `uv run python -m hall_monitor.approvals` (it records the file's digest in `approvals.yaml`),
+  have every workflow owner and a risk approver sign it, and get the diff reviewed. Until the new digest is approved every case
   goes to a person with no model call (`spend budgets not approved`), and no model has a price.
   A merged change takes effect at the next case, prices included; nothing needs a restart.
 - **See today's spend** (settled cost plus open reservations), read-only:
@@ -146,7 +173,7 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
    manifest has its earlier hash; regenerate approvals (`python -m hall_monitor.approvals`) so
    the approved hash matches what runs, and review that diff.
 2. While the PR is open, stop the affected agent so nothing runs on the bad version.
-3. After the merge, clear the stop with `--resume` (above).
+3. After the merge, clear the stop with `resume` (above).
 4. Results scored on the reverted version stay published; the gate marks results stale when the
    approved digests change (`stale_results: warn` until a fresh live baseline exists).
 

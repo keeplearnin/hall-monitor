@@ -6,8 +6,9 @@
 A stop is an entry in ``registry/stops.yaml``. The registry reads that file on every call, so a
 stop takes effect on the agent's next model or tool call without a restart, and adding one
 changes no manifest or approval. The agent stays stopped until its entry in
-``registry/approvals.yaml`` lists the stop under ``cleared_stops``, which is an approval and is
-reviewed as one (``python -m hall_monitor.approvals --resume STOP_ID``). Stops are never removed:
+``registry/approvals.yaml`` lists the stop under ``cleared_stops``, signed by the agent's owner:
+an approval, reviewed as one (``python -m hall_monitor.approvals resume STOP_ID --as OWNER``).
+Stops are never removed:
 CI checks that a pull request only appends to the file, so deleting a stop isn't a way round the
 review.
 
@@ -35,7 +36,7 @@ HEADER = (
     "# Add an entry to stop an agent; it takes effect on the agent's next call and needs no\n"
     "# approval. Never remove or edit an entry (CI checks this file is append-only). To restart\n"
     "# the agent, clear the stop in a reviewed approval:\n"
-    "#   uv run python -m hall_monitor.approvals --resume STOP_ID\n"
+    "#   uv run python -m hall_monitor.approvals resume STOP_ID --as OWNER\n"
 )
 
 

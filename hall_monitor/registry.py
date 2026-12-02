@@ -171,8 +171,12 @@ ALL_DATA_CLASSES = frozenset(DataClass)
 
 
 def load_approvals(path: Path = DEFAULT_REGISTRY_DIR / APPROVALS_FILENAME) -> dict[str, dict]:
-    """Approved manifest digests and prompt hashes, per agent. Changes go through review."""
-    return yaml.safe_load(path.read_text())["agents"]
+    """Approved manifest digests and prompt hashes, per agent: only the approvals signed by the
+    agent's owner and a risk approver (governance/approval_signing.py), with the stops its
+    owner signed as cleared. Anything else is left out, so the agent is refused."""
+    from hall_monitor.governance.approval_signing import verified_approvals
+
+    return verified_approvals(path.parent)["agents"]
 
 
 def load_owners(path: Path = DEFAULT_REGISTRY_DIR / OWNERS_FILENAME) -> list[dict]:
@@ -273,6 +277,10 @@ class Registry:
             raise AgentNotActiveError(f"agent {agent_id!r} is {manifest.status}, not active")
         check_no_send(manifest)
         self._check_stops(agent_id)
+        if self._approved is not None and agent_id not in self._approved:
+            raise UnapprovedManifestError(
+                f"agent {agent_id!r} has no approval signed by its owner and a risk approver"
+            )
         if self._approved is not None and self._approved.get(agent_id) != manifest.digest():
             raise UnapprovedManifestError(
                 f"agent {agent_id!r} manifest {manifest.digest()[:12]} is not the approved version"

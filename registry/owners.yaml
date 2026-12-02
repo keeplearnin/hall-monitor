@@ -1,13 +1,36 @@
-# People who own agents (fictional). Each manifest's owner is one of these IDs: a person, never a
-# team. The owner is accountable for the agent and can stop it at once (registry/stops.yaml).
-# Stops and the audit log record the ID only.
+# People who own agents or approve them (fictional). Each manifest's owner is one of these IDs:
+# a person, never a team. The owner is accountable for the agent and can stop it at once
+# (registry/stops.yaml). Stops and the audit log record the ID only.
+#
+# Each person signs approvals with an Ed25519 key (governance/approval_signing.py): an agent,
+# the budgets or the adjusters need the owner and a risk approver (risk_approver: true), the
+# second line, who must be someone else. This file is itself signed by the governance root
+# (approvals.yaml, owners), so a key or a role changes only with the root's signature.
+#
+# demo_key: true marks a key derived from a public seed: anyone can sign as that person. A
+# deployment issues keys from its identity system and pins its own root.
+#
+# approval_max_age_days (optional): signatures older than this stop counting, so approvals
+# are renewed periodically. Off here.
 owners:
   - id: own-301
     name: Riley Okafor
     role: Head of claims automation
+    public_key: fviwbFVsA2tTpd/DughHyuknshmZvAemohEC2fRg30M=
+    demo_key: true
   - id: own-302
     name: Sam Lindqvist
     role: Fraud analytics lead
+    public_key: X6hshNVqCqo7nzr1IiVQUR33uEFnESvTYKDvUqEsO3Q=
+    demo_key: true
   - id: own-501
     name: Morgan Adeyemi
     role: Complaint desk lead (simulated company)
+    public_key: b6zN+cVwZWQzE89mOShit9lIiyyAJGC9obmA4pj62cY=
+    demo_key: true
+  - id: risk-101
+    name: Priya Natarajan
+    role: Model risk manager, second line
+    risk_approver: true
+    public_key: sqtey5a+xtwbBLa35Qj++kcA1/JwCR5Mu0U9dVTxqFs=
+    demo_key: true

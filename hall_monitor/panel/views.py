@@ -31,6 +31,7 @@ from hall_monitor.claims.approval import FinalDecision
 from hall_monitor.claims.models import SupervisorStep
 from hall_monitor.claims.tool_server import CLAIMS_HISTORY, POLICY_LOOKUP
 from hall_monitor.evals import gate
+from hall_monitor.governance.approval_signing import problems as approval_problems
 from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog, ChainHead
 from hall_monitor.governance.controls import REGISTER, load_register
 from hall_monitor.kill_switch import STOPS_FILENAME, load_stops
@@ -802,8 +803,17 @@ def evals(src: Sources) -> dict:
         "passed": ok,
         "stale_results": config["stale_results"],
         "checks": checks,
-        "problem": None,
+        # Approvals not signed by the right people count as not approved (HM-01), so their
+        # agents' results show as stale; say why rather than leave it to be guessed.
+        "problem": _unsigned(src.registry_dir),
     }
+
+
+def _unsigned(registry_dir: Path) -> str | None:
+    found = approval_problems(registry_dir)
+    if not found:
+        return None
+    return f"{len(found)} approval(s) not signed well enough, e.g. {found[0]}"
 
 
 def controls(src: Sources) -> dict:

@@ -36,11 +36,34 @@ controls:
       never a team), risk tier, status, model, tools and data classes. Unregistered, inactive or unapproved agents are refused at run time: the manifest
       digest and the system-prompt template hash must match registry/approvals.yaml, and the
       template hash is recorded on every call. CI fails on an unapproved change.
+      An approval counts only if the right people signed it (governance/approval_signing.py):
+      each person in registry/owners.yaml has an Ed25519 key, and an agent's approval needs its
+      owner's signature and a risk approver's (the second line), who must be someone else. The
+      same goes for the budgets (every workflow owner and risk), the adjusters (the claims
+      owner and risk) and the rollout setting (the claims owner and risk; the claims owner
+      alone for shadow). A restart is the one loosening a single person approves: the agent's
+      owner signs the cleared stop. The claims owner is the one the signed budgets name, so
+      while a budgets change waits for signatures, adjuster decisions are refused and say why,
+      and claims run in shadow.
+      `sign` refuses unless approvals.yaml records the files as they are. A malformed entry
+      counts as not approved rather than crashing a reader. A
+      signature covers what is approved, who signed and the date, so an edit after signing,
+      a signature moved from another item, a forged one or one from a key not in the owners
+      file doesn't count. The owners file, which holds the keys and says who is a risk
+      approver, is itself signed by a governance root whose public key is pinned in the code,
+      so nobody can add a key or make themselves a risk approver without the root. Every
+      reader goes through one verifier, which leaves out whatever isn't signed well enough:
+      the agent is refused, spend is refused, adjuster decisions are refused, claims fall back
+      to shadow. `python -m hall_monitor.approvals verify` lists what isn't signed and CI runs
+      it. An optional maximum age (owners.yaml approval_max_age_days, off here) makes old
+      approval signatures expire, for periodic re-approval; cleared stops don't expire.
     status: built
     code:
       - hall_monitor/registry.py::Registry
       - hall_monitor/approvals.py::current_approvals
+      - hall_monitor/governance/approval_signing.py::verified_approvals
       - registry/approvals.yaml
+      - registry/owners.yaml
     tests:
       - tests/test_day_one_drill.py::test_every_scenario_passes_and_covers_the_five_controls
       - tests/test_registry.py::test_unregistered_agent_is_refused
@@ -48,6 +71,13 @@ controls:
       - tests/test_registry.py::test_approvals_match_the_current_manifests_and_prompts
       - tests/test_registry.py::test_unapproved_prompt_is_refused_at_run_time
       - tests/test_registry.py::test_the_approved_prompt_covers_the_untrusted_claim_notice
+      - tests/test_signed_approvals.py::test_every_shipped_approval_is_signed_by_the_right_people
+      - tests/test_signed_approvals.py::test_an_agent_without_its_owner_and_a_risk_approver_is_refused
+      - tests/test_signed_approvals.py::test_an_owner_who_is_also_a_risk_approver_still_needs_someone_else
+      - tests/test_signed_approvals.py::test_a_forged_or_moved_signature_is_refused
+      - tests/test_signed_approvals.py::test_a_key_swapped_in_the_owners_file_approves_nothing
+      - tests/test_signed_approvals.py::test_loosening_the_rollout_needs_a_risk_approver
+      - tests/test_day_one_drill.py::test_the_drill_fails_when_approval_signatures_are_not_checked
     evidence:
       - evals/results/day-one-drill/report.md
     nist: [GOVERN 1.6, GOVERN 2.1, MAP 1.1, MANAGE 2.4]
@@ -55,9 +85,16 @@ controls:
       risks: [RI-05, RI-18]
       mitigations: [MI-10]
     gaps: >-
-      Anyone who can commit can regenerate approvals.yaml. Review of that change depends on
-      repository settings: .github/CODEOWNERS names an owner, but main has no branch protection
-      yet, so it isn't enforced. Approvals pin each system-prompt template (the untrusted-claim
+      The keys here are demo keys, derived from a public seed (owners.yaml marks them
+      demo_key: true), and so is the root: in this repository anyone can sign as anyone, so the
+      signatures show the mechanism, not who approved. A deployment issues personal keys from
+      its identity system (a smart card, an HSM, or signing behind single sign-on) and pins its
+      own root, split or held offline; a single root key is itself a single point of trust.
+      The date on a signature is the signer's own (one in the future doesn't count), there is
+      no revocation list beyond the root re-signing an owners file without the key, and a
+      change of an agent's owner needs the new owner and risk, not the old owner. Who may
+      merge approvals.yaml still depends on repository settings: .github/CODEOWNERS names an
+      owner, but main has no branch protection yet. Approvals pin each system-prompt template (the untrusted-claim
       notice included since review 6), but not the policy wording filled into it: an edit to
       the wording file changes what the coverage and critic agents are sent without a new
       approval. Nor do they pin the output
@@ -314,9 +351,10 @@ controls:
       evidence pack the log holds but whose checkpoint has no result is reported as needing a
       person. The review CLI refuses an invalid decision (a negative payout or NaN, say)
       with a message naming the fields. The adjusters file (registry/adjusters.yaml) is
-      approved by digest in registry/approvals.yaml, like the budgets, and read again at each
-      decision: while it isn't the approved version, or it or approvals.yaml doesn't load,
-      every decision is rejected. It is refused whole if an ID is listed twice or an authority limit isn't a
+      approved by digest in registry/approvals.yaml, like the budgets, signed by the claims
+      owner and a risk approver (HM-01), and read again at each decision: while it isn't the
+      approved and signed version, or it or approvals.yaml doesn't load, every decision is
+      rejected. It is refused whole if an ID is listed twice or an authority limit isn't a
       finite number above 0 (a NaN limit would let any payout pass).
       The same signed decision sent again after it was recorded (a retry after a timeout, a
       double click) gets the recorded result back, not an error, and is recorded once; any other decision for a decided claim is refused, without a log entry as before
@@ -1015,8 +1053,9 @@ controls:
       answered (no draft, specialist review at high urgency). The stop list fails
       closed: if it is missing, unreadable or has a key twice, names an unknown agent or a person
       not in registry/owners.yaml, or approvals clear a stop it doesn't hold, every agent is
-      refused. Restarting needs the stop cleared in registry/approvals.yaml (python -m
-      hall_monitor.approvals --resume), a reviewed approval.
+      refused. Restarting needs the stop cleared in registry/approvals.yaml, signed by the
+      agent's owner (python -m hall_monitor.approvals resume STOP_ID --as OWNER), a reviewed
+      approval; a cleared stop without the owner's valid signature doesn't restart the agent.
       CI fails a pull request that removes or edits a stop, or leaves a stop list that isn't
       one (the check says so). Refusals carry the stop and owner IDs,
       never the reason. Stops are written under a lock and replaced in one step, so two owners
@@ -1043,6 +1082,8 @@ controls:
       - tests/test_kill_switch.py::test_a_cleared_stop_that_does_not_exist_refuses_every_agent
       - tests/test_kill_switch.py::test_code_the_kill_switch_relies_on_has_a_code_owner
       - tests/test_kill_switch.py::test_clearing_the_stop_in_a_reviewed_approval_restarts_it
+      - tests/test_kill_switch.py::test_an_unsigned_cleared_stop_does_not_restart_the_agent
+      - tests/test_kill_switch.py::test_a_stop_cleared_by_someone_other_than_the_owner_does_not_restart_it
       - tests/test_kill_switch.py::test_an_unreadable_stop_list_refuses_every_agent
       - tests/test_kill_switch.py::test_removing_or_editing_a_stop_fails_the_check
       - tests/test_kill_switch.py::test_every_agent_is_owned_by_a_named_person
@@ -2035,7 +2076,8 @@ controls:
     what: >-
       Each workflow's case budget (steps, cost, seconds), its daily and monthly spending caps and
       its owner, and the price table every cost is computed from, live in registry/budgets.yaml,
-      approved by digest in approvals.yaml like a hall pass (python -m hall_monitor.approvals).
+      approved by digest in approvals.yaml like a hall pass (python -m hall_monitor.approvals),
+      signed by every workflow owner and a risk approver (HM-01).
       The claims and desk pipelines read it at the start of every case, before any model call:
       a file that isn't the approved version, or can't be read, refuses the case, and with
       it unapproved no model has a price, so every cost is unknown and goes to a person. The live
@@ -2261,8 +2303,10 @@ controls:
       in shadow mode, and the agreement report shows how often the AI would have been right.
     what: >-
       registry/rollout.yaml sets how far claims routing is trusted: shadow, assist or auto. It is
-      approved by digest like the budgets (python -m hall_monitor.approvals), and a file that
-      can't be read, isn't valid or isn't the approved version counts as shadow. The mode is
+      approved by digest like the budgets (python -m hall_monitor.approvals): loosening it
+      needs the claims owner's and a risk approver's signatures, while the claims owner alone can move claims to shadow
+      (HM-01). A file that can't be read, isn't valid or isn't the approved and signed version
+      counts as shadow. The mode is
       read when a claim is triaged and kept with it, so a change doesn't move a claim already
       waiting: routing, the automatic path and the blind rule all read the mode the log
       recorded, not the checkpoint, and the automatic path also refuses a result that isn't the

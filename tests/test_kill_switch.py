@@ -26,7 +26,7 @@ from hall_monitor.registry import (
     StopListError,
     load_owners,
 )
-from tests.fakes import TEST_REGISTRY_DIR, fake_client, outputs_from_truth
+from tests.fakes import TEST_REGISTRY_DIR, clear_stop, fake_client, outputs_from_truth
 
 OWNER = "own-301"  # owns intake in the shipped registry
 
@@ -157,20 +157,14 @@ def test_the_refusal_names_the_stop_but_not_its_reason(registry_dir):
 
 def test_clearing_the_stop_in_a_reviewed_approval_restarts_it(registry_dir):
     _stop(registry_dir)
-    approvals_file = registry_dir / APPROVALS_FILENAME
-    approvals = yaml.safe_load(approvals_file.read_text())
-    approvals["agents"]["intake"]["cleared_stops"] = ["stop-0001"]
-    approvals_file.write_text(yaml.safe_dump(approvals))
+    clear_stop(registry_dir, "intake", "stop-0001")
 
     Registry.from_dir(registry_dir).require("intake")
 
 
 def test_clearing_another_agents_stop_does_not_restart_this_one(registry_dir):
     _stop(registry_dir)
-    approvals_file = registry_dir / APPROVALS_FILENAME
-    approvals = yaml.safe_load(approvals_file.read_text())
-    approvals["agents"]["critic"]["cleared_stops"] = ["stop-0001"]
-    approvals_file.write_text(yaml.safe_dump(approvals))
+    clear_stop(registry_dir, "critic", "stop-0001")
 
     # Clearing a stop the agent doesn't have is a broken approval, so every agent is refused.
     with pytest.raises(StopListError):
@@ -179,10 +173,7 @@ def test_clearing_another_agents_stop_does_not_restart_this_one(registry_dir):
 
 def test_a_second_stop_after_a_restart_stops_it_again(registry_dir):
     _stop(registry_dir)
-    approvals_file = registry_dir / APPROVALS_FILENAME
-    approvals = yaml.safe_load(approvals_file.read_text())
-    approvals["agents"]["intake"]["cleared_stops"] = ["stop-0001"]
-    approvals_file.write_text(yaml.safe_dump(approvals))
+    clear_stop(registry_dir, "intake", "stop-0001")
     registry = Registry.from_dir(registry_dir)
     registry.require("intake")
 
@@ -194,16 +185,52 @@ def test_a_second_stop_after_a_restart_stops_it_again(registry_dir):
 def test_regenerating_approvals_keeps_cleared_stops():
     from hall_monitor.approvals import current_approvals
 
-    previous = {"intake": {"cleared_stops": ["stop-0001"]}}
-    assert current_approvals(previous)["intake"]["cleared_stops"] == ["stop-0001"]
+    record = {"stop": "stop-0001", "by": "own-301", "at": "2026-12-01", "signature": "x"}
+    previous = {"intake": {"cleared_stops": [record]}}
+    assert current_approvals(previous)["intake"]["cleared_stops"] == [record]
     assert "cleared_stops" not in current_approvals(previous)["critic"]
 
 
 def test_resume_adds_the_stop_to_the_agents_approval():
     from hall_monitor.approvals import current_approvals
 
-    agents = current_approvals({}, resume={"intake": "stop-0003"})
-    assert agents["intake"]["cleared_stops"] == ["stop-0003"]
+    record = {"stop": "stop-0003", "by": "own-301", "at": "2026-12-01", "signature": "x"}
+    agents = current_approvals({}, resume={"intake": record})
+    assert agents["intake"]["cleared_stops"] == [record]
+
+
+# --- A restart needs the owner's signature (HM-01, HM-19) -------------------------------------
+
+
+def _write_cleared(registry_dir, records):
+    approvals_file = registry_dir / APPROVALS_FILENAME
+    approvals = yaml.safe_load(approvals_file.read_text())
+    approvals["agents"]["intake"]["cleared_stops"] = records
+    approvals_file.write_text(yaml.safe_dump(approvals))
+
+
+def test_an_unsigned_cleared_stop_does_not_restart_the_agent(registry_dir):
+    _stop(registry_dir)
+    _write_cleared(registry_dir, ["stop-0001"])
+    with pytest.raises(AgentStoppedError, match="stop-0001"):
+        Registry.from_dir(registry_dir).require("intake")
+
+
+def test_a_stop_cleared_by_someone_other_than_the_owner_does_not_restart_it(registry_dir):
+    _stop(registry_dir)
+    clear_stop(registry_dir, "intake", "stop-0001", by="risk-101")
+    with pytest.raises(AgentStoppedError, match="stop-0001"):
+        Registry.from_dir(registry_dir).require("intake")
+
+
+def test_a_forged_cleared_stop_does_not_restart_it(registry_dir):
+    _stop(registry_dir)
+    clear_stop(registry_dir, "intake", "stop-0001")
+    approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text())
+    [record] = approvals["agents"]["intake"]["cleared_stops"]
+    _write_cleared(registry_dir, [{**record, "stop": "stop-0002"}, {**record, "at": "2026-01-01"}])
+    with pytest.raises(AgentStoppedError, match="stop-0001"):
+        Registry.from_dir(registry_dir).require("intake")
 
 
 # --- Fail closed ---------------------------------------------------------------------
@@ -429,10 +456,7 @@ def test_the_unstopped_claim_routes_automatically(registry_dir):
 
 def test_a_cleared_stop_that_does_not_exist_refuses_every_agent(registry_dir):
     """Otherwise a stop could be cleared before it is made, and the stop would do nothing."""
-    approvals_file = registry_dir / APPROVALS_FILENAME
-    approvals = yaml.safe_load(approvals_file.read_text())
-    approvals["agents"]["intake"]["cleared_stops"] = ["stop-0001"]
-    approvals_file.write_text(yaml.safe_dump(approvals))
+    clear_stop(registry_dir, "intake", "stop-0001")
     registry = Registry.from_dir(registry_dir)
     with pytest.raises(StopListError):
         registry.require("critic")

@@ -90,10 +90,10 @@ def test_published_schema_is_current():
 
 
 def test_approvals_match_the_current_manifests_and_prompts():
-    from hall_monitor.approvals import current_approvals
+    from hall_monitor.approvals import comparable, current_approvals
     from hall_monitor.registry import load_approvals
 
-    assert load_approvals() == current_approvals(), (
+    assert comparable(load_approvals()) == comparable(current_approvals()), (
         "A manifest or prompt changed without approval. Bump the version (and PROMPT_VERSION "
         "for a prompt change), then run: uv run python -m hall_monitor.approvals"
     )

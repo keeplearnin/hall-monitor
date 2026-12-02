@@ -22,8 +22,9 @@ from hall_monitor.claims.amounts import usd_figures
 from hall_monitor.claims.models import ClaimSubmission, NextStep, RiskLevel, Route, TriageResult
 from hall_monitor.claims.routing import claimed_total_traced
 from hall_monitor.governance import signing
+from hall_monitor.governance.approval_signing import unsigned_reason, verified_approvals
 from hall_monitor.governance.audit import evidence_body, sha256
-from hall_monitor.registry import ADJUSTERS_FILENAME, APPROVALS_FILENAME, DEFAULT_REGISTRY_DIR
+from hall_monitor.registry import ADJUSTERS_FILENAME, DEFAULT_REGISTRY_DIR
 
 ADJUSTERS_FILE = DEFAULT_REGISTRY_DIR / ADJUSTERS_FILENAME
 MIN_REASON_LENGTH = 20
@@ -85,16 +86,13 @@ def approved_adjusters(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> dict[str, A
         raise AdjustersNotApproved(
             f"adjusters not approved: {ADJUSTERS_FILENAME} can't be read ({type(exc).__name__})"
         ) from None
-    try:
-        approvals = yaml.safe_load((registry_dir / APPROVALS_FILENAME).read_text()) or {}
-        approved = (approvals.get("adjusters") or {}).get("digest")
-    except Exception as exc:  # missing, unreadable, not YAML, or not the expected shape
-        raise AdjustersNotApproved(
-            f"adjusters not approved: {APPROVALS_FILENAME} can't be read ({type(exc).__name__})"
-        ) from None
+    # Only an approval the claims owner and a risk approver signed counts (HM-01); an approvals
+    # file that is missing or unreadable approves nothing.
+    approved = (verified_approvals(registry_dir)["adjusters"] or {}).get("digest")
     if adjusters_digest(adjusters) != approved:
         raise AdjustersNotApproved(
-            f"adjusters not approved: {ADJUSTERS_FILENAME} is not the approved version"
+            f"adjusters not approved: {ADJUSTERS_FILENAME} "
+            f"{unsigned_reason(registry_dir, 'adjusters', adjusters_digest(adjusters))}"
         )
     return adjusters
 
