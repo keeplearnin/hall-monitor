@@ -153,7 +153,7 @@ def test_the_drill_fails_when_approval_signatures_are_not_checked(monkeypatch):
         raw = yaml.safe_load((registry_dir / "approvals.yaml").read_text())
         return {
             "agents": {a: approval_signing.content(e) for a, e in raw["agents"].items()},
-            **{k: approval_signing.content(raw[k]) for k in approval_signing.KINDS},
+            **{k: approval_signing.content(raw[k]) for k in approval_signing.KINDS if k in raw},
         }
 
     monkeypatch.setattr(approval_signing, "verified_approvals", unchecked)
