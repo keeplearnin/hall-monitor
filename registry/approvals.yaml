@@ -120,8 +120,8 @@ budgets:
     by: risk-101
     signature: 1xGTVLO2KbvrK9iMLiAozYyDupMeWyRTgDNyR0manbA2U7ZP+ZXTPjKlwr3fgTcn6RjULxIvyVMdYqXP5//bAg==
 owners:
-  digest: 623559f3b6f085a830c0cb260a6c09bfeab494dee1be6c41042e8d128aba6ba5
-  signature: tKtkB6vSgGQlwFD/sggHl6pq9y0aEZq2VQRPVfScLG6pU/wEy4WDA/bZs1erMton0+GOMLN139UwnNonpen0Bw==
+  digest: 5c9bcae75007ee6bbafbc09a18a0fc06b326dec30124a0b720dd86b942d306e4
+  signature: DuETfWx2waU76IClhdPg7zfP/d6OTVhv3HbYgwC4hnN/8ucP5iooaXri6Ctrsk8/YqfIGgNfAmoaw+UkXEdzCQ==
 rollout:
   digest: a7a4f33d7dbd713993f853ff256fbf840625f61192f6d6c1cea8459693964340
   signatures:

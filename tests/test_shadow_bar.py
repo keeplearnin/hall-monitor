@@ -44,6 +44,7 @@ def _deploy(registry_dir, monkeypatch, counts=None, signers=("own-301", "risk-10
     set to auto, and optionally a shadow agreement (counts, measured on the approved agents and
     the routing code as they are, unless `change` says otherwise) signed by `signers`."""
     monkeypatch.setenv(DEPLOYMENT_ENV, "1")
+    monkeypatch.setenv("HALL_MONITOR_MIN_OWNERS_GENERATION", "1")  # a deployment pins it
     root = Ed25519PrivateKey.generate()
     monkeypatch.setenv(ROOT_ENV, public_key_b64(root))
     owners_path = registry_dir / "owners.yaml"

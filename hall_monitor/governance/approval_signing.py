@@ -43,6 +43,7 @@ import base64
 import copy
 import hashlib
 import json
+import os
 import re
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
@@ -52,7 +53,13 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor.governance import signing
-from hall_monitor.governance.deployment import configured_root, in_deployment
+from hall_monitor.governance.deployment import (
+    GENERATION_FLOOR_ENV,
+    configured_generation_floor,
+    configured_root,
+    generation_floor_malformed,
+    in_deployment,
+)
 
 APPROVALS_FILE = "approvals.yaml"
 OWNERS_FILE = "owners.yaml"
@@ -165,6 +172,71 @@ def sign_owners(owners_doc: dict, key: Ed25519PrivateKey) -> dict:
     return {"digest": digest, "signature": signing.sign(digest.encode(), key)}
 
 
+# The highest owners-file generation `approvals verify` has recorded (architect review point
+# 7). Readers refuse an owners file older than it, or than a deployment's pinned floor. Only the
+# verify command raises it; the panel and the pipelines only read it. Anchored to the
+# repository, not the working directory, so every process started from anywhere reads the same
+# mark (review 64); HALL_MONITOR_OWNERS_MARK names another path.
+DEFAULT_GENERATION_MARK = Path(
+    os.getenv("HALL_MONITOR_OWNERS_MARK")
+    or Path(__file__).resolve().parents[2] / "var" / "owners_generation"
+)
+GENERATION_MARK = DEFAULT_GENERATION_MARK
+_MARK_FORMAT = re.compile(rb"([0-9]+)\n?")
+
+
+def _generation(owners_doc: dict) -> int | None:
+    value = owners_doc.get("generation") if isinstance(owners_doc, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _mark() -> int | None:
+    """The recorded mark: 0 if none was recorded, None if the file can't be read or isn't a
+    whole number (then nothing is approved: a corrupt mark mustn't lower the floor)."""
+    try:
+        raw = GENERATION_MARK.read_bytes()
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return None
+    match = _MARK_FORMAT.fullmatch(raw)
+    return int(match.group(1)) if match else None
+
+
+def generation_of(owners_doc: dict) -> int | None:
+    """An owners file's generation, if it is a whole number."""
+    return _generation(owners_doc)
+
+
+def recorded_mark() -> int | None:
+    return _mark()
+
+
+def generation_floor() -> int | None:
+    """The lowest owners-file generation trusted here: the deployment's pinned floor or the
+    recorded mark, whichever is higher. None if either is malformed."""
+    mark = _mark()
+    if mark is None or generation_floor_malformed():
+        return None
+    return max(configured_generation_floor() or 0, mark)
+
+
+def record_generation(registry_dir: Path) -> int | None:
+    """Raise the mark to the generation of the owners file, if the governance root signed it and
+    it is higher. Returns the mark."""
+    ctx = _Context(registry_dir)
+    if ctx.people is None:
+        return None
+    generation = _generation(ctx.owners_doc)
+    mark = _mark()
+    if generation is not None and mark is not None and generation > mark:
+        GENERATION_MARK.parent.mkdir(parents=True, exist_ok=True)
+        tmp = GENERATION_MARK.with_suffix(".tmp")
+        tmp.write_text(f"{generation}\n")
+        tmp.replace(GENERATION_MARK)
+    return _mark()
+
+
 def today() -> date:
     return datetime.now(UTC).date()
 
@@ -215,6 +287,7 @@ class _Context:
         self.files = self.files or {}
         self.approvals = _parse(self.files.get(APPROVALS_FILE))
         owners_doc = _parse(self.files.get(OWNERS_FILE))
+        self.owners_doc = owners_doc
         self.people = self._root_signed_people(owners_doc)
         max_age = owners_doc.get("approval_max_age_days")
         self.max_age = max_age if type(max_age) is int and max_age >= 0 else None
@@ -242,6 +315,12 @@ class _Context:
         if root is None or not signing.verify(
             digest.encode(), str(record.get("signature", "")), root
         ):
+            return None
+        # Rollback protection: an older owners file, even one the root signed, approves nothing.
+        generation, floor = _generation(owners_doc), generation_floor()
+        if generation is None or floor is None or generation < floor:
+            return None
+        if in_deployment() and (configured_generation_floor() or 0) < 1:
             return None
         people = owners_doc.get("owners")
         if not isinstance(people, list):
@@ -415,7 +494,14 @@ def verified_approvals(registry_dir: Path) -> dict:
         return copy.deepcopy(_EMPTY)
     # Which root and mode verified it count too: they come from the environment, not the files.
     key = registry_dir.resolve()
-    fingerprint = (today(), _fingerprint(files), in_deployment(), root_public_key())
+    fingerprint = (
+        today(),
+        _fingerprint(files),
+        in_deployment(),
+        root_public_key(),
+        generation_floor(),
+        configured_generation_floor(),
+    )
     cached = _CACHE.get(key)
     if cached is not None and cached[0] == fingerprint:
         return copy.deepcopy(cached[1])
@@ -463,6 +549,26 @@ def problems(registry_dir: Path) -> list[str]:
         return [
             "this is a deployment and the governance root is the public demo root: set "
             "HALL_MONITOR_ROOT_PUBLIC_KEY, so nothing is approved"
+        ]
+    if generation_floor_malformed():
+        return [f"{GENERATION_FLOOR_ENV} isn't a whole number, so nothing is approved"]
+    if in_deployment() and (configured_generation_floor() or 0) < 1:
+        return [
+            f"this is a deployment and {GENERATION_FLOOR_ENV} isn't set to 1 or more: pin the "
+            f"lowest {OWNERS_FILE} generation to trust, so nothing is approved"
+        ]
+    if _mark() is None:
+        return [
+            f"the owners-generation mark ({GENERATION_MARK}) can't be read or isn't a whole "
+            "number, so nothing is approved"
+        ]
+    generation, floor = _generation(ctx.owners_doc), generation_floor()
+    if generation is None:
+        return [f"{OWNERS_FILE} has no whole-number generation, so nothing is approved"]
+    if floor is not None and generation < floor:
+        return [
+            f"{OWNERS_FILE} generation {generation} is older than {floor}, the lowest trusted "
+            "here, so nothing is approved"
         ]
     if ctx.people is None:
         return [f"{OWNERS_FILE} isn't signed by the governance root, so nothing is approved"]

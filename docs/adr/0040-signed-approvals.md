@@ -1,6 +1,6 @@
 # ADR 0040: Approvals are signed by the owner and a risk approver
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by review 57 and by architect review point 7 (owners-file generations)
 - **Control:** [HM-01](../controls.md#hm-01), with [HM-05](../controls.md#hm-05), [HM-19](../controls.md#hm-19), [HM-34](../controls.md#hm-34) and [HM-39](../controls.md#hm-39)
 
 ## Context
@@ -116,3 +116,23 @@ label was typed into the YAML, never checked against the key.
 - Whether a decision was signed with a demo key is now computed from the key, not the label.
 - Still open: signatures carry no sequence number, so a replaced approval restored with the
   files it approved verifies again. That needs an epoch kept outside the repository.
+
+## Amended (architect review point 7): the owners file can't be rolled back
+
+- `owners.yaml` carries a `generation`, signed by the root with the rest of the file.
+- Readers refuse an owners file older than the lowest generation trusted: the deployment's
+  `HALL_MONITOR_MIN_OWNERS_GENERATION` (required in deployment mode, 1 or more, like the root
+  key) or the highest generation `approvals verify` has recorded (`var/owners_generation` under
+  the repository, or `HALL_MONITOR_OWNERS_MARK`), whichever is higher. Only the verify command
+  raises the mark; the panel and pipelines read it. A mark or floor that isn't a whole number
+  approves nothing.
+- CI fails a pull request that changes `owners.yaml` without raising its generation, and
+  `sign-owners` refuses to sign one.
+- So where a floor has been raised, revoking a key or removing an approver sticks: an earlier
+  owners file and its approvals, restored together, approve nothing there.
+- Not covered: a fresh clone and a CI run start with no mark and no pinned floor, so a pull
+  request that restores an earlier signed pair passes CI; deleting the mark file resets the
+  floor on that machine. The pinned floor in a deployment's own configuration is the part that
+  holds.
+- Still open: an earlier `approvals.yaml`, restored with the earlier files it approved under the
+  same owners file, verifies again. Approvals have no generation of their own.

@@ -22,7 +22,9 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
   (`.env.example` lists names only). Without a key nothing calls the model; the demos and every
   test run with scripted clients.
 - **A deployment, not the demo:** set `HALL_MONITOR_DEPLOYMENT=1`,
-  `HALL_MONITOR_ROOT_PUBLIC_KEY` (your governance root's Ed25519 public key, base64) and
+  `HALL_MONITOR_ROOT_PUBLIC_KEY` (your governance root's Ed25519 public key, base64),
+  `HALL_MONITOR_MIN_OWNERS_GENERATION` (the lowest `owners.yaml` generation to trust: raise it
+  whenever you revoke a key or remove an approver, so the earlier file can't be restored) and
   `HALL_MONITOR_AUDIT_KEY` (from a secrets manager, never a file beside the log: whoever holds
   it can forge log entries). With the switch on, the demo root approves nothing, any person or
   adjuster whose key is the public demo one is refused, and the HTTP boundary won't serve with
@@ -99,6 +101,13 @@ uv run python -m hall_monitor.approvals sign --as own-301 --key ~/keys/own-301.p
 uv run python -m hall_monitor.approvals sign --as risk-101 --key ~/keys/risk-101.pem
 uv run python -m hall_monitor.approvals verify                       # what still needs signing
 ```
+
+When `owners.yaml` changes (a key, a person, a role), raise its `generation` (CI and
+`sign-owners` refuse a change that doesn't), have the root sign it (`sign-owners`), and run
+`verify`: once everything verifies, it records the generation (`var/owners_generation` under the
+repository), so the earlier owners file approves nothing where that mark is read. In a
+deployment, also raise `HALL_MONITOR_MIN_OWNERS_GENERATION`: the mark is one machine's file, and
+the pinned floor is what holds everywhere.
 
 Recording keeps the signatures on anything unchanged and drops them from anything that changed,
 so a change is unapproved until it is signed again. The fictional people here have demo keys

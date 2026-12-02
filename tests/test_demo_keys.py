@@ -25,6 +25,7 @@ from tests.fakes import TEST_REGISTRY_DIR
 def deployment(monkeypatch):
     monkeypatch.setenv(DEPLOYMENT_ENV, "1")
     monkeypatch.delenv(ROOT_ENV, raising=False)
+    monkeypatch.setenv("HALL_MONITOR_MIN_OWNERS_GENERATION", "1")  # a deployment pins it
 
 
 @pytest.fixture

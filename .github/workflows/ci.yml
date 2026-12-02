@@ -49,6 +49,20 @@ jobs:
 
       # Kill switch: a pull request may add stops but never remove or edit one, so deleting a
       # stop can't restart an agent without the reviewed approval that clears it.
+      # Rollback protection rests on owners.yaml's generation rising with every change
+      # (governance/approval_signing.py, review 64).
+      - name: Owners changes raise the generation
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          if git cat-file -e FETCH_HEAD:registry/owners.yaml 2>/dev/null; then
+            git show FETCH_HEAD:registry/owners.yaml > "$RUNNER_TEMP/base-owners.yaml"
+            uv run python -m hall_monitor.approvals check-generation \
+              "$RUNNER_TEMP/base-owners.yaml" registry/owners.yaml
+          fi
+
       - name: Stops are append-only
         if: github.event_name == 'pull_request'
         env:

@@ -1994,3 +1994,28 @@ Fixes, test-first where they are code:
 | 7. On a fresh clone the override simulation crashed on route rows | Low | Fixed: it says the transcripts are needed (`test_the_override_simulation_on_a_scores_only_result_says_transcripts_are_needed`) |
 | 8. The routing hash left out `names.py` (who counts as the insured) and the claim models' helpers | Low | Fixed: both are in the routing set (`test_a_change_to_the_claimant_name_match_stales_the_baseline`) |
 | 9. The ledger test only searched the source; fairness and the live desk eval had no cap-refusal test | Low | Fixed: behavioural tests for both |
+
+## Review 63 (owners-generation): an earlier owners file can't be restored
+
+Architect review point 7: "an earlier owners file and approvals, restored together, verify again". `owners.yaml` now carries a generation the root signs. Readers refuse an owners file older than the higher of two floors:
+- the deployment's pinned floor, `HALL_MONITOR_MIN_OWNERS_GENERATION`, which deployment mode requires;
+- the highest generation `approvals verify` has recorded on the machine.
+
+Tests: `tests/test_owners_generation.py`.
+
+Also logged here: after #109 merged, CI found that the append-only stops step fetched the base branch with `--depth=1`. That made the clone shallow again before the eval gate ran, and every result failed its commit tie (failing closed). The fetch is no longer shallow, and `test_ci_keeps_the_full_history_the_eval_gate_reads` keeps it so.
+
+**Reviewer:** the `governance-reviewer` agent. It confirmed that the generation is checked after the root signature, in every reader, and that the cache key includes the floor. It found 8 problems, all fixed (Review 64 below).
+
+## Review 64 (owners-generation): conditions on rollback protection
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The README and ADR said a rolled-back owners file "approves nothing"; on a fresh clone or in CI the floor is 0, so a restored signed pair verifies | High (docs) | Fixed: every doc names the condition (a raised floor) and the limit (fresh clones, CI, a deleted mark); a test documents the limit (`test_a_fresh_checkout_has_no_floor_so_a_restored_pair_verifies`) |
+| 2. Nothing enforced raising the generation when owners.yaml changed | Medium | Fixed: a CI step (`approvals check-generation`) fails a change that doesn't raise it, and `sign-owners` refuses one |
+| 3. The mark path was relative to the working directory | Medium | Fixed: anchored under the repository, or `HALL_MONITOR_OWNERS_MARK` (`test_the_default_mark_is_anchored_to_the_repository`) |
+| 4. A malformed mark fell back to 0, and non-ASCII digits or bad bytes crashed the verifier | Medium | Fixed: the mark is parsed as ASCII digits, and a malformed mark or floor approves nothing and is reported (`test_a_corrupt_mark_approves_nothing`, `test_a_floor_that_isnt_a_whole_number_approves_nothing_without_crashing`) |
+| 5. Tests wrote the working tree's mark | Medium | Fixed: an autouse fixture points the mark at a temporary path |
+| 6. Verify printed success, then crashed when the mark couldn't be written | Low | Fixed: it reports "not recorded" and exits non-zero (`test_verify_reports_an_unwritable_mark`) |
+| 7. A missing generation was reported as "None is older than 0" | Low | Fixed: "no whole-number generation" |
+| 8. A deployment could pin a floor of 0 | Low | Fixed: deployment mode requires 1 or more (`test_a_deployment_floor_of_zero_approves_nothing`) |

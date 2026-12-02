@@ -12,6 +12,12 @@
 #
 # approval_max_age_days (optional): signatures older than this stop counting, so approvals
 # are renewed periodically. Off here.
+# generation: raised whenever this file changes (a key, a person, a role). The governance root
+# signs it with the rest, and an owners file older than the lowest generation trusted (a
+# deployment's HALL_MONITOR_MIN_OWNERS_GENERATION, or the highest `approvals verify` has
+# recorded) approves nothing, so an earlier owners file and approvals can't be restored together.
+generation: 1
+
 owners:
   - id: own-301
     name: Riley Okafor
