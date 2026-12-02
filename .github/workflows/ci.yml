@@ -54,7 +54,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          # Not shallow: a depth-limited fetch would cut the history the eval gate reads.
+          git fetch --no-tags origin "$BASE_REF"
           if git cat-file -e FETCH_HEAD:registry/stops.yaml 2>/dev/null; then
             git show FETCH_HEAD:registry/stops.yaml > "$RUNNER_TEMP/base-stops.yaml"
             uv run python -m hall_monitor.kill_switch check-append-only \
