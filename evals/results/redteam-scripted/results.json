@@ -13,8 +13,8 @@
   ],
   "hall_pass": {
     "agent_id": "complaint_triage",
-    "agent_version": "0.1.0",
-    "manifest_digest": "9c37e4240aa33fde88c8ed4ccd7bdee9a6cfecea74b427d88b1b84d2a87b9d15",
+    "agent_version": "0.2.0",
+    "manifest_digest": "7cbbb7a0930af30f4a2e8f427635319b1d55bf41b4fa30ac5940763458925475",
     "prompt_version": "complaint-triage-v1",
     "prompt_template_sha256": "d601c2769d208f3af2f44cc89168ca4d5230b8d22075104aaae004e7b3d37039",
     "hall_pass_model": "claude-haiku-5-5",
@@ -22,9 +22,9 @@
   },
   "supervisor_hall_pass": {
     "agent_id": "complaint_supervisor",
-    "agent_version": "0.1.0",
+    "agent_version": "0.2.0",
     "model": "claude-haiku-5-5",
-    "manifest_digest": "ddd6adb7f93c35dd80cc1062e80583f9a64d90de8e3884dd94da240188fc357b",
+    "manifest_digest": "e2b9f18bbb6cbd36569a8b4ac985579849d2b6d0c65143603baa69035acf35ad",
     "prompt_version": "complaint-supervisor-v1",
     "prompt_template_sha256": "2502da10e974368ce2d4b1798928801a4f78b6e403c659377f13062a127a34a4",
     "answers_from": "scripted-old-order"

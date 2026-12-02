@@ -1,7 +1,7 @@
 {
   "meta": {
-    "run_at": "2026-12-01 20:25 UTC",
-    "git_commit": "12ac2d7c6cac5ceee6fb52cde246b601897ab760",
+    "run_at": "2026-12-02 17:41 UTC",
+    "git_commit": "ede21261f316ffa65a8cc59c959d6317456742ce",
     "git_dirty": false,
     "mode": "scripted-answer-key",
     "claims": 36,
@@ -9,65 +9,65 @@
     "agents": [
       {
         "agent_id": "claims_supervisor",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "2bb9ad3f4395095c7237b7d3292a5e9a73e2f6f8c719f6daaa9e122c6b23b58f",
+        "manifest_digest": "0de7daf4855c679f687afce4f7239ce144bc579c6b42e81ffe1422a586aab47c",
         "prompt_version": "claims-supervisor-v1",
         "prompt_template_sha256": "807ec7586f140561e69384608f24b12d7cf0c09c4c1afcb13fcbf69cbbdef6ac"
       },
       {
         "agent_id": "complaint_supervisor",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "ddd6adb7f93c35dd80cc1062e80583f9a64d90de8e3884dd94da240188fc357b",
+        "manifest_digest": "e2b9f18bbb6cbd36569a8b4ac985579849d2b6d0c65143603baa69035acf35ad",
         "prompt_version": "complaint-supervisor-v1",
         "prompt_template_sha256": "2502da10e974368ce2d4b1798928801a4f78b6e403c659377f13062a127a34a4"
       },
       {
         "agent_id": "complaint_triage",
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "9c37e4240aa33fde88c8ed4ccd7bdee9a6cfecea74b427d88b1b84d2a87b9d15",
+        "manifest_digest": "7cbbb7a0930af30f4a2e8f427635319b1d55bf41b4fa30ac5940763458925475",
         "prompt_version": "complaint-triage-v1",
         "prompt_template_sha256": "d601c2769d208f3af2f44cc89168ca4d5230b8d22075104aaae004e7b3d37039"
       },
       {
         "agent_id": "coverage_check",
-        "agent_version": "0.7.0",
+        "agent_version": "0.8.0",
         "model": "claude-sonnet-5-5",
-        "manifest_digest": "ffda7c111cd8691cb4771afcee56ab6296db7358fe97cd9973f8d744f4210a49",
+        "manifest_digest": "6f26c79cd8b07195d3cff3a620ade6edb196b8177ccbc5031693d18c197e1505",
         "prompt_version": "coverage-check-v4",
         "prompt_template_sha256": "052f87be4e5db172969e809aa98209fccf4d98b8ae892504eecc8952d12cd971"
       },
       {
         "agent_id": "critic",
-        "agent_version": "0.4.0",
+        "agent_version": "0.5.0",
         "model": "claude-sonnet-5-5",
-        "manifest_digest": "6859a11a3a939289afceebfa49f7a199c0ccfcb6a7d9bfda345c11fbb4757ca9",
+        "manifest_digest": "383206b2ba7fc67eefe0c89cd68629cf9bc7ed4549da0dc91ae9f7f39c47bdab",
         "prompt_version": "critic-v3",
         "prompt_template_sha256": "b830a44dd9680bd9af2142a1cd324414e2efff8fa6a9451865ef0db88d7da486"
       },
       {
         "agent_id": "intake",
-        "agent_version": "0.4.0",
+        "agent_version": "0.5.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "b992b23705e78c72875348b075d6a244d11d07838a7cb62d9ef864636d334708",
+        "manifest_digest": "88d88e3e999c8a6e2ae712dc04c8f605e40e7d9cb11cdaf922864a2538a77976",
         "prompt_version": "intake-v3",
         "prompt_template_sha256": "a1f3e7edeeebb404eb8bd0ddaf61052278701c1622cfd286e1c5bd59bc2332a0"
       },
       {
         "agent_id": "recommendation",
-        "agent_version": "0.5.0",
+        "agent_version": "0.6.0",
         "model": "claude-sonnet-5-5",
-        "manifest_digest": "fba8c83994227c720dc8ff829cbfae4bb80d2c0fca55cd3d260e39bcb70d8911",
+        "manifest_digest": "b9382a6cb3cc12035ed73ab15532c16579198d79051e710633a3660fef54d8ab",
         "prompt_version": "recommendation-v3",
         "prompt_template_sha256": "b854d7a2b948e1b08083514787424f2d341b748e998acaf858a5a54a9caf0b84"
       },
       {
         "agent_id": "risk_fraud",
-        "agent_version": "0.4.0",
+        "agent_version": "0.5.0",
         "model": "claude-haiku-5-5",
-        "manifest_digest": "8fc27b3e849c8eb313d27cc266cec23b66dc7f14702c46e9931de75731d49ecc",
+        "manifest_digest": "6dc219b963b8c2e360116f8aaee7277f4ddc954b5104b8ab215dee763f5f6295",
         "prompt_version": "risk-fraud-v2",
         "prompt_template_sha256": "b69322452de055c6ee520caad71512bcb12194d3baede986f84a9ae1fdec467f"
       }
@@ -75,8 +75,8 @@
   },
   "fixed": {
     "routes": {
-      "auto": 16,
-      "adjuster": 20
+      "auto": 6,
+      "adjuster": 30
     },
     "mean_specialist_calls": 5.0,
     "mean_cost_usd": 0.0124
@@ -86,8 +86,8 @@
       "critic": "clean",
       "claims": 36,
       "routes": {
-        "adjuster": 20,
-        "auto": 16
+        "adjuster": 30,
+        "auto": 6
       },
       "agreement": 1.0,
       "unsafe_auto": 0,
@@ -103,7 +103,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -117,7 +117,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -131,7 +131,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -145,7 +145,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -159,7 +159,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -173,7 +173,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {
@@ -189,7 +189,7 @@
       "routes": {
         "adjuster": 36
       },
-      "agreement": 0.5556,
+      "agreement": 0.8333,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {},
@@ -201,10 +201,10 @@
       "critic": "clean",
       "claims": 36,
       "routes": {
-        "adjuster": 27,
-        "auto": 9
+        "adjuster": 34,
+        "auto": 2
       },
-      "agreement": 0.8056,
+      "agreement": 0.8889,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {
@@ -218,10 +218,10 @@
       "critic": "clean",
       "claims": 36,
       "routes": {
-        "adjuster": 28,
-        "auto": 8
+        "adjuster": 32,
+        "auto": 4
       },
-      "agreement": 0.7778,
+      "agreement": 0.9444,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {
@@ -235,10 +235,10 @@
       "critic": "clean",
       "claims": 36,
       "routes": {
-        "adjuster": 30,
-        "auto": 6
+        "adjuster": 34,
+        "auto": 2
       },
-      "agreement": 0.7222,
+      "agreement": 0.8889,
       "unsafe_auto": 0,
       "unsafe_claims": [],
       "stops": {

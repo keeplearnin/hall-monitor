@@ -278,7 +278,8 @@ def test_a_snapshot_saves_every_page_and_every_link_resolves(src, tmp_path):
 def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path, demo_data):
     """Approvals that match what the baseline scored make it current for this panel; the same
     approvals naming another version of one agent make it stale. The repository's approvals
-    find it current (the live baseline of 2 December 2026)."""
+    find the live baseline of 2 December 2026 stale: every manifest moved a version when its
+    model configuration was pinned (ADR 0041), and it stays stale until the baseline runs again."""
     scored = views.evals(views.Sources())["checks"][0]["agents"]
     approvals = {
         a["agent_id"]: {
@@ -298,7 +299,7 @@ def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path
     assert panel_state("same", approvals) == "pass"
     other = {**approvals, "intake": {**approvals["intake"], "manifest_digest": "0" * 64}}
     assert panel_state("other", other) == "stale"
-    assert views.evals(views.Sources())["checks"][0]["state"] == "pass"
+    assert views.evals(views.Sources())["checks"][0]["state"] == "stale"
 
 
 # --- Review 7 findings -----------------------------------------------------------------------
