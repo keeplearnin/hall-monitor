@@ -225,8 +225,10 @@ def run_agent[T: BaseModel](
     request_ids: list[str] = []
     input_tokens = output_tokens = api_calls = cache_writes = cache_reads = 0
     # The region the calls ran in: as the API reports it, else the pinned one. Costs follow it,
-    # so a workspace whose default region is the US isn't costed low (review 60).
+    # so a workspace whose default region is the US isn't costed low (review 60). One record
+    # covers every round, so if any round ran in the US the record says US (review 61).
     region = manifest.inference_geo
+    regions: set[str] = set()
     system_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
 
     def record(stop_reason: str | None) -> AgentCall:
@@ -270,13 +272,17 @@ def run_agent[T: BaseModel](
                 **configuration,
                 **({"tools": definitions} if definitions else {}),
             )
-            region = getattr(response.usage, "inference_geo", None) or manifest.inference_geo
+            reported = getattr(response.usage, "inference_geo", None)
+            if reported:
+                regions.add(reported)
+            round_region = reported or manifest.inference_geo
+            region = "us" if "us" in regions else round_region
             usage = Usage(
                 response.usage.input_tokens,
                 response.usage.output_tokens,
                 getattr(response.usage, "cache_creation_input_tokens", 0) or 0,
                 getattr(response.usage, "cache_read_input_tokens", 0) or 0,
-                region,
+                round_region,
             )
             api_calls += 1
             input_tokens += usage.input_tokens

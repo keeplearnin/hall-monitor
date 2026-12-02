@@ -69,15 +69,19 @@ longer settles how the agent behaves:
 
 ## Consequences
 
-- Every manifest moved a minor version, so every live result now counts as scored on versions no
-  longer approved: the eval gate marks them stale until they are run again. The configuration
-  sent is what the agents already ran with, but the gate can't know that, and it shouldn't take
-  our word for it.
-- The served-model and region checks are tested only against scripted responses. A live run
-  would be the first to exercise them against the API: if the API ever named a model
-  differently from the ID asked for (an alias resolved to a snapshot, say), every call would be
-  refused and every claim would go to a person. That is the failure we want, but it would stop
-  automatic processing until the manifest named the served ID.
+- Every manifest moved a minor version, so every live result counted as scored on versions no
+  longer approved, and the eval gate marked them stale. The configuration sent was what the
+  agents already ran with, but the gate can't know that, and it shouldn't take our word for it.
+  The claims baseline was run again the same day on the new versions
+  ([findings](../../evals/results/live-baseline/findings.md)); the live injection eval is still
+  on earlier versions.
+- That run was the first to exercise the served-model check against the API: all 1,620
+  responses named the model asked for, so none was refused. The region check didn't run (no
+  agent pins a region), though the API did report `usage.inference_geo` (`global`) on the final
+  response of every agent call. If the API
+  ever named a model differently from the ID asked for (an alias resolved to a snapshot, say),
+  every call would be refused and every claim would go to a person. That is the failure we want,
+  but it would stop automatic processing until the manifest named the served ID.
 - The region check depends on the API reporting `usage.inference_geo`. A response that doesn't
   report it, for an agent with a pinned region, is refused.
 - A refused call's cost is priced at the approved model's rates, which may differ from the rates

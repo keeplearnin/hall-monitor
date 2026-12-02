@@ -151,15 +151,19 @@ controls:
       - tests/test_model_config.py::test_the_request_body_carries_effort_format_and_region
       - tests/test_model_config.py::test_a_served_model_mismatch_is_an_infrastructure_stop
       - tests/test_model_config.py::test_a_worker_served_by_another_model_is_recorded_once
-    evidence: []
+    evidence:
+      - evals/results/live-baseline/findings.md
     nist: [MANAGE 3.1]
     finos:
       risks: [RI-05]
       mitigations: [MI-10]
     gaps: >-
       No fallback model, so a provider outage stops claims; availability is an accepted risk. The
-      served-model and region checks are tested against scripted responses only: no live run has
-      exercised them yet, and the region check relies on the API reporting usage.inference_geo.
+      served-model check has one live run behind it (the claims baseline of 2 December 2026:
+      1,620 calls, every one from the approved model, so none was refused); the region check has
+      none, as no agent pins a region, and it relies on the API reporting usage.inference_geo
+      (which that run's responses did). Effort and thinking are sent, not checked: the API
+      doesn't report them back.
       No shipped agent pins a region (each uses the workspace default), so data residency is a
       mechanism here, not a setting. Whether a model ID is a dated snapshot or an alias isn't
       checked. A refused call's cost is priced at the approved model's rates, not the model that
@@ -881,9 +885,8 @@ controls:
       risks: [RI-04, RI-06]
       mitigations: [MI-05]
     gaps: >-
-      The live claims baseline (2 December 2026) is on the agentic path and the claims agents'
-      previous versions (the same models and prompts; ADR 0041 then pinned the configuration
-      they ran with, so the gate counts it as stale until it runs again), and on 36 synthetic claims whose answer keys the same author wrote; earlier
+      The live claims baseline (2 December 2026) is on the current claims agents and the agentic
+      path, but on 36 synthetic claims whose answer keys the same author wrote; earlier
       published results were scored on earlier agent versions (named in each findings note).
       The complaint agents have no live accuracy run; their only live result, on earlier
       versions, is the injection eval (HM-09), which scores whether missed attacks change
@@ -2016,7 +2019,7 @@ controls:
       The desk's re-check uses the same model and prompt, so its two answers aren't
       independent in any strong sense; the eval's "less review" counts only the code's own
       reasons, since the agent's can't exist when no triage ran. The claims supervisor ran live
-      in the claims baseline (2 December 2026, 108 runs on the agentic path, every route right),
+      in the claims baseline (2 December 2026, 108 runs on the agentic path, none unsafe),
       but its choices aren't scored on their own (how often it hands off or skips work). The
       complaint agents, the desk supervisor included, have no live accuracy run; their only
       live result, on earlier versions, is the injection eval (HM-09). The order is no longer deterministic: with a live

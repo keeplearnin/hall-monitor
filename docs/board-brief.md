@@ -26,7 +26,7 @@ show, claim by claim, what the AI was allowed to do and who decided.
 
 | Risk | Control | How we know it works |
 |---|---|---|
-| AI decides something it shouldn't | A fixed software rule sends any denial (a partial one too: paying less than was claimed), payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | On the AI steps as of 2 December (the same AI models and instructions as now), 108 of 108 test runs routed correctly and none let a claim through that needed a person (36 synthetic claims, 2 December 2026) |
+| AI decides something it shouldn't | A fixed software rule sends any denial (a partial one too: paying less than was claimed), payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | On the current AI steps, none of 108 test runs let a claim through that needed a person; 105 routed as expected, and 3 went to a person for extra review (36 synthetic claims, 2 December 2026) |
 | Wrong amount paid | A second AI checks the first and sends errors back; corrections that change a decision go to a person | Caught 84 of 84 planted errors, 1 false alarm in 34 (on an earlier version) |
 | Unapproved AI in use | Each AI step needs an approved permit; any change to its model, tools or core instructions is refused at run time until re-approved (not yet covered: the policy wording it reads, the descriptions of the look-ups it may use, and the text sending a correction back) | Automated tests on every change |
 | AI misbehaving in use | Each AI step has a named owner who can stop it at once, without an approval; turning it back on needs one | Automated tests; relies on repository controls not yet switched on |
@@ -47,9 +47,10 @@ each design choice are in the [decision records](adr/README.md).
 
 - **Fictional data, one author.** The same person wrote the claims and the answer keys. The
   numbers are early signals, not rates to rely on.
-- **Accuracy is measured on synthetic claims only.** On the claims AI steps as they
-  were on 2 December (the same AI models and instructions as now), 36 fictional claims run 3 times each routed correctly every time, with 99.7% of facts and every
-  coverage decision right (2 December 2026). One person wrote both the claims and the answers,
+- **Accuracy is measured on synthetic claims only.** On the current claims AI steps, 36
+  fictional claims run 3 times each never let through a claim that needed a person (3 of 108 got
+  extra review they didn't need), with 99.6% of facts and every coverage decision right
+  (2 December 2026). One person wrote both the claims and the answers,
   and no real claim has been scored. The complaint desk's AI steps have no accuracy run yet.
 - **Recent controls untested live.** The privacy, attack and fairness defences pass automated
   tests but haven't had a scored live run (about $20 of AI usage).

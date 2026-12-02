@@ -374,3 +374,32 @@ def test_a_complaint_answered_by_another_model_fails_the_live_desk_gate():
     client = _swapped(scripted_client(), only=ComplaintTriage)
     data = evals.evaluate(complaints, client, REGISTRY, "live")
     assert data["summary"]["agent_failed"] == 5
+
+
+def test_a_us_round_in_a_tool_loop_is_recorded_and_priced():
+    """The record keeps one region for all of an agent's rounds: if any round ran in the US,
+    the call is recorded (and priced) as US, not as whatever the last round reported."""
+    block = SimpleNamespace(type="tool_use", id="t1", name="policy_lookup", input={})
+    rounds = iter([("us", "tool_use", [block]), ("global", "end_turn", [])])
+
+    def parse(**kwargs):
+        geo, stop, content = next(rounds)
+        return SimpleNamespace(
+            model=kwargs["model"],
+            stop_reason=stop,
+            content=content,
+            parsed_output=FINDING,
+            usage=SimpleNamespace(input_tokens=100, output_tokens=10, inference_geo=geo),
+        )
+
+    class Gateway:
+        def definitions(self, *args, **kwargs):
+            return [{"name": "policy_lookup", "input_schema": {"type": "object"}}]
+
+        def call(self, *args, **kwargs):
+            return {}
+
+    client = SimpleNamespace(messages=SimpleNamespace(parse=parse))
+    run = _run(Registry([_manifest()]), client, tools=ToolAccess(gateway=Gateway()))
+    assert run.call.api_calls == 2
+    assert run.call.inference_geo == "us"

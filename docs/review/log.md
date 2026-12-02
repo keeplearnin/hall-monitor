@@ -1941,3 +1941,25 @@ Fixes, test-first where they are code:
 Also tightened: the no-fallback test matches any `server-side-fallback` beta header, not one dated name.
 
 Not checked, and stated in HM-02's gaps: whether the live API returns `model` exactly as requested and reports `usage.inference_geo`. No live run has exercised these checks yet.
+
+## Review 61 (model-config-governance): the live baseline run again on the new versions
+
+**Reviewer:** the `governance-reviewer` agent, on the publication of the live claims baseline run again after ADR 0041 (commit `0120df8`, clean tree; the morning run kept in `live-baseline-previous-versions`).
+
+The reviewer confirmed against `results.json` and `override.json`, recomputing from the 108 runs:
+- every headline number;
+- that every agent call's manifest digest, prompt hash and version match the approvals, so "current agents" is true;
+- that `results.json` is fit to publish.
+
+Fixes:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The docs said the region check had a live run behind it; it didn't run, because no agent pins a region | High (docs) | Fixed in HM-02, ADR 0041, the readiness checklist and the findings: the served-model check has one live run; the region check has none |
+| 2. "1,257 model calls" counted agent calls; the check runs on each of 1,620 API responses | Medium | Fixed everywhere, the deck included |
+| 3. The record keeps one region per agent call, the last round's, so a US round inside a tool loop could be recorded and priced as global | Medium | Fixed test-first: if any round ran in the US the call is recorded as US (`test_a_us_round_in_a_tool_loop_is_recorded_and_priced`); the docs say the region was reported on each agent call's final response |
+| 4. "Configuration checked on every call" overstated: effort and thinking are sent, not checked (the API doesn't report them) | Medium | Reworded in the README, the claims page and the findings; HM-02's gaps say so |
+| 5. The new report's Reproduce command carried a local temporary path | Medium | Fixed; the morning report's command and override file now name their own directory |
+| 6. The README's claims row read as if the injection eval ran on the current agents | Medium | It says earlier agent versions |
+| 7. The README, readiness row 32, the runbook and the gate's comment still tied `stale_results: warn` to a fresh live baseline | Low | They name the two results still stale: the seeded critic eval and the live injection eval |
+| 8. The findings over-attributed hand-offs to the missing location | Low | Corrected: two of three; claim_005's hand-off was the critic disputing a correct history flag it has no tool to check |
