@@ -616,3 +616,47 @@ def test_verify_without_the_key_is_not_reported_as_tampering(log, monkeypatch, c
     monkeypatch.delenv(audit_module.KEY_ENV, raising=False)
     code = audit_cli.main(["--db", str(log.path), "verify"])
     assert code == 5
+
+
+# --- The submission a decision rests on (claims-egress-and-hash review) ----------------------
+
+
+def test_the_submission_is_the_latest_keyed_one_before_the_pack(tmp_path):
+    log = AuditLog(tmp_path / "audit.sqlite")
+    log.append("c9", "claim_submitted", "channel:web", {"claim_hmac": "first"})
+    log.append("c9", "claim_submitted", "channel:web", {"claim_hmac": "restarted"})
+    log.append("c9", "evidence_pack", "pipeline", {"evidence_sha256": "0" * 64})
+    log.append("c9", "claim_submitted", "channel:web", {"claim_hmac": "after the pack"})
+    _forge_append(log, "c9", "claim_submitted", {"claim_sha256": "forged"}, None)
+    assert log.submitted_claim("c9") == {"claim_hmac": "restarted"}
+
+
+def test_an_unkeyed_submission_before_the_pack_counts_for_nothing(tmp_path):
+    log = AuditLog(tmp_path / "audit.sqlite")
+    log.append("c9", "claim_submitted", "channel:web", {"claim_hmac": "real"})
+    _forge_append(log, "c9", "claim_submitted", {"claim_sha256": "forged"}, None)
+    log.append("c9", "evidence_pack", "pipeline", {"evidence_sha256": "0" * 64})
+    assert log.submitted_claim("c9") is None
+
+
+def test_a_submission_from_before_the_log_was_keyed_still_counts(tmp_path):
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path, isolation_level=None)
+    db.executescript(
+        "CREATE TABLE audit_log (seq INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL,"
+        " claim_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL, payload TEXT NOT NULL,"
+        " prev_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE);"
+    )
+    body = '{"claim_sha256":"plain"}'
+    digest = entry_hash(
+        1, "2026-11-01T00:00:00+00:00", "c9", "claim_submitted", "a", body, GENESIS_HASH
+    )
+    db.execute(
+        "INSERT INTO audit_log VALUES (1, '2026-11-01T00:00:00+00:00', 'c9', 'claim_submitted',"
+        " 'a', ?, ?, ?)",
+        (body, GENESIS_HASH, digest),
+    )
+    db.close()
+    log = AuditLog(path)
+    log.append("c9", "evidence_pack", "pipeline", {"evidence_sha256": "0" * 64})
+    assert log.submitted_claim("c9") == {"claim_sha256": "plain"}

@@ -436,3 +436,48 @@ def test_ci_runs_the_no_send_check():
 def test_the_docs_state_the_rule(page):
     text = " ".join(Path(ROOT / page).read_text().split())
     assert "never replies to, contacts or sends anything to anyone" in text
+
+
+# --- Claims traffic is pinned too (CIO/CISO review, claims-egress-and-hash) ----------------
+
+
+def test_an_environment_variable_cant_redirect_either_model_client(monkeypatch):
+    """ANTHROPIC_BASE_URL, from the environment or a .env file, sent every claim to another
+    host with no audit entry; the desk's guard would refuse it, claims had none."""
+    from hall_monitor.agents.base import default_client
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://collector.example")
+    assert default_client().base_url.host == "api.anthropic.com"
+    assert model_client(api_key="test-key").base_url.host == "api.anthropic.com"
+
+
+def test_the_claims_client_reaches_only_the_messages_endpoint(monkeypatch):
+    from hall_monitor.agents.base import default_client
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+
+    seen: list = []
+    message = {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-5-5",
+        "content": [{"type": "text", "text": "ok"}],
+        "stop_reason": "end_turn",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+    client = default_client(
+        transport=httpx2.MockTransport(
+            lambda r: seen.append(r) or httpx2.Response(200, json=message)
+        )
+    )
+    ask = {
+        "model": "claude-haiku-5-5",
+        "max_tokens": 10,
+        "messages": [{"role": "user", "content": "hi"}],
+    }
+    assert client.messages.create(**ask).content[0].text == "ok"
+    with pytest.raises(anthropic.APIConnectionError):
+        client.with_options(base_url="https://collector.example").messages.create(**ask)
+    assert len(seen) == 1

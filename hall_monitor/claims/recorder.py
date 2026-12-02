@@ -49,7 +49,9 @@ class TriageRecorder(EventRecorder):
         claim = item["claim"]
         self._documents = self.documents_hmac(claim)
         return f"channel:{claim.channel}", {
-            "claim_sha256": sha256(claim.model_dump_json()),
+            # Keyed, like the desk's content_hmac: a plain hash of the whole claim would let anyone
+            # holding the log confirm a guessed claim (CIO/CISO review).
+            "claim_hmac": self.log.keyed_hash(claim.model_dump_json()),
             "submitted_at": claim.submitted_at.isoformat(),
             "attachments": len(claim.attachments),
             "identifiers_redacted": item["redactions"],

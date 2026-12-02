@@ -12,6 +12,7 @@ again with the reason. One thread per claim, keyed by claim ID.
 
 from __future__ import annotations
 
+import hmac
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 
+from hall_monitor.agents.base import default_client
 from hall_monitor.claims.amounts import source_text
 from hall_monitor.claims.approval import (
     AdjusterDecision,
@@ -41,6 +43,7 @@ from hall_monitor.claims.models import ClaimSubmission, Route, TriageResult
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.recorder import TriageRecorder
 from hall_monitor.claims.rollout import RolloutMode, approved_mode
+from hall_monitor.egress import audit_refusals
 from hall_monitor.governance import signing
 from hall_monitor.governance.audit import (
     DEFAULT_AUDIT_DB,
@@ -70,6 +73,12 @@ class ClaimState(TypedDict, total=False):
     rollout_mode: str
 
 
+def claims_client(audit: AuditLog) -> anthropic.Anthropic:
+    """The workflow's model client when none is passed: the egress-guarded one, recording each
+    refusal in the claim workflow's audit log, as the complaint desk does."""
+    return default_client(on_refused=audit_refusals(audit))
+
+
 def build_graph(
     *,
     registry: Registry,
@@ -93,7 +102,7 @@ def build_graph(
             registry=registry,
             gateway=gateway,
             wording=wording,
-            client=client,
+            client=client or claims_client(audit),
             critic=critic,
             model_routing=model_routing,
             on_event=recorder,
@@ -295,17 +304,19 @@ def _check_evidence(
     if sha256(result.model_dump_json()) != audit.result_hash(claim_id):
         raise DecisionRejected("the saved triage result isn't the one recorded at triage")
     # The approval rules read the claim's text too (the denial bound): it must be the claim the
-    # log recorded as submitted (review 55).
-    submitted = next(
-        (
-            e["payload"].get("claim_sha256")
-            for e in audit.entries(claim_id)
-            if e["event"] == "claim_submitted" and isinstance(e["payload"], dict)
-        ),
-        None,
-    )
-    saved = sha256(ClaimSubmission.model_validate(state["claim"]).model_dump_json())
-    if submitted is not None and saved != submitted:
+    # log recorded as submitted (review 55), as last submitted before the pack: a triage
+    # restarted after a crash submits it again, perhaps corrected. No record refuses it.
+    # Only a keyed entry recorded before the evidence pack counts: one appended later, or
+    # written into the file without the key, can't vouch for an edited claim.
+    last = audit.submitted_claim(claim_id) or {}
+    body = ClaimSubmission.model_validate(state["claim"]).model_dump_json()
+    if isinstance(last.get("claim_hmac"), str):
+        matches = hmac.compare_digest(audit.keyed_hash(body), last["claim_hmac"])
+    elif isinstance(last.get("claim_sha256"), str):  # a log from before the hash was keyed
+        matches = sha256(body) == last["claim_sha256"]
+    else:
+        matches = False
+    if not matches:
         raise DecisionRejected("the saved claim isn't the one submitted")
     logged = audit.evidence_hash(claim_id)
     if logged is None or state["evidence_sha256"] != logged:

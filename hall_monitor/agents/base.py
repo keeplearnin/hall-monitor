@@ -13,6 +13,7 @@ import anthropic
 from pydantic import BaseModel
 
 from hall_monitor import tracing
+from hall_monitor.egress import model_client
 from hall_monitor.gateway.cost import require_price
 from hall_monitor.handoff import HANDOFF_TOOL, Delegated, handoff_definition
 from hall_monitor.registry import ALL_DATA_CLASSES, DataClass, Registry, RegistryError
@@ -28,10 +29,18 @@ MODEL_TIMEOUT_S = 60.0
 MODEL_MAX_RETRIES = 1
 
 
-def default_client() -> anthropic.Anthropic:
-    """The model client every agent uses unless one is passed in: a call takes at most
-    MODEL_TIMEOUT_S per attempt, MODEL_MAX_RETRIES + 1 attempts, so about two minutes."""
-    return anthropic.Anthropic(timeout=MODEL_TIMEOUT_S, max_retries=MODEL_MAX_RETRIES)
+def default_client(transport=None, on_refused=None) -> anthropic.Anthropic:
+    """The model client every claims agent uses unless one is passed in: a call takes at most
+    MODEL_TIMEOUT_S per attempt, MODEL_MAX_RETRIES + 1 attempts, so about two minutes. It is
+    the egress-guarded client the complaint desk uses (egress.model_client), so it reaches only
+    the Claude API's messages endpoint and ANTHROPIC_BASE_URL can't redirect it. transport is a
+    test's mock."""
+    return model_client(
+        transport=transport,
+        on_refused=on_refused,
+        max_retries=MODEL_MAX_RETRIES,
+        timeout=MODEL_TIMEOUT_S,
+    )
 
 
 class AgentRefusedError(RuntimeError):
