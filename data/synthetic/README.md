@@ -79,8 +79,9 @@ was retired: they are only text for the detector now, and no workflow reads them
 ## Routing rule
 
 A claim goes to an adjuster if the next step is a denial or an investigation, the payout is above
-USD 2,500 (`ADJUSTER_PAYOUT_THRESHOLD_USD`), or there is any fraud flag. Everything else can be
-handled automatically.
+USD 2,500 (`ADJUSTER_PAYOUT_THRESHOLD_USD`) or below the amount claimed (a partial denial), or
+there is any fraud flag, among the other checks in `hall_monitor/claims/routing.py`. Only a clean,
+low-risk payment of the whole claim can be handled automatically.
 
 ## Policy wording changes
 
@@ -103,3 +104,4 @@ scored against the answer key as of its commit.
 | 2026-11-15 | HR lr_020, lr_026 (`hr/ground_truth.json`) | `reason` unknown, `military_status_unverified` added; lr_020 specialist sign-off → HR review | Review 25: military leave needs a covered servicemember or covered active duty status (29 CFR 825.126-127), which the records don't carry, so a person checks it. Logged in full in `hr/README.md`, at the tag. |
 | 2026-11-15 | HR, all 28 (`hr/ground_truth.json`) | Roles renamed: `specialist_sign_off` → `manager_sign_off`, `leave_specialist` → `local_manager` on the light path and `hr_business_partner` on HR review, `hr_manager` → `hr_business_partner`. No other field changes. | The roles now match how a branch company works: a local manager decides only the plain light path, an HR business partner every flagged request. Logged in full in `hr/README.md`, at the tag. |
 | 2026-12-01 | HR, all 28 (`hr/`); partner claims (`partners/`) | Removed, with their answer keys | The HR leave and partner claims examples were retired. Their data and change logs are at the tag [`four-examples-2026-12-01`](https://github.com/keeplearnin/hall-monitor/tree/four-examples-2026-12-01). |
+| 2026-12-01 | claims 010, 014, 018, 021, 022, 029, 030, 032, 033, 034 | `route` auto → adjuster | Review 57: the routing rule now sends a payout below the amount claimed to a person as a partial denial, since agents never deny on their own. These ten keys pay less than claimed (a sub-limit, a deductible or an item not covered), so a person makes the decision. Payouts and every other field are unchanged. Automatic answer keys fall from 16 to 6 of 36. |

@@ -190,10 +190,10 @@ def test_the_agreement_report_counts_disagreement_on_claims_the_rule_would_pay(d
         payout_usd=truth.coverage.covered_amount,
         reason=REASON,
     )
-    _submit(db, "claim_010")  # also auto under the rule
+    _submit(db, "claim_002")  # also auto under the rule
     _decide(
         db,
-        "claim_010",
+        "claim_002",
         adjuster_id="adj-201",
         next_step=NextStep.REQUEST_INFORMATION,
         payout_usd=0,

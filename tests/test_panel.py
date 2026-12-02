@@ -652,6 +652,12 @@ def test_every_reason_the_code_generates_is_shown(tmp_path, demo_data):
     ).reasons
     assert any("incident date isn't" in r for r in reasons)
     assert any("no claim document names" in r for r in reasons)
+    # A payout below the amount claimed: a partial denial (review 57).
+    partial = coverage.model_copy(
+        update={"decision": CoverageDecision.PARTIALLY_COVERED, "covered_amount": 12.5}
+    )
+    reasons += route_claim(extraction, partial, risk, recommendation).reasons
+    assert any(r.startswith("partial denial") for r in reasons)
     reasons += route_duplicate_documents(route_stopped("unexpected KeyError")).reasons
     assert len(reasons) > 15
     assert [r for r in reasons if views.shown_reason(r) != r] == []

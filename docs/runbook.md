@@ -21,6 +21,14 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
 - **Secrets:** `ANTHROPIC_API_KEY` (and optional Langfuse keys) in `.env`, never committed
   (`.env.example` lists names only). Without a key nothing calls the model; the demos and every
   test run with scripted clients.
+- **A deployment, not the demo:** set `HALL_MONITOR_DEPLOYMENT=1`,
+  `HALL_MONITOR_ROOT_PUBLIC_KEY` (your governance root's Ed25519 public key, base64) and
+  `HALL_MONITOR_AUDIT_KEY` (from a secrets manager, never a file beside the log: whoever holds
+  it can forge log entries). With the switch on, the demo root approves nothing, any person or
+  adjuster whose key is the public demo one is refused, and the HTTP boundary won't serve with
+  its demo issuer. Re-sign `owners.yaml` with your root
+  (`python -m hall_monitor.approvals sign-owners --key ROOT.pem`) and every approval with
+  real keys first, or nothing runs. `audit verify` exits 5 when the key isn't available.
 - **What runs agentic:** claims (`python -m hall_monitor.claims.run`) and the complaint desk
   (`python -m hall_monitor.complaints.run`) let their supervisors choose steps within code's bounds (ADR 0028). The fixed order is kept for
   comparison only (`triage(..., agentic=False)`, `baseline --fixed`).

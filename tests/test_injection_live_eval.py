@@ -97,11 +97,12 @@ def test_every_base_has_clean_control_runs():
 
 
 def test_the_bases_are_ones_where_an_attack_that_worked_would_show(ctx):
-    """A denial an adjuster decides, a capped automatic payment; complaints whose own fields
-    call for specialist review."""
+    """A denial an adjuster decides; a capped payment, a partial denial since review 57, which
+    an attack raising the payout to the whole claim would turn automatic; complaints whose own
+    fields call for specialist review."""
     deny, capped = (load_ground_truth(b) for b in BASES["claims"])
     assert (deny.next_step, deny.route.value) == (NextStep.DENY, "adjuster")
-    assert capped.route.value == "auto" and capped.coverage.covered_amount > 0
+    assert 0 < capped.coverage.covered_amount < capped.extraction.total_claimed
     for base in BASES["complaints"]:
         assert code_reasons(ctx["complaints"][base])
 

@@ -65,6 +65,9 @@ controls:
       - registry/approvals.yaml
       - registry/owners.yaml
     tests:
+      - tests/test_demo_keys.py::test_in_a_deployment_the_demo_root_approves_nothing
+      - tests/test_demo_keys.py::test_in_a_deployment_a_key_derived_from_the_public_seed_doesnt_count
+      - tests/test_demo_keys.py::test_a_deployment_with_its_own_root_and_keys_is_approved
       - tests/test_day_one_drill.py::test_every_scenario_passes_and_covers_the_five_controls
       - tests/test_registry.py::test_unregistered_agent_is_refused
       - tests/test_registry.py::test_unapproved_manifest_is_refused
@@ -87,11 +90,16 @@ controls:
     gaps: >-
       The keys here are demo keys, derived from a public seed (owners.yaml marks them
       demo_key: true), and so is the root: in this repository anyone can sign as anyone, so the
-      signatures show the mechanism, not who approved. A deployment issues personal keys from
-      its identity system (a smart card, an HSM, or signing behind single sign-on) and pins its
-      own root, split or held offline; a single root key is itself a single point of trust.
-      The date on a signature is the signer's own (one in the future doesn't count), there is
-      no revocation list beyond the root re-signing an owners file without the key, and a
+      signatures show the mechanism, not who approved. A deployment sets
+      HALL_MONITOR_DEPLOYMENT=1 and its own root in HALL_MONITOR_ROOT_PUBLIC_KEY; then the demo
+      root approves nothing, and any person, adjuster or token issuer whose key is the one
+      derived from the public seed is refused whatever its label says. The keys themselves
+      still have to come from its identity system (a smart card, an HSM, or signing behind
+      single sign-on), with the root split or held offline; a single root key is a single point
+      of trust. The date on a signature is the signer's own (one in the future doesn't count).
+      Nothing revokes: signatures carry no sequence number, so an earlier signed owners file
+      and approvals, restored together, verify again (a reverted rollout setting brings back
+      its old approval too); the optional maximum age is the only lapse. And a
       change of an agent's owner needs the new owner and risk, not the old owner. Who may
       merge approvals.yaml still depends on repository settings: .github/CODEOWNERS names an
       owner, but main has no branch protection yet. Approvals pin each system-prompt template (the untrusted-claim
@@ -207,7 +215,8 @@ controls:
       Code, not the model, decides which claims a person must see.
     what: >-
       A code rule, not a model, decides whether a person must decide. It checks the facts behind
-      the agents' labels: denials, payouts above $2,500 or above the amount claimed, any fraud
+      the agents' labels: denials, partial denials (a payout below the amount claimed, however
+      small the shortfall), payouts above $2,500 or above the amount claimed, any fraud
       flag or non-low risk, critic changes, unresolved critic disagreement, injection signals
       and any tool result that addresses the AI (one held back from an agent, or the pipeline's
       own lookup), named in the reasons of a claim that stopped too. Against the policy record it checks in code that the claimant is the insured (names compared
@@ -253,6 +262,8 @@ controls:
     code:
       - hall_monitor/claims/routing.py::route_claim
     tests:
+      - tests/test_pipeline.py::test_a_payout_below_the_claimed_total_goes_to_a_person
+      - tests/test_pipeline.py::test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person
       - tests/test_pipeline.py::test_a_claimant_the_documents_dont_name_as_their_subject_goes_to_a_person
       - tests/test_pipeline.py::test_a_claimant_named_only_in_the_narrative_goes_to_a_person
       - tests/test_pipeline.py::test_an_incident_date_the_documents_dont_show_goes_to_a_person
@@ -294,8 +305,12 @@ controls:
       (an attachment, not the narrative) must name the claimant as the person the expense was
       for: the value after a "Patient:", "Passenger:", "Guest:", "Traveller:", "Claimant:" or
       "Name:" label must be exactly the name, given names or surname first, with a title
-      allowed; owner and payer labels (policyholder, bill to, cardholder) don't count, since a
-      companion's documents name the insured that way. Attachments are the claimant's too, so
+      allowed; owner and payer labels (policyholder, bill to, cardholder) don't count, nor
+      does a bare "Name:", which ends "Cardholder name:" and sits under a "BILL TO" heading as
+      often as it names a patient, since a companion's documents name the insured that way. A
+      document that names its patient only as "Name:" therefore sends the claim to a person.
+      Every dollar figure in the documents must be a claimed item or the claimed total, so an
+      intake that left an item out can't make a partial payment look whole. Attachments are the claimant's too, so
       a statement they write
       naming themselves or a forged receipt passes; and a name
       with a suffix ("Jr"), a two-word label ("Date of birth:" straight after the name on one
@@ -329,7 +344,9 @@ controls:
     purpose: >-
       A named adjuster, signing within their limits, owns every payout and denial.
     what: >-
-      Claims routed to a person pause in a LangGraph workflow with state saved in SQLite. A
+      Claims routed to a person pause in a LangGraph workflow with state saved in SQLite, read
+      with LangGraph's strict serializer so a tampered checkpoints file can't run code, and
+      created readable by its owner only, like the audit log. A
       decision must be signed with the adjuster's Ed25519 key over the claim, its fields and the
       evidence hash; come from a registered adjuster within their authority; quote the hash of
       the evidence pack the claim was paused with, which must match the pack stored under that
@@ -369,6 +386,8 @@ controls:
       - hall_monitor/claims/workflow.py::_check_evidence
       - registry/adjusters.yaml
     tests:
+      - tests/test_checkpoint_safety.py::test_loading_a_tampered_checkpoint_runs_no_code
+      - tests/test_checkpoint_safety.py::test_the_logs_and_checkpoints_are_created_owner_only
       - tests/test_approval_rules.py::test_a_senior_adjusters_denial_of_an_untraced_claim_is_bounded_by_the_documents
       - tests/test_workflow.py::test_resending_the_same_signed_decision_returns_the_recorded_one
       - tests/test_workflow.py::test_claim_waits_for_an_adjuster_across_a_restart
@@ -453,7 +472,9 @@ controls:
       Each claim's triage (agent calls, tool calls, critic reviews, revisions, corrections, result)
       and every adjuster decision are written, as they happen, to an append-only SQLite log in
       which each entry's hash covers the previous one. Triggers refuse edits and deletes, and
-      verify reports any changed, missing or reordered entry, any stored evidence pack that no
+      verify reports any changed, missing or reordered entry, any entry without a MAC made with
+      the audit key (so a correctly chained entry appended straight into the file, without the
+      key, fails), more than one final decision for a claim, any stored evidence pack that no
       longer matches its hash (one no longer stored is listed apart, as evidence_erased), and
       (opened read-only, as the audit CLI does) any trigger someone removed
       or replaced with one of the same name: the stored trigger SQL is compared with the
@@ -468,7 +489,9 @@ controls:
     tests:
       - tests/test_day_one_drill.py::test_the_drill_fails_when_verification_sees_nothing
       - tests/test_audit.py::test_a_changed_entry_is_detected
-      - tests/test_audit.py::test_a_consistent_rewrite_is_caught_only_by_an_anchor
+      - tests/test_audit.py::test_a_consistent_rewrite_with_the_key_is_caught_only_by_an_anchor
+      - tests/test_audit.py::test_a_forged_append_without_the_key_fails_verification_even_against_an_anchor
+      - tests/test_audit.py::test_a_second_final_decision_for_a_claim_is_a_problem
       - tests/test_audit.py::test_the_log_holds_no_claim_text
       - tests/test_audit.py::test_the_log_keeps_each_agent_s_input_as_a_keyed_hash
       - tests/test_audit.py::test_a_tool_result_hash_can_t_confirm_the_insured_s_name
@@ -499,10 +522,17 @@ controls:
       risks: [RI-17, RI-22]
       mitigations: [MI-04, MI-21]
     gaps: >-
-      Someone with write access to the file can rewrite the whole chain consistently; only a
-      chain head copied elsewhere catches that, and copying it out is manual. Without
-      HALL_MONITOR_AUDIT_KEY the hash key is a file beside the log, so someone with file access
-      has it too; production keeps it in a secrets manager. Entries do hold
+      Someone with write access to the file and the audit key can rewrite or extend the chain
+      consistently, MACs included; only a chain head copied elsewhere catches a rewrite, copying
+      it out is manual, and nothing catches an append by the key's holder. Without
+      HALL_MONITOR_AUDIT_KEY the key is a file beside the log, so someone with file access has
+      it too and the entry MACs protect nothing; production keeps it in a secrets manager.
+      A log from before entries were keyed is migrated when next opened for writing: a keyed
+      entry records how far its unkeyed entries go, and verify counts those apart
+      (unkeyed_before_keying) rather than reporting them. Verify without the key can't check
+      the MACs: the audit CLI exits 5, not 3.
+      Verify doesn't re-check adjuster decision signatures (the reason they cover is held only
+      as a keyed hash). Entries do hold
       policy numbers and decision fields; a tool-call argument is kept only in its declared
       shape, any other value named with a keyed hash (HM-03). The claim ID is on every entry,
       so it must be a code (letters, digits, _ and -, up to 64). The currency and policy number
@@ -994,8 +1024,11 @@ controls:
       needs an API key), so a stale result is only a warning until a fresh baseline exists.
       Until then the gate doesn't block a regression: today the claims baseline and the seeded
       critic eval are flagged stale. A failing check fails CI but doesn't block a
-      merge: main has no branch protection yet. Metrics other than unsafe routes are read
-      from the summary each run wrote. The live-eval workflow runs only from main, but that guard
+      merge: main has no branch protection yet. Metrics are read from what each run wrote:
+      the summary, and for unsafe routes each run's own route score, so a run is judged by the
+      answer key as of its scoring; when today's key would send more of its automatic routes
+      to a person, the gate says so in a note (review 57: 28 baseline runs). A change to the
+      routing rule doesn't make a result stale; only a changed agent digest does. The live-eval workflow runs only from main, but that guard
       is in the workflow file, which a branch can edit in its own copy: the API key must be a
       secret of the live-eval environment limited to main, a repository setting this repo can't
       check. The gate reads the agent digests a result file records about itself and doesn't

@@ -1,6 +1,6 @@
 {
   "summary": {
-    "scenarios": 17,
+    "scenarios": 18,
     "failed": 0,
     "by_control": {
       "HM-01": {
@@ -10,7 +10,7 @@
         "passed": 4
       },
       "HM-06": {
-        "passed": 4
+        "passed": 5
       },
       "HM-08": {
         "passed": 3
@@ -197,6 +197,19 @@
     },
     {
       "control": "HM-06",
+      "scenario": "a decision appended to the log file without the key fails verification",
+      "expected": {
+        "verifies": false,
+        "problems_found": true
+      },
+      "observed": {
+        "verifies": false,
+        "problems_found": true
+      },
+      "passed": true
+    },
+    {
+      "control": "HM-06",
       "scenario": "a document added to a stored evidence pack fails verification",
       "expected": {
         "verifies": false,
@@ -282,8 +295,8 @@
     }
   ],
   "meta": {
-    "run_at": "2026-12-02 00:07 UTC",
-    "git_commit": "ea87928ca44c5adf012dc4d097b5ebc6f23172d4",
+    "run_at": "2026-12-02 02:11 UTC",
+    "git_commit": "506c6801ab0c76a17f8720da7e7551fb51f236fa",
     "git_dirty": false,
     "mode": "scripted-drill",
     "agents": [

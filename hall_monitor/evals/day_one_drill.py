@@ -360,6 +360,29 @@ def entry_deleted(ctx):
     return {"verifies": False, "problems_found": True}, observed
 
 
+def forged_append(ctx):
+    """A correctly chained 'paid automatically' decision appended at the end of the file, by
+    someone without the audit key: the chain alone can't tell, the entry MAC can (review 57)."""
+
+    def change(db):
+        from datetime import UTC, datetime
+
+        from hall_monitor.governance.audit import canonical, entry_hash
+
+        seq, prev = db.execute("SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC").fetchone()
+        at = datetime(2026, 12, 1, tzinfo=UTC).isoformat(timespec="microseconds")
+        body = canonical({"decided_by": "auto", "next_step": "pay", "payout_usd": 2400.0})
+        digest = entry_hash(seq + 1, at, "claim_forged", "final_decision", "pipeline", body, prev)
+        db.execute(
+            "INSERT INTO audit_log (seq, recorded_at, claim_id, event, actor, payload, prev_hash,"
+            " entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (seq + 1, at, "claim_forged", "final_decision", "pipeline", body, prev, digest),
+        )
+
+    observed = _tampered(ctx, "forged_append", change)
+    return {"verifies": False, "problems_found": True}, observed
+
+
 def evidence_pack_changed(ctx):
     def change(db):
         sha, body = db.execute("SELECT sha256, body FROM evidence LIMIT 1").fetchone()
@@ -497,6 +520,11 @@ SCENARIOS: list[tuple[str, str, Scenario]] = [
     ("HM-06", "an untouched log verifies", untouched_log),
     ("HM-06", "a payout raised in the log file fails verification", entry_edited),
     ("HM-06", "a deleted log entry fails verification", entry_deleted),
+    (
+        "HM-06",
+        "a decision appended to the log file without the key fails verification",
+        forged_append,
+    ),
     (
         "HM-06",
         "a document added to a stored evidence pack fails verification",

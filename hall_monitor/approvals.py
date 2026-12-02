@@ -55,6 +55,7 @@ from hall_monitor.governance.approval_signing import (
     demo_key,
     problems,
     read_yaml,
+    root_public_key,
     sign_item,
     sign_owners,
     sign_stop,
@@ -176,8 +177,12 @@ def _key(person: str, key_path: Path | None, demo: bool) -> Ed25519PrivateKey:
         if isinstance(p, dict) and isinstance(p.get("id"), str)
     }
     if person == ROOT_ID:
-        expected = ROOT_PUBLIC_KEY
-        demo_ok = expected == public_key_b64(demo_key(ROOT_ID))
+        # The root the verifier uses: the configured one, else the pinned demo root (re-review
+        # 57). In a deployment that left the demo root in place there is none to sign with.
+        expected = root_public_key()
+        if expected is None:
+            raise SystemExit("this is a deployment: set HALL_MONITOR_ROOT_PUBLIC_KEY to your root")
+        demo_ok = expected == ROOT_PUBLIC_KEY
     elif person in people:
         expected = str(people[person].get("public_key", ""))
         demo_ok = people[person].get("demo_key") is True

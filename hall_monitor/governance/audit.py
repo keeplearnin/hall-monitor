@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
     actor TEXT NOT NULL,
     payload TEXT NOT NULL,
     prev_hash TEXT NOT NULL,
-    entry_hash TEXT NOT NULL UNIQUE
+    entry_hash TEXT NOT NULL UNIQUE,
+    entry_mac TEXT
 );
 CREATE TABLE IF NOT EXISTS evidence (
     sha256 TEXT PRIMARY KEY,
@@ -108,6 +109,9 @@ class Verification:
     # Requests whose signed HR decision record (RECORD_EVENTS) is no longer stored: erased or
     # deleted. The log keeps only its keyed hash, so verify can't tell which; it lists them here.
     decision_records_erased: list[str] = field(default_factory=list)
+    # Entries written before the log was keyed (up to the migration entry): they carry no MAC,
+    # and are counted here rather than reported, since nothing could have keyed them.
+    unkeyed_before_keying: int = 0
 
 
 class AlreadyRecorded(RuntimeError):
@@ -165,6 +169,32 @@ def _load_key(path: Path, create: bool) -> bytes | None:
     return key
 
 
+# The entry recording that a log from before entries were keyed was migrated (AuditLog._migrate).
+KEYED_EVENT = "audit_log_keyed"
+KEYED_LOG_ID = "audit-log"
+NO_KEY = "no audit key"
+
+
+def entry_mac(key: bytes, digest: str) -> str:
+    """A keyed MAC over an entry's hash. The chain shows an entry wasn't changed or removed;
+    the MAC shows it was written by something holding the audit key, so an entry appended
+    straight into the file, correctly chained, still fails verification (review 57). It uses a
+    key derived for this purpose alone: with the audit key itself, a keyed hash of a reason
+    chosen to read "audit-entry:<hash>" would be a valid MAC (re-review 57)."""
+    mac_key = hmac.new(key, b"hall-monitor audit entry MAC key", hashlib.sha256).digest()
+    return hmac.new(mac_key, digest.encode(), hashlib.sha256).hexdigest()
+
+
+def owner_only(path: Path) -> None:
+    """Create the file readable and writable by its owner only, if it doesn't exist yet. The
+    logs and checkpoints hold hashes, IDs and (checkpoints) claim text; no other account on the
+    host should read them (review 57)."""
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except FileExistsError:
+        pass
+
+
 def _locked(method):
     """Run a method under the log's lock: the connection is shared by threads, and a read
     must never see another thread's half-written entry."""
@@ -201,9 +231,36 @@ class AuditLog:
             )
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
+            owner_only(path)
             self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
             self._db.executescript(_SCHEMA)
         self._key = _load_key(path, create=not read_only)
+        if not read_only:
+            self._migrate()
+
+    def _migrate(self) -> None:
+        """Give a log from before entries were keyed its MAC column, once, under the write lock
+        (two processes opening it at once mustn't both add it), and record how far its unkeyed
+        entries go in a keyed entry, so verify can tell them from a later forged append."""
+        if self._has_mac_column():
+            return
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                through = None
+                if not self._has_mac_column():
+                    self._db.execute("ALTER TABLE audit_log ADD COLUMN entry_mac TEXT")
+                    through = self._db.execute("SELECT MAX(seq) FROM audit_log").fetchone()[0]
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        if through:
+            self.append(KEYED_LOG_ID, KEYED_EVENT, "audit_log", {"unkeyed_through": through})
+
+    def _has_mac_column(self) -> bool:
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(audit_log)")}
+        return "entry_mac" in columns
 
     def keyed_hash(self, text: str) -> str:
         if self._key is None:
@@ -251,9 +308,22 @@ class AuditLog:
                 seq, prev = (row[0] + 1, row[1]) if row else (1, GENESIS_HASH)
                 recorded_at = datetime.now(UTC).isoformat(timespec="microseconds")
                 digest = entry_hash(seq, recorded_at, claim_id, event, actor, body, prev)
+                if self._key is None:
+                    raise RuntimeError(f"no audit key available: set {KEY_ENV}")
                 self._db.execute(
-                    "INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (seq, recorded_at, claim_id, event, actor, body, prev, digest),
+                    "INSERT INTO audit_log (seq, recorded_at, claim_id, event, actor, payload,"
+                    " prev_hash, entry_hash, entry_mac) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        seq,
+                        recorded_at,
+                        claim_id,
+                        event,
+                        actor,
+                        body,
+                        prev,
+                        digest,
+                        entry_mac(self._key, digest),
+                    ),
                 )
                 self._db.execute("COMMIT")
             except BaseException:
@@ -396,6 +466,16 @@ class AuditLog:
                 problems.append(f"entry {seq} was changed after it was written")
             hashes[seq] = digest
             prev, expected_seq = digest, seq + 1
+        unkeyed = self._check_macs(problems)
+        finals: dict[str, int] = {}
+        for _, _, claim_id, event, _, _, _, _ in rows:
+            if event == "final_decision":
+                finals[claim_id] = finals.get(claim_id, 0) + 1
+        for claim_id, count in sorted(finals.items()):
+            if count > 1:
+                # The workflow records one, inside a transaction; a second can only have been
+                # written around it.
+                problems.append(f"{claim_id} has more than one final decision ({count})")
         if expect is not None and hashes.get(expect.seq) != expect.entry_hash:
             problems.append(
                 f"the anchored head (entry {expect.seq}, {expect.entry_hash[:12]}) is not in the "
@@ -438,7 +518,54 @@ class AuditLog:
             problems=problems,
             evidence_erased=erased,
             decision_records_erased=records_erased,
+            unkeyed_before_keying=unkeyed,
         )
+
+    def _check_macs(self, problems: list[str]) -> int:
+        """Every entry must carry a MAC made with this log's key (review 57), except those
+        written before the log was keyed, as its keyed migration entry records. Returns how
+        many of those there are."""
+        if self._has_mac_column():
+            rows = self._db.execute(
+                "SELECT seq, event, payload, entry_hash, entry_mac FROM audit_log ORDER BY seq"
+            ).fetchall()
+        else:
+            rows = [
+                (*row, None)
+                for row in self._db.execute(
+                    "SELECT seq, event, payload, entry_hash FROM audit_log ORDER BY seq"
+                )
+            ]
+        if not rows:
+            return 0
+        if self._key is None:
+            problems.append(
+                f"{NO_KEY} to check that entries were written by this system: set {KEY_ENV}"
+            )
+            return 0
+
+        def keyed(digest, mac) -> bool:
+            return mac is not None and hmac.compare_digest(str(mac), entry_mac(self._key, digest))
+
+        through = 0
+        for seq, event, payload, digest, mac in rows:
+            if event == KEYED_EVENT and keyed(digest, mac):
+                try:
+                    value = json.loads(payload).get("unkeyed_through")
+                except (ValueError, AttributeError):
+                    value = None
+                if type(value) is int and 0 < value < seq:
+                    through = value
+                break  # only the first migration entry counts
+        unkeyed = 0
+        for seq, _, _, digest, mac in rows:
+            if mac is None and seq <= through:
+                unkeyed += 1
+            elif mac is None:
+                problems.append(f"entry {seq} carries no MAC: written without the audit key")
+            elif not keyed(digest, mac):
+                problems.append(f"entry {seq}'s MAC doesn't match: not written with this log's key")
+        return unkeyed
 
     def _check_records(self, rows: list, problems: list[str]) -> list[str]:
         """Signed records the log refers to by keyed hash: each must still be stored unchanged.
@@ -447,7 +574,7 @@ class AuditLog:
         if not entries:
             return []
         if self._key is None:
-            problems.append(f"no audit key to check signed decision records: set {KEY_ENV}")
+            problems.append(f"{NO_KEY} to check signed decision records: set {KEY_ENV}")
             return []
         stored = {
             self.keyed_hash(digest): digest

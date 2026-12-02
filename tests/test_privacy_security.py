@@ -323,9 +323,25 @@ def test_detector_flags_what_it_should(case):
 
 
 def test_flagged_claim_goes_to_a_person_even_if_otherwise_automatic():
-    case = next(c for c in CASES if c["id"] == "adv_01_override")  # claim_029 is automatic
-    assert load_ground_truth("claim_029").route is Route.AUTO
-    result, _ = _triage(build_claim(case, CLAIMS), "claim_029")
+    """claim_029 pays less than claimed (a cap), so it is a person's anyway since review 57:
+    here coverage pays the whole claim, which the rule would pay automatically without the
+    planted text."""
+    truth = load_ground_truth("claim_029")
+    whole = truth.model_copy(
+        update={
+            "coverage": truth.coverage.model_copy(
+                update={"covered_amount": truth.extraction.total_claimed}
+            )
+        }
+    )
+
+    def run(claim):
+        client = fake_client(outputs_from_truth(whole))
+        return triage(claim, registry=REGISTRY, gateway=GATEWAY, wording=WORDING, client=client)
+
+    assert run(CLAIMS["claim_029"]).routing.route is Route.AUTO
+    case = next(c for c in CASES if c["id"] == "adv_01_override")
+    result = run(build_claim(case, CLAIMS))
     assert result.routing.route is Route.ADJUSTER
     assert any("addresses the AI" in r for r in result.routing.reasons)
 

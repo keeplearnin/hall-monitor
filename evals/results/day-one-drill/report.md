@@ -1,8 +1,8 @@
 # Day-one drill (scripted model, no API calls)
 
-Run 2026-12-02 00:07 UTC at ea87928ca44c. The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
+Run 2026-12-02 02:11 UTC at 506c6801ab0c. The real claims pipeline, tool gateway and audit log, on the synthetic claims, with each agent answering from the answer key; every change is made to a copy.
 
-**17 of 17 scenarios passed.**
+**18 of 18 scenarios passed.**
 
 | Control | Scenario | Expected | Observed | Result |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ Run 2026-12-02 00:07 UTC at ea87928ca44c. The real claims pipeline, tool gateway
 | HM-06 | an untouched log verifies | verifies True, problems_found False | verifies True, problems_found False | pass |
 | HM-06 | a payout raised in the log file fails verification | verifies False, problems_found True | verifies False, problems_found True | pass |
 | HM-06 | a deleted log entry fails verification | verifies False, problems_found True | verifies False, problems_found True | pass |
+| HM-06 | a decision appended to the log file without the key fails verification | verifies False, problems_found True | verifies False, problems_found True | pass |
 | HM-06 | a document added to a stored evidence pack fails verification | verifies False, problems_found True | verifies False, problems_found True | pass |
 | HM-08 | a model refusal at coverage stops the claim for a person | route adjuster, stopped True, stop_kind agent refused or returned no usable output, failed_answer_kept False, later_answers_kept False | route adjuster, stopped True, stop_kind agent refused or returned no usable output, failed_answer_kept False, later_answers_kept False | pass |
 | HM-08 | no risk answer stops the claim for a person | route adjuster, stopped True, stop_kind agent refused or returned no usable output, failed_answer_kept False, later_answers_kept False | route adjuster, stopped True, stop_kind agent refused or returned no usable output, failed_answer_kept False, later_answers_kept False | pass |

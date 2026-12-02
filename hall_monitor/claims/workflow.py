@@ -12,12 +12,14 @@ again with the reason. One thread per claim, keyed by claim ID.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TypedDict
 
 import anthropic
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
@@ -46,6 +48,7 @@ from hall_monitor.governance.audit import (
     AuditLog,
     EvidenceChanged,
     canonical,
+    owner_only,
     sha256,
 )
 from hall_monitor.registry import DEFAULT_REGISTRY_DIR, Registry
@@ -313,17 +316,28 @@ def _check_evidence(
         raise DecisionRejected("the evidence pack recorded at triage is no longer stored")
 
 
+def checkpoint_serializer() -> JsonPlusSerializer:
+    """LangGraph's serializer, restricted to its own allow-list of safe types. By default it
+    rebuilds any Python object a checkpoint names (module, callable, argument), so a tampered
+    checkpoints file could run code in the process that holds the audit key (review 57). The
+    state here is plain JSON (ClaimState), so nothing is lost."""
+    return JsonPlusSerializer(allowed_msgpack_modules=None)
+
+
 @contextmanager
 def open_workflow(
     checkpoints: Path = DEFAULT_CHECKPOINTS, audit_db: Path = DEFAULT_AUDIT_DB, **graph_kwargs
 ) -> Iterator[ClaimWorkflow]:
     checkpoints.parent.mkdir(parents=True, exist_ok=True)
+    owner_only(checkpoints)  # claim text and adjusters' reasons: no other account reads them
     audit = AuditLog(audit_db)
+    conn = sqlite3.connect(str(checkpoints), check_same_thread=False)
     try:
-        with SqliteSaver.from_conn_string(str(checkpoints)) as saver:
-            app = build_graph(audit=audit, **graph_kwargs).compile(checkpointer=saver)
-            yield ClaimWorkflow(app, saver, audit)
+        saver = SqliteSaver(conn, serde=checkpoint_serializer())
+        app = build_graph(audit=audit, **graph_kwargs).compile(checkpointer=saver)
+        yield ClaimWorkflow(app, saver, audit)
     finally:
+        conn.close()
         audit.close()
 
 

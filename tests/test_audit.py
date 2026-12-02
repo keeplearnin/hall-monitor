@@ -74,21 +74,37 @@ def test_reordering_is_detected(log):
     assert not log.verify().ok
 
 
-def test_a_consistent_rewrite_is_caught_only_by_an_anchor(log):
-    anchor = log.head()  # copied somewhere the attacker can't reach
+def _rewrite(log: AuditLog, key: bytes | None) -> None:
+    """Change entry 3 and recompute every hash after it (and, given the key, every MAC)."""
+    from hall_monitor.governance.audit import entry_mac
+
     db = _raw(log)
     db.execute("UPDATE audit_log SET payload = '{\"n\":99}' WHERE seq = 3")
-    rows = db.execute("SELECT * FROM audit_log ORDER BY seq").fetchall()
+    rows = db.execute(
+        "SELECT seq, recorded_at, claim_id, event, actor, payload FROM audit_log ORDER BY seq"
+    ).fetchall()
     prev = GENESIS_HASH
-    for seq, at, cid, event, actor, payload, _prev, _hash in rows:  # recompute every hash
+    for seq, at, cid, event, actor, payload in rows:  # recompute every hash
         digest = entry_hash(seq, at, cid, event, actor, payload, prev)
+        mac = entry_mac(key, digest) if key else None
         db.execute(
-            "UPDATE audit_log SET prev_hash = ?, entry_hash = ? WHERE seq = ?", (prev, digest, seq)
+            "UPDATE audit_log SET prev_hash = ?, entry_hash = ?, entry_mac = ? WHERE seq = ?",
+            (prev, digest, mac, seq),
         )
         prev = digest
     AuditLog(log.path).close()  # a careful attacker puts the triggers back
 
-    assert log.verify().ok  # internally consistent: the chain alone can't tell
+
+def test_a_consistent_rewrite_without_the_key_is_caught_by_the_macs(log):
+    _rewrite(log, key=None)
+    assert any("carries no MAC" in p for p in log.verify().problems)
+
+
+def test_a_consistent_rewrite_with_the_key_is_caught_only_by_an_anchor(log):
+    """Someone holding the audit key too: so keep it in a secrets manager, not beside the log."""
+    anchor = log.head()  # copied somewhere the attacker can't reach
+    _rewrite(log, key=log._key)
+    assert log.verify().ok  # internally consistent: the chain and MACs alone can't tell
     result = log.verify(expect=anchor)
     assert not result.ok and "anchored head" in result.problems[0]
 
@@ -460,3 +476,143 @@ def test_verify_still_checks_a_retired_example_s_pack_and_signed_record(tmp_path
     assert not result.ok
     assert any("was changed" in p for p in result.problems)
     assert result.decision_records_erased == ["lr_001"]
+
+
+# --- Review 57: a forged append ------------------------------------------------------------------
+
+
+def _forge_append(log: AuditLog, claim_id: str, event: str, payload: dict, mac: str | None):
+    """Append a correctly chained entry straight into the file, as someone with write access
+    but (unless they pass a MAC) without the audit key would."""
+    from datetime import UTC, datetime
+
+    from hall_monitor.governance.audit import canonical
+
+    db = sqlite3.connect(log.path, isolation_level=None)
+    seq, prev = db.execute("SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC").fetchone()
+    seq += 1
+    at = datetime.now(UTC).isoformat(timespec="microseconds")
+    body = canonical(payload)
+    digest = entry_hash(seq, at, claim_id, event, "pipeline", body, prev)
+    db.execute(
+        "INSERT INTO audit_log (seq, recorded_at, claim_id, event, actor, payload, prev_hash,"
+        " entry_hash, entry_mac) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (seq, at, claim_id, event, "pipeline", body, prev, digest, mac),
+    )
+    return ChainHead(seq, digest)
+
+
+def test_a_forged_append_without_the_key_fails_verification_even_against_an_anchor(log):
+    anchor = log.head()
+    _forge_append(
+        log, "claim_001", "final_decision", {"decided_by": "auto", "payout_usd": 2400}, None
+    )
+    result = log.verify(expect=anchor)
+    assert not result.ok
+    assert any("entry 6" in p and "key" in p for p in result.problems), result.problems
+
+
+def test_a_forged_append_with_another_key_fails_verification(log):
+    import hmac as hmac_module
+
+    head = _forge_append(log, "claim_001", "final_decision", {"decided_by": "auto"}, None)
+    del head
+    db = sqlite3.connect(log.path, isolation_level=None)
+    db.executescript("DROP TRIGGER audit_log_no_update;")
+    (digest,) = db.execute("SELECT entry_hash FROM audit_log WHERE seq = 6").fetchone()
+    bad = hmac_module.new(b"another key", b"audit-entry:" + digest.encode(), "sha256").hexdigest()
+    db.execute("UPDATE audit_log SET entry_mac = ? WHERE seq = 6", (bad,))
+    assert any("entry 6" in p for p in log.verify().problems)
+
+
+def test_entries_written_through_the_log_carry_a_valid_mac(log):
+    rows = sqlite3.connect(log.path).execute("SELECT entry_mac FROM audit_log").fetchall()
+    assert all(isinstance(m, str) and len(m) == 64 for (m,) in rows)
+    assert log.verify().ok
+
+
+def test_a_second_final_decision_for_a_claim_is_a_problem(log):
+    log.append("claim_009", "final_decision", "pipeline", {"decided_by": "auto"})
+    db = sqlite3.connect(log.path, isolation_level=None)
+    del db
+    # Written through the log, so properly keyed, but bypassing the once-only check.
+    log.append("claim_009", "final_decision", "pipeline", {"decided_by": "adjuster:adj-201"})
+    assert any(
+        "claim_009" in p and "more than one final decision" in p for p in log.verify().problems
+    )
+
+
+def test_a_log_from_before_entries_were_keyed_opens_and_says_so(tmp_path):
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path, isolation_level=None)
+    db.executescript(
+        "CREATE TABLE audit_log (seq INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL,"
+        " claim_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL, payload TEXT NOT NULL,"
+        " prev_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE);"
+    )
+    digest = entry_hash(1, "2026-11-01T00:00:00+00:00", "c1", "e", "a", "{}", GENESIS_HASH)
+    db.execute(
+        "INSERT INTO audit_log VALUES (1, '2026-11-01T00:00:00+00:00', 'c1', 'e', 'a', '{}', ?, ?)",
+        (GENESIS_HASH, digest),
+    )
+    db.close()
+    log = AuditLog(path)
+    log.append("c1", "e2", "a", {})
+    result = log.verify()
+    assert result.ok, result.problems  # entry 1 predates keying; the migration entry says so
+    assert result.unkeyed_before_keying == 1
+
+
+# --- Re-review 57 ---------------------------------------------------------------------------
+
+
+def test_no_keyed_hash_equals_an_entry_mac(log):
+    """The MAC and the keyed hashes of free text use separate keys, so a reason chosen to be
+    "audit-entry:<hash>" can't mint a valid entry MAC."""
+    from hall_monitor.governance.audit import entry_mac
+
+    digest = log.head().entry_hash
+    assert log.keyed_hash("audit-entry:" + digest) != entry_mac(log._key, digest)
+    assert log.keyed_hash(digest) != entry_mac(log._key, digest)
+
+
+def _old_log(path):
+    db = sqlite3.connect(path, isolation_level=None)
+    db.executescript(
+        "CREATE TABLE audit_log (seq INTEGER PRIMARY KEY, recorded_at TEXT NOT NULL,"
+        " claim_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL, payload TEXT NOT NULL,"
+        " prev_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE);"
+    )
+    prev = GENESIS_HASH
+    for seq in (1, 2):
+        at = f"2026-11-0{seq}T00:00:00+00:00"
+        digest = entry_hash(seq, at, "c1", "e", "a", "{}", prev)
+        db.execute(
+            "INSERT INTO audit_log VALUES (?, ?, 'c1', 'e', 'a', '{}', ?, ?)",
+            (seq, at, prev, digest),
+        )
+        prev = digest
+    db.close()
+
+
+def test_a_migrated_log_still_verifies_and_counts_its_unkeyed_entries(tmp_path):
+    path = tmp_path / "old.sqlite"
+    _old_log(path)
+    AuditLog(path).close()
+    log = AuditLog(path)  # opened again: migrated once
+    result = log.verify()
+    assert result.ok, result.problems
+    assert result.unkeyed_before_keying == 2
+    _forge_append(log, "c1", "final_decision", {"decided_by": "auto"}, None)
+    assert any("carries no MAC" in p for p in log.verify().problems)
+
+
+def test_verify_without_the_key_is_not_reported_as_tampering(log, monkeypatch, capsys):
+    from hall_monitor import audit as audit_cli
+    from hall_monitor.governance import audit as audit_module
+
+    log.close()
+    (log.path.parent / "audit.key").rename(log.path.parent / "elsewhere.key")
+    monkeypatch.delenv(audit_module.KEY_ENV, raising=False)
+    code = audit_cli.main(["--db", str(log.path), "verify"])
+    assert code == 5

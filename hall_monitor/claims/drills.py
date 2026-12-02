@@ -36,6 +36,7 @@ import json
 import os
 import random
 import shutil
+import sqlite3
 import sys
 import threading
 from collections import Counter
@@ -61,8 +62,8 @@ from hall_monitor.claims.models import (
     Recommendation,
     RiskAssessment,
 )
-from hall_monitor.claims.workflow import ClaimWorkflow, build_graph
-from hall_monitor.governance.audit import AuditLog
+from hall_monitor.claims.workflow import ClaimWorkflow, build_graph, checkpoint_serializer
+from hall_monitor.governance.audit import AuditLog, owner_only
 from hall_monitor.kill_switch import STOPS_FILENAME, add_stop
 from hall_monitor.registry import APPROVALS_FILENAME, DEFAULT_REGISTRY_DIR, Registry
 
@@ -261,17 +262,21 @@ def _prepare(out: Path) -> None:
 @contextmanager
 def _workflow(out: Path, registry: Registry, client, *, crash: bool) -> Iterator[ClaimWorkflow]:
     audit = (_CrashAfterPack if crash else AuditLog)(out / "audit.sqlite")
+    owner_only(out / "checkpoints.sqlite")
+    conn = sqlite3.connect(str(out / "checkpoints.sqlite"), check_same_thread=False)
     try:
-        with SqliteSaver.from_conn_string(str(out / "checkpoints.sqlite")) as saver:
-            app = build_graph(
-                registry=registry,
-                gateway=claims_gateway(registry),
-                wording=load_policy_wording(),
-                audit=audit,
-                client=client,
-            ).compile(checkpointer=saver)
-            yield ClaimWorkflow(app, saver, audit)
+        # The same strict serializer as the real workflow (review 57).
+        saver = SqliteSaver(conn, serde=checkpoint_serializer())
+        app = build_graph(
+            registry=registry,
+            gateway=claims_gateway(registry),
+            wording=load_policy_wording(),
+            audit=audit,
+            client=client,
+        ).compile(checkpointer=saver)
+        yield ClaimWorkflow(app, saver, audit)
     finally:
+        conn.close()
         audit.close()
 
 

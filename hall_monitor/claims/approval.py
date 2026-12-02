@@ -24,6 +24,7 @@ from hall_monitor.claims.routing import claimed_total_traced
 from hall_monitor.governance import signing
 from hall_monitor.governance.approval_signing import unsigned_reason, verified_approvals
 from hall_monitor.governance.audit import evidence_body, sha256
+from hall_monitor.governance.deployment import in_deployment
 from hall_monitor.registry import ADJUSTERS_FILENAME, DEFAULT_REGISTRY_DIR
 
 ADJUSTERS_FILE = DEFAULT_REGISTRY_DIR / ADJUSTERS_FILENAME
@@ -65,6 +66,14 @@ def load_adjusters(path: Path = ADJUSTERS_FILE) -> dict[str, Adjuster]:
     return seen
 
 
+def uses_demo_key(adjuster: Adjuster) -> bool:
+    """Whether the adjuster's key is the one anyone can derive from the public seed, whatever
+    the file's demo_key label says (review 57)."""
+    from hall_monitor.governance.approval_signing import is_demo_key
+
+    return is_demo_key(adjuster.id, adjuster.public_key)
+
+
 def adjusters_digest(adjusters: dict[str, Adjuster]) -> str:
     """Hash of the adjusters' canonical content, so comments and layout don't count as a
     change. Recorded in registry/approvals.yaml like the budgets' digest."""
@@ -86,6 +95,12 @@ def approved_adjusters(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> dict[str, A
         raise AdjustersNotApproved(
             f"adjusters not approved: {ADJUSTERS_FILENAME} can't be read ({type(exc).__name__})"
         ) from None
+    demo = sorted(a.id for a in adjusters.values() if uses_demo_key(a))
+    if demo and in_deployment():
+        raise AdjustersNotApproved(
+            f"adjusters not approved: {', '.join(demo)} hold the public demo key, which a "
+            "deployment refuses"
+        )
     # Only an approval the claims owner and a risk approver signed counts (HM-01); an approvals
     # file that is missing or unreadable approves nothing.
     approved = (verified_approvals(registry_dir)["adjusters"] or {}).get("digest")
@@ -332,7 +347,7 @@ def final_from_adjuster(
         routing_reasons=result.routing.reasons,
         evidence_sha256=pack_sha256,
         decided_at=datetime.now(UTC).isoformat(timespec="seconds"),
-        signed_with_demo_key=adjuster.demo_key,
+        signed_with_demo_key=uses_demo_key(adjuster),
     )
 
 

@@ -70,6 +70,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    from hall_monitor.governance.deployment import in_deployment
+
+    if in_deployment():  # anyone can mint the demo issuer's tokens (review 57)
+        raise SystemExit("refusing to serve with the demo issuer in a deployment")
+
     import uvicorn
 
     from hall_monitor.claims.gateway import claims_gateway
