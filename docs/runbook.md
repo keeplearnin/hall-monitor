@@ -102,9 +102,12 @@ uv run python -m hall_monitor.approvals sign --as risk-101 --key ~/keys/risk-101
 uv run python -m hall_monitor.approvals verify                       # what still needs signing
 ```
 
-When `owners.yaml` changes (a key, a person, a role), raise its `generation`, have the root
-sign it (`sign-owners`), and run `verify`: once everything verifies, it records the generation
-as the lowest trusted on that machine, so the earlier owners file approves nothing there again.
+When `owners.yaml` changes (a key, a person, a role), raise its `generation` (CI and
+`sign-owners` refuse a change that doesn't), have the root sign it (`sign-owners`), and run
+`verify`: once everything verifies, it records the generation (`var/owners_generation` under the
+repository), so the earlier owners file approves nothing where that mark is read. In a
+deployment, also raise `HALL_MONITOR_MIN_OWNERS_GENERATION`: the mark is one machine's file, and
+the pinned floor is what holds everywhere.
 
 Recording keeps the signatures on anything unchanged and drops them from anything that changed,
 so a change is unapproved until it is signed again. The fictional people here have demo keys

@@ -55,11 +55,16 @@ from hall_monitor.governance.approval_signing import (
     KINDS,
     ROOT_ID,
     ROOT_PUBLIC_KEY,
+    canonical,
     content,
     demo_key,
+    generation_floor,
+    generation_of,
+    owners_digest,
     problems,
     read_yaml,
     record_generation,
+    recorded_mark,
     root_public_key,
     sign_item,
     sign_owners,
@@ -285,6 +290,21 @@ def _manifests():
             yield AgentManifest.model_validate(yaml.safe_load(file.read_text()))
 
 
+def _check_generation_raised(owners_doc: dict, approvals: dict) -> None:
+    """Refuse to sign an owners file that changed without a higher generation, or one older than
+    the floor (review 64): otherwise rollback protection quietly lapses."""
+    generation, floor, mark = generation_of(owners_doc), generation_floor(), recorded_mark()
+    if generation is None:
+        raise SystemExit("owners.yaml has no whole-number generation: add one")
+    if floor is not None and generation < floor:
+        raise SystemExit(f"owners.yaml generation {generation} is below the floor {floor}")
+    signed = _mapping(approvals.get("owners")).get("digest")
+    if signed and signed != owners_digest(owners_doc) and mark and generation <= mark:
+        raise SystemExit(
+            f"owners.yaml changed but its generation is still {generation}: raise it above {mark}"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m hall_monitor.approvals")
     commands = parser.add_subparsers(dest="command")
@@ -303,7 +323,23 @@ def main(argv: list[str] | None = None) -> int:
     owners.add_argument("--key", type=Path)
     owners.add_argument("--demo", action="store_true")
     commands.add_parser("verify", help="list approvals not signed well enough; 1 if any")
+    generation = commands.add_parser(
+        "check-generation", help="fail if owners.yaml changed without a higher generation"
+    )
+    generation.add_argument("base", type=Path)
+    generation.add_argument("head", type=Path)
     args = parser.parse_args(argv)
+
+    if args.command == "check-generation":
+        # CI (review 64): rollback protection rests on the generation rising with every change.
+        base, head = read_yaml(args.base), read_yaml(args.head)
+        if canonical(base) == canonical(head):
+            return 0
+        before, after = generation_of(base) or 0, generation_of(head)
+        if after is None or after <= before:
+            print(f"owners.yaml changed but its generation went from {before} to {after}: raise it")
+            return 1
+        return 0
 
     if args.command == "verify":
         found = problems(DEFAULT_REGISTRY_DIR)
@@ -311,14 +347,22 @@ def main(argv: list[str] | None = None) -> int:
             print(line)
         print("approvals: all signed" if not found else f"{len(found)} not signed well enough")
         if not found:
-            # Rollback protection: from now on an older owners file approves nothing here.
-            mark = record_generation(DEFAULT_REGISTRY_DIR)
-            print(f"owners.yaml generation {mark} is now the lowest trusted on this machine")
+            # Rollback protection: from now on an older owners file approves nothing where this
+            # mark is read (review 64: report it if it can't be written).
+            try:
+                mark = record_generation(DEFAULT_REGISTRY_DIR)
+            except OSError as exc:
+                kind = type(exc).__name__
+                print(f"owners.yaml generation not recorded ({kind}): fix the mark's path")
+                return 1
+            print(f"owners.yaml generation {mark} is the lowest trusted where the mark is read")
         return 1 if found else 0
     if args.command == "sign-owners":
         key = _key(ROOT_ID, args.key, args.demo)
         approvals = read_yaml(DEFAULT_REGISTRY_DIR / APPROVALS_FILENAME)
-        approvals["owners"] = sign_owners(read_yaml(DEFAULT_REGISTRY_DIR / OWNERS_FILENAME), key)
+        owners_doc = read_yaml(DEFAULT_REGISTRY_DIR / OWNERS_FILENAME)
+        _check_generation_raised(owners_doc, approvals)
+        approvals["owners"] = sign_owners(owners_doc, key)
         write(approvals)
         print("owners.yaml signed by the governance root")
         return 0

@@ -4,6 +4,7 @@ deployment's pinned minimum, or the highest generation `approvals verify` has re
 refused, so an earlier owners file and approvals restored together approve nothing."""
 
 import shutil
+from pathlib import Path
 
 import pytest
 import yaml
@@ -84,3 +85,115 @@ def test_a_deployment_must_pin_its_floor(registry_dir, monkeypatch):
     assert any(GENERATION_FLOOR_ENV in p for p in rules.problems(registry_dir))
     monkeypatch.setenv(GENERATION_FLOOR_ENV, "1")
     assert rules.verified_approvals(registry_dir)["agents"]
+
+
+# --- Review 64 --------------------------------------------------------------------------------
+
+
+def test_a_fresh_checkout_has_no_floor_so_a_restored_pair_verifies(registry_dir):
+    """The limit the docs state: without a pinned floor or a recorded mark (a fresh clone, a CI
+    run), an earlier signed owners file and approvals verify again."""
+    old_owners = (registry_dir / "owners.yaml").read_text()
+    old_approvals = (registry_dir / APPROVALS_FILENAME).read_text()
+    _set_generation(registry_dir, 2)
+    (registry_dir / "owners.yaml").write_text(old_owners)
+    (registry_dir / APPROVALS_FILENAME).write_text(old_approvals)
+    assert rules.verified_approvals(registry_dir)["agents"]
+
+
+def test_the_mark_is_found_whatever_the_working_directory(registry_dir, tmp_path, monkeypatch):
+    _set_generation(registry_dir, 2)
+    rules.record_generation(registry_dir)
+    monkeypatch.chdir(tmp_path)
+    assert rules.generation_floor() == 2
+
+
+def test_the_default_mark_is_anchored_to_the_repository():
+    root = Path(rules.__file__).resolve().parents[2]
+    assert rules.DEFAULT_GENERATION_MARK == root / "var" / "owners_generation"
+
+
+@pytest.mark.parametrize("content", [b"garbage\n", "²\n".encode(), b"\xff\xfe", b"-1\n", b""])
+def test_a_corrupt_mark_approves_nothing(registry_dir, content):
+    rules.GENERATION_MARK.parent.mkdir(parents=True, exist_ok=True)
+    rules.GENERATION_MARK.write_bytes(content)
+    assert rules.verified_approvals(registry_dir)["agents"] == {}
+    assert any("mark" in p for p in rules.problems(registry_dir))
+
+
+@pytest.mark.parametrize("value", ["²", "two", "-1", "1.5"])
+def test_a_floor_that_isnt_a_whole_number_approves_nothing_without_crashing(
+    registry_dir, monkeypatch, value
+):
+    monkeypatch.setenv(GENERATION_FLOOR_ENV, value)
+    assert rules.verified_approvals(registry_dir)["agents"] == {}
+    assert any(GENERATION_FLOOR_ENV in p for p in rules.problems(registry_dir))
+
+
+def test_a_deployment_floor_of_zero_approves_nothing(registry_dir, monkeypatch):
+    from tests.test_demo_keys import _real_keys
+
+    monkeypatch.setenv("HALL_MONITOR_DEPLOYMENT", "1")
+    _real_keys(registry_dir, monkeypatch)
+    monkeypatch.setenv(GENERATION_FLOOR_ENV, "0")
+    assert rules.verified_approvals(registry_dir)["agents"] == {}
+
+
+def test_a_missing_generation_is_reported_as_missing(registry_dir):
+    owners = registry_dir / "owners.yaml"
+    doc = yaml.safe_load(owners.read_text())
+    del doc["generation"]
+    owners.write_text(yaml.safe_dump(doc))
+    sign_approvals(registry_dir)
+    [problem] = rules.problems(registry_dir)
+    assert "no whole-number generation" in problem
+
+
+def test_ci_requires_a_generation_bump_when_owners_changes(tmp_path):
+    from hall_monitor import approvals as cli
+
+    base = tmp_path / "base.yaml"
+    head = tmp_path / "head.yaml"
+    doc = yaml.safe_load((TEST_REGISTRY_DIR / "owners.yaml").read_text())
+    base.write_text(yaml.safe_dump(doc))
+    head.write_text(yaml.safe_dump(doc))
+    assert cli.main(["check-generation", str(base), str(head)]) == 0  # unchanged
+    changed = doc | {"owners": doc["owners"][:-1]}
+    head.write_text(yaml.safe_dump(changed))
+    assert cli.main(["check-generation", str(base), str(head)]) == 1  # changed, not raised
+    head.write_text(yaml.safe_dump(changed | {"generation": doc["generation"] + 1}))
+    assert cli.main(["check-generation", str(base), str(head)]) == 0
+
+
+def test_ci_runs_the_generation_check():
+    from pathlib import Path
+
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text()
+    assert "approvals check-generation" in workflow
+
+
+def test_sign_owners_refuses_a_changed_file_that_keeps_its_generation(registry_dir, monkeypatch):
+    from hall_monitor import approvals as cli
+
+    monkeypatch.setattr(cli, "DEFAULT_REGISTRY_DIR", registry_dir)
+    rules.record_generation(registry_dir)  # mark 1
+    owners = registry_dir / "owners.yaml"
+    doc = yaml.safe_load(owners.read_text())
+    owners.write_text(yaml.safe_dump(doc | {"owners": doc["owners"][:-1]}))
+    with pytest.raises(SystemExit, match="generation"):
+        cli.main(["sign-owners", "--demo"])
+
+
+def test_verify_reports_an_unwritable_mark(registry_dir, monkeypatch, tmp_path, capsys):
+    from hall_monitor import approvals as cli
+
+    monkeypatch.setattr(cli, "DEFAULT_REGISTRY_DIR", registry_dir)
+    blocked = tmp_path / "blocked"
+    blocked.mkdir()
+    monkeypatch.setattr(rules, "GENERATION_MARK", blocked / "owners_generation")
+    blocked.chmod(0o500)  # readable (no mark yet), not writable
+    try:
+        assert cli.main(["verify"]) != 0
+    finally:
+        blocked.chmod(0o700)
+    assert "not recorded" in capsys.readouterr().out

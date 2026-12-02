@@ -43,6 +43,7 @@ import base64
 import copy
 import hashlib
 import json
+import os
 import re
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
@@ -56,6 +57,7 @@ from hall_monitor.governance.deployment import (
     GENERATION_FLOOR_ENV,
     configured_generation_floor,
     configured_root,
+    generation_floor_malformed,
     in_deployment,
 )
 
@@ -170,10 +172,17 @@ def sign_owners(owners_doc: dict, key: Ed25519PrivateKey) -> dict:
     return {"digest": digest, "signature": signing.sign(digest.encode(), key)}
 
 
-# The highest owners-file generation `approvals verify` has seen on this machine (architect
-# review point 7). Readers refuse an owners file older than it, or than a deployment's pinned
-# floor. Only the verify command raises it; the panel and the pipelines only read it.
-GENERATION_MARK = Path("var/owners_generation")
+# The highest owners-file generation `approvals verify` has recorded (architect review point
+# 7). Readers refuse an owners file older than it, or than a deployment's pinned floor. Only the
+# verify command raises it; the panel and the pipelines only read it. Anchored to the
+# repository, not the working directory, so every process started from anywhere reads the same
+# mark (review 64); HALL_MONITOR_OWNERS_MARK names another path.
+DEFAULT_GENERATION_MARK = Path(
+    os.getenv("HALL_MONITOR_OWNERS_MARK")
+    or Path(__file__).resolve().parents[2] / "var" / "owners_generation"
+)
+GENERATION_MARK = DEFAULT_GENERATION_MARK
+_MARK_FORMAT = re.compile(rb"([0-9]+)\n?")
 
 
 def _generation(owners_doc: dict) -> int | None:
@@ -181,18 +190,35 @@ def _generation(owners_doc: dict) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _mark() -> int:
+def _mark() -> int | None:
+    """The recorded mark: 0 if none was recorded, None if the file can't be read or isn't a
+    whole number (then nothing is approved: a corrupt mark mustn't lower the floor)."""
     try:
-        text = GENERATION_MARK.read_text().strip()
-    except OSError:
+        raw = GENERATION_MARK.read_bytes()
+    except FileNotFoundError:
         return 0
-    return int(text) if text.isdigit() else 0
+    except OSError:
+        return None
+    match = _MARK_FORMAT.fullmatch(raw)
+    return int(match.group(1)) if match else None
 
 
-def generation_floor() -> int:
+def generation_of(owners_doc: dict) -> int | None:
+    """An owners file's generation, if it is a whole number."""
+    return _generation(owners_doc)
+
+
+def recorded_mark() -> int | None:
+    return _mark()
+
+
+def generation_floor() -> int | None:
     """The lowest owners-file generation trusted here: the deployment's pinned floor or the
-    recorded mark, whichever is higher."""
-    return max(configured_generation_floor() or 0, _mark())
+    recorded mark, whichever is higher. None if either is malformed."""
+    mark = _mark()
+    if mark is None or generation_floor_malformed():
+        return None
+    return max(configured_generation_floor() or 0, mark)
 
 
 def record_generation(registry_dir: Path) -> int | None:
@@ -202,7 +228,8 @@ def record_generation(registry_dir: Path) -> int | None:
     if ctx.people is None:
         return None
     generation = _generation(ctx.owners_doc)
-    if generation is not None and generation > _mark():
+    mark = _mark()
+    if generation is not None and mark is not None and generation > mark:
         GENERATION_MARK.parent.mkdir(parents=True, exist_ok=True)
         tmp = GENERATION_MARK.with_suffix(".tmp")
         tmp.write_text(f"{generation}\n")
@@ -290,10 +317,10 @@ class _Context:
         ):
             return None
         # Rollback protection: an older owners file, even one the root signed, approves nothing.
-        generation = _generation(owners_doc)
-        if generation is None or generation < generation_floor():
+        generation, floor = _generation(owners_doc), generation_floor()
+        if generation is None or floor is None or generation < floor:
             return None
-        if in_deployment() and configured_generation_floor() is None:
+        if in_deployment() and (configured_generation_floor() or 0) < 1:
             return None
         people = owners_doc.get("owners")
         if not isinstance(people, list):
@@ -523,16 +550,25 @@ def problems(registry_dir: Path) -> list[str]:
             "this is a deployment and the governance root is the public demo root: set "
             "HALL_MONITOR_ROOT_PUBLIC_KEY, so nothing is approved"
         ]
-    if in_deployment() and configured_generation_floor() is None:
+    if generation_floor_malformed():
+        return [f"{GENERATION_FLOOR_ENV} isn't a whole number, so nothing is approved"]
+    if in_deployment() and (configured_generation_floor() or 0) < 1:
         return [
-            f"this is a deployment and {GENERATION_FLOOR_ENV} isn't set: pin the lowest "
-            f"{OWNERS_FILE} generation to trust, so nothing is approved"
+            f"this is a deployment and {GENERATION_FLOOR_ENV} isn't set to 1 or more: pin the "
+            f"lowest {OWNERS_FILE} generation to trust, so nothing is approved"
         ]
-    generation = _generation(ctx.owners_doc)
-    if generation is None or generation < generation_floor():
+    if _mark() is None:
         return [
-            f"{OWNERS_FILE} generation {generation} is older than {generation_floor()}, the "
-            "lowest trusted here, so nothing is approved"
+            f"the owners-generation mark ({GENERATION_MARK}) can't be read or isn't a whole "
+            "number, so nothing is approved"
+        ]
+    generation, floor = _generation(ctx.owners_doc), generation_floor()
+    if generation is None:
+        return [f"{OWNERS_FILE} has no whole-number generation, so nothing is approved"]
+    if floor is not None and generation < floor:
+        return [
+            f"{OWNERS_FILE} generation {generation} is older than {floor}, the lowest trusted "
+            "here, so nothing is approved"
         ]
     if ctx.people is None:
         return [f"{OWNERS_FILE} isn't signed by the governance root, so nothing is approved"]

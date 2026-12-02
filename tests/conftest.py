@@ -45,3 +45,12 @@ def _offline(monkeypatch):
         if name.startswith("hall_monitor") and hasattr(module, "load_dotenv"):
             if not getattr(module.load_dotenv, "offline_guard", False):
                 monkeypatch.setattr(module, "load_dotenv", _no_dotenv)
+
+
+@pytest.fixture(autouse=True)
+def _owners_generation_mark(tmp_path, monkeypatch):
+    """Review 64: no test reads or writes the working tree's owners-generation mark, so the
+    suite's results don't depend on (or change) a developer's machine state."""
+    from hall_monitor.governance import approval_signing
+
+    monkeypatch.setattr(approval_signing, "GENERATION_MARK", tmp_path / "owners_generation")

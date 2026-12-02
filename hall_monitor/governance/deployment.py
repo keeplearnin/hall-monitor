@@ -33,9 +33,15 @@ def in_deployment() -> bool:
 
 def configured_generation_floor() -> int | None:
     """The deployment's pinned minimum owners-file generation, or None if unset or not a whole
-    number."""
+    number written in ASCII digits."""
     value = os.getenv(GENERATION_FLOOR_ENV, "").strip()
-    return int(value) if value.isdigit() else None
+    return int(value) if value.isascii() and value.isdigit() else None
+
+
+def generation_floor_malformed() -> bool:
+    """Set, but not a whole number: then nothing is approved (review 64), not the floor ignored."""
+    value = os.getenv(GENERATION_FLOOR_ENV, "").strip()
+    return bool(value) and configured_generation_floor() is None
 
 
 def configured_root() -> str | None:
