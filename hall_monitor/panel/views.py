@@ -358,7 +358,7 @@ def reason_kind(reason: str) -> str:
 
 _SHOWN_FIELDS = {
     "claim_submitted": {
-        "claim_sha256",
+        "claim_hmac",
         "submitted_at",
         "attachments",
         "identifiers_redacted",

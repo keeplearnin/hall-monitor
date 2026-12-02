@@ -31,7 +31,9 @@ The rule is enforced in four places, each with tests, built before any other par
   again. Each refusal is logged to the audit log: policy, method, host and a hash of the URL,
   never a body. The desk's model client (the Anthropic SDK, which uses its own `httpx2`) gets
   the same guard, allowing only `POST` to the messages endpoint itself (not batches or token counting), with
-  retries off.
+  retries off. Since the CIO/CISO review the claims agents use the same guarded client (with
+  their own bound: 60 s, one retry), and its base URL is pinned in code, so
+  `ANTHROPIC_BASE_URL` can't redirect either pipeline.
 - **A read-only tool catalogue.** `hall_monitor/no_send.py` lists every tool the system may
   expose or grant, with what it reads. The registry refuses at run time an agent whose manifest
   lists any tool outside it, or one whose name reads as sending; approvals refuse to approve

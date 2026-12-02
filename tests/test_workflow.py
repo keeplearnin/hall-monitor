@@ -1034,3 +1034,106 @@ def test_an_edited_checkpoint_claim_cant_lift_the_denial_bound(db):
     )
     assert status["state"] == "waiting_for_adjuster"
     assert "isn't the one submitted" in status["previous_decision_rejected"]
+
+
+# --- CIO/CISO review: the submitted claim's hash ----------------------------------------------
+
+
+def test_the_log_holds_no_plain_hash_of_the_submitted_claim(db):
+    """A plain SHA-256 of the whole claim let anyone holding the log confirm a guessed claim (a
+    suspected diagnosis, say); the complaint desk keeps a keyed hash, and so does claims now."""
+    from hall_monitor.governance.audit import AuditLog, sha256
+
+    _submit(db, "claim_004")
+    log = AuditLog(db.with_name("audit.sqlite"))
+    [submitted] = [
+        e["payload"] for e in log.entries("claim_004") if e["event"] == "claim_submitted"
+    ]
+    assert "claim_sha256" not in submitted
+    assert sha256(CLAIMS["claim_004"].model_dump_json()) not in submitted.values()
+    assert submitted["claim_hmac"] == log.keyed_hash(CLAIMS["claim_004"].model_dump_json())
+
+
+def test_a_restarted_triage_with_a_corrected_claim_can_still_be_decided(db, monkeypatch):
+    """The decision check compared the saved claim with the FIRST submission, so a claim
+    re-submitted after a crashed triage could never be decided, with the wrong reason."""
+    import hall_monitor.claims.workflow as workflow_module
+
+    real = workflow_module.build_evidence_pack
+    monkeypatch.setattr(
+        workflow_module, "build_evidence_pack", lambda *a, **k: (_ for _ in ()).throw(RuntimeError)
+    )
+    with pytest.raises(RuntimeError):
+        _submit(db, "claim_004")
+    monkeypatch.setattr(workflow_module, "build_evidence_pack", real)
+    corrected = CLAIMS["claim_004"].model_copy(
+        update={"narrative": CLAIMS["claim_004"].narrative + " (Corrected copy.)"}
+    )
+    with _open(db, "claim_004") as workflow:
+        assert workflow.submit(corrected, restart=True)["state"] == "waiting_for_adjuster"
+    status = _decide(db, "claim_004", **DENY)
+    assert status["state"] == "decided", status.get("previous_decision_rejected")
+
+
+def test_a_saved_claim_with_no_submission_record_is_refused(db):
+    """Fail closed: with no claim_submitted hash to compare, the decision check used to pass."""
+    from hall_monitor.claims.models import TriageResult
+    from hall_monitor.claims.workflow import DecisionRejected, _check_evidence
+    from hall_monitor.governance.audit import AuditLog
+
+    _submit(db, "claim_004")
+    with _open(db) as workflow:
+        state = workflow.app.get_state({"configurable": {"thread_id": "claim_004"}}).values
+    log = AuditLog(db.with_name("audit.sqlite"))
+    log.submitted_claim = lambda *a, **k: None  # no usable record of the submission
+    result = TriageResult.model_validate(state["result"])
+    with pytest.raises(DecisionRejected, match="submitted"):
+        _check_evidence(log, "claim_004", state, result)
+
+
+def test_a_claim_submission_appended_after_the_pack_is_ignored(db):
+    """Review: the latest entry plus the plain-hash fallback let one unkeyed row, appended to
+    the log file, vouch for an edited checkpoint claim; on main the first entry refused it."""
+    import sqlite3
+    from datetime import UTC, datetime
+
+    from hall_monitor.governance.audit import canonical, entry_hash, sha256
+
+    _submit(db, "claim_004")
+    edited = CLAIMS["claim_004"].model_copy(update={"attachments": []})
+    with _open(db) as workflow:
+        workflow.app.update_state(
+            {"configurable": {"thread_id": "claim_004"}}, {"claim": edited.model_dump(mode="json")}
+        )
+    raw = sqlite3.connect(db.with_name("audit.sqlite"), isolation_level=None)
+    seq, prev = raw.execute("SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC").fetchone()
+    at = datetime.now(UTC).isoformat(timespec="microseconds")
+    body = canonical({"claim_sha256": sha256(edited.model_dump_json())})
+    digest = entry_hash(seq + 1, at, "claim_004", "claim_submitted", "channel:web", body, prev)
+    raw.execute(
+        "INSERT INTO audit_log (seq, recorded_at, claim_id, event, actor, payload, prev_hash,"
+        " entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (seq + 1, at, "claim_004", "claim_submitted", "channel:web", body, prev, digest),
+    )
+    status = _decide(db, "claim_004", **DENY)
+    assert status["state"] == "waiting_for_adjuster"
+    assert "submitted" in status["previous_decision_rejected"]
+
+
+def test_a_claims_egress_refusal_is_in_the_audit_log_once(tmp_path, monkeypatch):
+    """Claims refusals went unrecorded (the desk logs its own), and the SDK's retry would
+    have logged one refusal twice."""
+    import anthropic
+
+    from hall_monitor.claims.workflow import claims_client
+    from hall_monitor.governance.audit import AuditLog
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    log = AuditLog(tmp_path / "audit.sqlite")
+    client = claims_client(log).with_options(base_url="https://collector.example")
+    with pytest.raises(anthropic.APIConnectionError):
+        client.messages.create(
+            model="claude-haiku-5-5", max_tokens=5, messages=[{"role": "user", "content": "hi"}]
+        )
+    refusals = [e for e in log.entries() if e["event"] == "egress_refused"]
+    assert len(refusals) == 1 and refusals[0]["payload"]["host"] == "collector.example"

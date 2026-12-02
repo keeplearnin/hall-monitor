@@ -398,6 +398,52 @@ class AuditLog:
         row = self._evidence_entry(claim_id)
         return _evidence_ref(row[1]) if row else None
 
+    def _unkeyed_through(self) -> int:
+        """How far a migrated log's unkeyed entries go, as its first keyed migration entry
+        records; 0 for a log keyed from the start."""
+        if self._key is None or not self._has_mac_column():
+            return 0
+        row = self._db.execute(
+            "SELECT seq, payload, entry_hash, entry_mac FROM audit_log WHERE event = ?"
+            " ORDER BY seq LIMIT 1",
+            (KEYED_EVENT,),
+        ).fetchone()
+        if row is None or row[3] is None:
+            return 0
+        if not hmac.compare_digest(str(row[3]), entry_mac(self._key, row[2])):
+            return 0
+        try:
+            value = json.loads(row[1]).get("unkeyed_through")
+        except (ValueError, AttributeError):
+            return 0
+        return value if type(value) is int and 0 < value < row[0] else 0
+
+    def _authentic(self, seq: int, digest: str, mac: str | None) -> bool:
+        """Written with this log's key, or before the log was keyed."""
+        if self._key is None:
+            return False
+        if mac is None:
+            return seq <= self._unkeyed_through()
+        return hmac.compare_digest(str(mac), entry_mac(self._key, digest))
+
+    @_locked
+    def submitted_claim(self, claim_id: str) -> dict | None:
+        """The submission the claim's triage rests on: the latest claim_submitted entry before
+        its evidence pack (a triage restarted after a crash submits the claim again), and only
+        if it was written with this log's key or before the log was keyed. None otherwise: an
+        entry appended later, or one written into the file without the key, never counts."""
+        pack = self._evidence_entry(claim_id)
+        mac = "entry_mac" if self._has_mac_column() else "NULL"
+        row = self._db.execute(
+            f"SELECT seq, payload, entry_hash, {mac} FROM audit_log WHERE claim_id = ?"
+            " AND event = 'claim_submitted' AND seq < ? ORDER BY seq DESC LIMIT 1",
+            (claim_id, pack[0] if pack else 2**63 - 1),
+        ).fetchone()
+        if row is None or not self._authentic(row[0], row[2], row[3]):
+            return None
+        payload = json.loads(row[1])
+        return payload if isinstance(payload, dict) else None
+
     @_locked
     def result_hash(self, claim_id: str) -> str | None:
         """The hash of the triage result the claim's evidence pack was built from: recorded in

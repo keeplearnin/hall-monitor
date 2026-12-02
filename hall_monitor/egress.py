@@ -10,8 +10,10 @@ Two policies exist, and a client can be made with no others (SHIPPED_POLICIES):
 
 - CFPB_POLICY: GET on the public complaint API, read-only. The data path.
 - MODEL_API_POLICY: POST to the Claude API's messages endpoint (that path exactly), for the
-  desk's model client.
-  It carries the redacted complaint to the model, never to a consumer, company or CFPB.
+  model client of both pipelines (claims and the complaint desk).
+  It carries the redacted case to the model, never to a consumer, company or CFPB. The client's
+  base URL is pinned too, so ANTHROPIC_BASE_URL in the environment or a .env file can't point it
+  elsewhere; the guard refuses any other host regardless.
 
 The static check (hall_monitor/no_send.py) fails the build if httpx is used anywhere else, or if
 another module imports this one's httpx, policy or rule types; and a client is refused at run
@@ -35,6 +37,7 @@ CFPB_API_HOST = "www.consumerfinance.gov"
 CFPB_API_PATH = "/data-research/consumer-complaints/search/api/v1/"
 CFPB_URL = f"https://{CFPB_API_HOST}{CFPB_API_PATH}"
 MODEL_API_HOST = "api.anthropic.com"
+MODEL_API_BASE_URL = f"https://{MODEL_API_HOST}"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 
@@ -107,18 +110,22 @@ def _guarded_transport_class(lib):  # lib: httpx or httpx2
             self.policy = policy  # checked again on every request, so a swap is refused too
             self._inner = inner or lib.HTTPTransport(retries=0)
             self._on_refused = on_refused
+            self._logged: set[str] = set()  # a retried refusal is recorded once
 
         def handle_request(self, request):
             _require_shipped(self.policy)
             reason = self.policy.refusal(request)
             if reason is not None:
-                if self._on_refused is not None:
+                url_sha256 = hashlib.sha256(str(request.url).encode()).hexdigest()
+                # The model SDK retries a failed request; the same refusal is recorded once.
+                if self._on_refused is not None and url_sha256 not in self._logged:
+                    self._logged.add(url_sha256)
                     self._on_refused(
                         {
                             "policy": self.policy.name,
                             "method": request.method,
                             "host": request.url.host,
-                            "url_sha256": hashlib.sha256(str(request.url).encode()).hexdigest(),
+                            "url_sha256": url_sha256,
                             "reason": reason,
                         }
                     )
@@ -162,16 +169,24 @@ def model_client(
     transport: httpx2.BaseTransport | None = None,
     on_refused: OnRefused | None = None,
     max_retries: int = 0,
+    timeout: float = 120.0,
 ) -> anthropic.Anthropic:
-    """The complaint desk's Claude client: it can reach only the messages endpoint. Retries are
-    off by default, so a failure stops the complaint and sends it to a person (HM-08). The SDK
-    uses httpx2, so transport (a test's mock) is an httpx2 transport."""
+    """The Claude client for both pipelines: it can reach only the messages endpoint, at a base
+    URL pinned here rather than read from ANTHROPIC_BASE_URL. Retries are off by default, so a
+    failure stops the case and sends it to a person (HM-08). The SDK uses httpx2, so transport
+    (a test's mock) is an httpx2 transport."""
     http = httpx2.Client(
         transport=_GuardedModelTransport(MODEL_API_POLICY, transport, on_refused),
         follow_redirects=False,
-        timeout=120.0,
+        timeout=timeout,
     )
-    return anthropic.Anthropic(api_key=api_key, http_client=http, max_retries=max_retries)
+    return anthropic.Anthropic(
+        api_key=api_key,
+        base_url=MODEL_API_BASE_URL,
+        http_client=http,
+        max_retries=max_retries,
+        timeout=timeout,
+    )
 
 
 def audit_refusals(audit) -> OnRefused:

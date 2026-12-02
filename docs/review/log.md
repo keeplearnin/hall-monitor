@@ -1871,3 +1871,27 @@ The fault-injection suite runs on the answer keys that route automatically, so i
 | R9. Demo-key checks compared base64 strings, which decode leniently | Low | Fixed: compared as bytes (`test_a_differently_spelled_demo_root_is_still_refused`) |
 | R10. Only the entry's own ID and seed were checked | Low | Fixed: both seeds, for the ID, the root and every listed ID (`test_any_demo_derived_key_is_refused_whoever_it_was_derived_for`) |
 | R11. The field-start anchor sent genuine formats ("1. Patient:", "Room 412 Guest:") to a person | Low | Fixed with R2: these name the claimant again (`test_a_subject_label_at_a_field_boundary_still_names_the_claimant`) |
+
+## Review 58 (claims-egress-and-hash): claims model traffic pinned, the claim hash keyed
+
+**Reviewer:** the `governance-reviewer` agent on the branch, with probe scripts. The branch takes two items from the CIO/CISO review's "still open" list:
+- **Pinned model traffic.** The claims model client honoured `ANTHROPIC_BASE_URL`. Claims now uses the desk's egress-guarded client, at a base URL pinned in code, keeping its own bound of 60 s and one retry.
+- **A keyed claim hash.** `claim_submitted` held a plain SHA-256 of the whole claim. It now holds a keyed hash, as the desk's entries do.
+
+The same change fixes the stuck re-submission: a claim corrected after a crashed triage could never be decided.
+
+The reviewer confirmed:
+- every claims path that builds a real client goes through the guarded one;
+- the claims bound is unchanged;
+- no plain claim hash reaches the log or the panel;
+- a missing record now refuses the decision, where before it skipped the check.
+
+Five findings, all fixed test-first:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. Using the latest `claim_submitted`, with a plain-hash fallback, let one unkeyed row appended to the log file vouch for an edited checkpoint claim. A regression against main | High | Fixed: `AuditLog.submitted_claim` takes the latest entry before the evidence pack, and only one written with the key or before the log was keyed (`test_a_claim_submission_appended_after_the_pack_is_ignored`, three audit tests) |
+| 2. The register said refusals are logged, but claims logged none | High (docs) | Fixed: the workflow's claims client records refusals (`test_a_claims_egress_refusal_is_in_the_audit_log_once`); a client built outside the workflow, as the evals build theirs, records none, which HM-25's gaps now state |
+| 3. The SDK retries a refused request, so it would be logged twice | Medium | Fixed: a refusal is recorded once per URL per client; the retry itself still happens, and is refused again |
+| 4. No test of the older-log fallback or of a forged entry | Medium | Fixed: tests for both |
+| 5. An earlier keyed entry copied as a fresh append could vouch for an older claim version | Low | Fixed with 1: a copy at a new position fails its MAC, and only entries before the pack count |
