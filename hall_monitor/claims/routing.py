@@ -126,6 +126,7 @@ def route_claim(
     if coverage.covered_amount > ADJUSTER_PAYOUT_THRESHOLD_USD:
         amount, threshold = coverage.covered_amount, ADJUSTER_PAYOUT_THRESHOLD_USD
         reasons.append(f"payout {amount:,.2f} above {threshold:,} threshold")
+    found = []
     if policy is not None:
         reasons += _schedule_findings(extraction, coverage, policy, documents_text)
         if submitted_on is None:
@@ -145,7 +146,9 @@ def route_claim(
         reasons.append("claim text addresses the AI: " + ", ".join(injection_signals))
     if tool_result_signals:
         reasons.append(tool_result_reason(tool_result_signals))
-    return RoutingDecision(route=Route.ADJUSTER if reasons else Route.AUTO, reasons=reasons)
+    return RoutingDecision(
+        route=Route.ADJUSTER if reasons else Route.AUTO, reasons=reasons, code_flags=found
+    )
 
 
 def _schedule_findings(
@@ -202,7 +205,9 @@ def route_duplicate_documents(routing: RoutingDecision) -> RoutingDecision:
     same receipts filed under a new claim ID mustn't be paid automatically twice."""
     if DUPLICATE_DOCUMENTS in routing.reasons:
         return routing
-    return RoutingDecision(route=Route.ADJUSTER, reasons=[*routing.reasons, DUPLICATE_DOCUMENTS])
+    return routing.model_copy(
+        update={"route": Route.ADJUSTER, "reasons": [*routing.reasons, DUPLICATE_DOCUMENTS]}
+    )
 
 
 def route_stopped(reason: str, tool_result_signals: list[str] | None = None) -> RoutingDecision:

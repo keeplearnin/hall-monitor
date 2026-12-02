@@ -327,3 +327,22 @@ def test_a_denial_of_a_claim_in_another_currency_isnt_bounded_by_its_dollar_sign
     from hall_monitor.claims.amounts import usd_figures
 
     assert usd_figures("Fare C$9,000.00, A$9,000.00, NZ$9,000.00") == []
+
+
+# --- Review 65: code's own fraud signals -------------------------------------------------------
+
+
+def test_paying_a_claim_code_flagged_for_fraud_needs_a_senior_adjuster():
+    """The risk agent saw nothing; code found the policy was bought days before the incident.
+    The senior rule reads code's flags as well as the agent's (ADR 0045)."""
+    from hall_monitor.claims.models import RiskFlag
+
+    result = _triaged("claim_001")
+    flagged = RoutingDecision(
+        route=Route.ADJUSTER,
+        reasons=["fraud signals code found: policy_purchased_shortly_before_incident"],
+        code_flags=[RiskFlag.POLICY_PURCHASED_SHORTLY_BEFORE_INCIDENT],
+    )
+    result = result.model_copy(update={"routing": flagged})
+    with pytest.raises(DecisionRejected, match="senior adjuster"):
+        _decide(result, "adj-101", NextStep.PAY, 100.0)

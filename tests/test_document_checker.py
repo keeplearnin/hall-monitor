@@ -6,6 +6,8 @@ import ast
 import json
 from pathlib import Path
 
+import pytest
+
 from hall_monitor.claims import documents
 from tests.golden import write_document_findings as golden
 
@@ -60,3 +62,22 @@ def test_the_routing_rule_uses_the_checker_s_single_entry_point():
     assert "check_documents(" in source
     for piece in ("policy_findings(", "date_findings(", "amount_findings("):
         assert piece not in source
+
+
+@pytest.mark.parametrize(
+    "check", ["names_subject", "date_in_text", "untraced", "amount_in", "policy_numbers_in_text"]
+)
+def test_disabling_a_check_changes_the_pinned_findings(check, monkeypatch):
+    """The golden cases include wrong extractions (another name, a shifted or missing date,
+    another policy, an inflated total, a dropped item), so loosening a check shows up here,
+    not only in other tests (review 65)."""
+    pinned = json.loads(golden.GOLDEN.read_text())["findings"]
+    always = {
+        "names_subject": lambda *a, **k: True,
+        "date_in_text": lambda *a, **k: True,
+        "untraced": lambda *a, **k: [],
+        "amount_in": lambda *a, **k: True,
+        "policy_numbers_in_text": lambda text: ["WTP-ESS-100231"],
+    }[check]
+    monkeypatch.setattr(documents, check, always)
+    assert golden.current()["findings"] != pinned

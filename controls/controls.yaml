@@ -310,11 +310,14 @@ controls:
       most the per-item limit); a claim whose ceiling is below the amount claimed, a payout above
       the ceiling, or a ceiling code can't compute goes to a person. Code finds three fraud
       signals itself (claims/fraud_signals.py): a policy bought 14 days or fewer before the
-      incident, a claim submitted more than 90 days after it (no submission date goes to a
-      person), and a receipt or invoice number written twice. The document checks are their own
-      module (claims/documents.py) with one entry point, and their findings on the 36 claims
-      and 10 adversarial cases are pinned in tests/golden/document_findings.json under a
-      CHECKER_VERSION; the writer refuses changed findings under the same version.
+      incident, a claim submitted 90 days or more after it by the UTC date (no submission date
+      goes to a person), and a receipt or invoice number written twice or the same document
+      lines with money on them twice; they are kept as codes on the routing decision, and the
+      senior-adjuster rule reads them as it reads the risk agent's flags. The document checks are their own
+      module (claims/documents.py) with one entry point, and their findings on the 36 claims,
+      the 10 adversarial cases and each claim with a wrong extraction (293 cases) are pinned in
+      tests/golden/document_findings.json under a CHECKER_VERSION; the writer refuses changed
+      findings under the same version.
     status: built
     code:
       - hall_monitor/claims/routing.py::route_claim
@@ -399,7 +402,11 @@ controls:
       dated after a loss, a missing carrier report, inconsistent amounts or dates, and an
       earlier claim in the history for the same item or event, which code doesn't read) rest on
       the risk agent alone (claim_035 is pinned). A receipt number repeated inside one document
-      counts as written twice, which errs towards review. The amount trace checks the
+      counts as written twice, which errs towards review. The ceiling is per claim, but the
+      schedule is per person per trip: two claims for one trip are each held to the full limit.
+      Code's two date signals read the intake's incident date, which need only appear somewhere
+      in what the claimant sent, so an intake that picks a later date the documents show (a
+      departure date) defeats them, as it can the coverage-period check. The amount trace checks the
       agents' figures against what the claimant sent, not the claimant's own figures, and a figure
       written in both the narrative and a receipt counts twice, so wrong items whose total happens
       to appear in the documents as dollars would pass it. The currency comes from the claimant's

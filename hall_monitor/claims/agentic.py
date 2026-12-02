@@ -551,7 +551,9 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             submitted_on=ctx.claim.submitted_at.date(),
         )
         if reasons:
-            routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons + routing.reasons)
+            routing = routing.model_copy(
+                update={"route": Route.ADJUSTER, "reasons": reasons + routing.reasons}
+            )
     recommendation = (
         state.recommendation
         if state.recommendation_current()

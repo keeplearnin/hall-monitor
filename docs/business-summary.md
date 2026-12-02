@@ -55,7 +55,10 @@ human adjuster if any of these apply:
 
 - it would be denied
 - it pays more than $2,500
-- it has any fraud flag
+- it has any fraud flag, from the AI or from the software's own checks (a policy bought days
+  before the incident, a late claim, a receipt filed twice)
+- it pays more than the policy's limits allow, as the software works them out from the schedule
+  of benefits
 - the double-check changed the answer
 - the claim contains text aimed at the AI
 - anything went wrong

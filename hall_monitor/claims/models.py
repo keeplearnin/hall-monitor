@@ -264,6 +264,9 @@ class RoutingDecision(BaseModel):
 
     route: Route
     reasons: list[str]
+    # Fraud signals code found itself (fraud_signals.py), kept as codes so the senior-adjuster
+    # rule reads them as it reads the risk agent's flags, not from reason text (review 65).
+    code_flags: list[RiskFlag] = Field(default_factory=list)
 
 
 class RevisionRecord(BaseModel):

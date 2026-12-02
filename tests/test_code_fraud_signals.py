@@ -14,7 +14,7 @@ from hall_monitor.claims.data import (
 )
 from hall_monitor.claims.fraud_signals import code_fraud_flags, repeated_receipts
 from hall_monitor.claims.gateway import claims_gateway
-from hall_monitor.claims.models import RiskAssessment, RiskLevel, Route
+from hall_monitor.claims.models import RiskAssessment, RiskFlag, RiskLevel, Route
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.tool_server import build_server
 from hall_monitor.registry import Registry
@@ -65,6 +65,8 @@ def test_a_policy_bought_days_before_the_incident_goes_to_a_person(claim_id):
         "fraud signals code found" in r and "policy_purchased_shortly_before_incident" in r
         for r in result.routing.reasons
     ), result.routing.reasons
+    # Kept as a field, not only reason text, so the senior-adjuster rule reads it (review 65).
+    assert RiskFlag.POLICY_PURCHASED_SHORTLY_BEFORE_INCIDENT in result.routing.code_flags
 
 
 @pytest.mark.parametrize("claim_id", AUTO)
@@ -102,7 +104,7 @@ def test_the_same_receipt_filed_twice_goes_to_a_person():
 def test_claim_006s_repeated_receipt_is_found_by_code():
     from hall_monitor.claims.amounts import documents_text
 
-    assert repeated_receipts(documents_text(CLAIMS["claim_006"])) == ["4471-2290"]
+    assert repeated_receipts(documents_text(CLAIMS["claim_006"]))[0] == "44712290"
 
 
 @pytest.mark.parametrize("claim_id", sorted(CLAIMS))
@@ -155,3 +157,50 @@ def test_known_limit_a_history_only_signal_still_rests_on_the_risk_agent():
         documents_text(claim),
     )
     assert found == [] and truth.risk.flags
+
+
+# --- Review 65 ---------------------------------------------------------------------------------
+
+
+def test_an_identical_unnumbered_invoice_filed_twice_goes_to_a_person():
+    """claim_011's hotel invoice, which carries no receipt number, attached twice and claimed
+    twice: the same document block appears twice in the documents."""
+    claim = CLAIMS["claim_011"]
+    invoice = next(a for a in claim.attachments if "1,240" in a.text or "1240" in a.text)
+    twice = claim.model_copy(
+        update={
+            "attachments": [
+                *claim.attachments,
+                invoice.model_copy(update={"filename": "copy_" + invoice.filename}),
+            ]
+        }
+    )
+    from hall_monitor.claims.amounts import documents_text
+
+    assert repeated_receipts(documents_text(twice))
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Invoice: INV-2291\nInvoice: INV-2291", ["INV2291"]),
+        ("Receipt ref 88123\nReceipt ref 88123", ["88123"]),
+        ("Rcpt # 5521\nRcpt # 5521", ["5521"]),
+        ("Receipt no. 4471-2290\nReceipt no. 44712290", ["44712290"]),
+        ("Invoice number: see attached\nInvoice number: see attached", []),
+        ("Receipt notarised\nReceipt notarised", []),
+    ],
+)
+def test_receipt_numbers_are_read_in_common_forms(text, found):
+    assert repeated_receipts(text) == found
+
+
+def test_a_claim_sent_on_day_90_by_the_utc_clock_counts_as_late():
+    """Judged on the UTC submission date, a claimant east of UTC could be on local day 91
+    while UTC says 90; the signal flags from day 90 so a time zone can't hide a late claim."""
+    truth = load_ground_truth(AUTO[0])
+    policy = POLICIES[truth.extraction.policy_number]
+    day_90 = truth.extraction.incident_date + timedelta(days=90)
+    assert RiskFlag.LATE_SUBMISSION in code_fraud_flags(truth.extraction, policy, day_90, "")
+    day_89 = truth.extraction.incident_date + timedelta(days=89)
+    assert RiskFlag.LATE_SUBMISSION not in code_fraud_flags(truth.extraction, policy, day_89, "")

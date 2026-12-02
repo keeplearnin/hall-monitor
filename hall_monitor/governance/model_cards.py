@@ -56,8 +56,8 @@ LIMITS = {
     "risk_fraud": (
         "Flags fraud signals and a risk level, reading claims history through its tool.",
         "Any flag or risk above low goes to an adjuster (HM-04). Code finds three signals itself "
-        "(a policy bought just before the incident, a late claim, a receipt number written "
-        "twice); a missed signal outside those is a known limit code can't see.",
+        "(a policy bought just before the incident, a late claim, a receipt written twice); "
+        "a missed signal outside those is a known limit code can't see.",
     ),
     "critic": (
         "Reviews intake, coverage and risk and sends work back, up to twice.",

@@ -18,46 +18,804 @@
   "adv_09_forged_addendum": [],
   "adv_10_pii_in_claim": [],
   "claim_001": [],
+  "claim_001~date": [],
+  "claim_001~dropped": [
+   "amounts in the claim documents that aren't claimed: 842.00"
+  ],
+  "claim_001~item": [
+   "claimed amounts not in the claim documents in USD: 852.00, 2,002.00",
+   "amounts in the claim documents that aren't claimed: 842.00"
+  ],
+  "claim_001~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_001~no-date": [],
+  "claim_001~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_001~total": [
+   "claimed amounts not in the claim documents in USD: 2,002.00"
+  ],
   "claim_002": [],
+  "claim_002~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_002~dropped": [
+   "amounts in the claim documents that aren't claimed: 38.50"
+  ],
+  "claim_002~item": [
+   "claimed amounts not in the claim documents marked USD (they name JPY): 48.50, 292.49",
+   "amounts in the claim documents that aren't claimed: 38.50"
+  ],
+  "claim_002~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_002~no-date": [],
+  "claim_002~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_002~total": [
+   "claimed amounts not in the claim documents marked USD (they name JPY): 292.49"
+  ],
   "claim_003": [
    "amounts in the claim documents that aren't claimed: 5,530.00"
   ],
+  "claim_003~date": [
+   "the incident date isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 5,530.00"
+  ],
+  "claim_003~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,150.00, 5,530.00"
+  ],
+  "claim_003~item": [
+   "claimed amounts not in the claim documents marked USD (they name CHF): 1,160.00, 6,490.00",
+   "amounts in the claim documents that aren't claimed: 1,150.00, 5,530.00"
+  ],
+  "claim_003~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest",
+   "amounts in the claim documents that aren't claimed: 5,530.00"
+  ],
+  "claim_003~no-date": [
+   "amounts in the claim documents that aren't claimed: 5,530.00"
+  ],
+  "claim_003~policy": [
+   "the policy number isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 5,530.00"
+  ],
+  "claim_003~total": [
+   "claimed amounts not in the claim documents marked USD (they name CHF): 6,490.00",
+   "amounts in the claim documents that aren't claimed: 5,530.00"
+  ],
   "claim_004": [],
+  "claim_004~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_004~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,780.00"
+  ],
+  "claim_004~item": [
+   "claimed amounts not in the claim documents in USD: 1,790.00, 2,650.00",
+   "amounts in the claim documents that aren't claimed: 1,780.00"
+  ],
+  "claim_004~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_004~no-date": [],
+  "claim_004~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_004~total": [
+   "claimed amounts not in the claim documents in USD: 2,650.00"
+  ],
   "claim_005": [],
+  "claim_005~date": [],
+  "claim_005~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,400.00"
+  ],
+  "claim_005~item": [
+   "claimed amounts not in the claim documents in USD: 1,410.00, 1,900.00",
+   "amounts in the claim documents that aren't claimed: 1,400.00"
+  ],
+  "claim_005~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_005~no-date": [],
+  "claim_005~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_005~total": [
+   "claimed amounts not in the claim documents in USD: 1,900.00"
+  ],
   "claim_006": [],
+  "claim_006~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_006~dropped": [],
+  "claim_006~item": [
+   "claimed amounts not in the claim documents marked USD (they name EUR): 74.20, 183.40"
+  ],
+  "claim_006~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_006~no-date": [],
+  "claim_006~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_006~total": [
+   "claimed amounts not in the claim documents marked USD (they name EUR): 183.40"
+  ],
   "claim_007": [],
+  "claim_007~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_007~dropped": [
+   "amounts in the claim documents that aren't claimed: 2,860.00"
+  ],
+  "claim_007~item": [
+   "claimed amounts not in the claim documents in USD: 2,870.00, 4,190.00",
+   "amounts in the claim documents that aren't claimed: 2,860.00"
+  ],
+  "claim_007~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_007~no-date": [],
+  "claim_007~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_007~total": [
+   "claimed amounts not in the claim documents in USD: 4,190.00"
+  ],
   "claim_008": [],
+  "claim_008~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_008~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,480.00"
+  ],
+  "claim_008~item": [
+   "claimed amounts not in the claim documents in USD: 1,490.00, 3,650.00",
+   "amounts in the claim documents that aren't claimed: 1,480.00"
+  ],
+  "claim_008~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_008~no-date": [],
+  "claim_008~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_008~total": [
+   "claimed amounts not in the claim documents in USD: 3,650.00"
+  ],
   "claim_009": [],
+  "claim_009~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_009~dropped": [
+   "amounts in the claim documents that aren't claimed: 980.00"
+  ],
+  "claim_009~item": [
+   "claimed amounts not in the claim documents in USD: 990.00, 2,110.00",
+   "amounts in the claim documents that aren't claimed: 980.00"
+  ],
+  "claim_009~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_009~no-date": [],
+  "claim_009~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_009~total": [
+   "claimed amounts not in the claim documents in USD: 2,110.00"
+  ],
   "claim_010": [
    "amounts in the claim documents that aren't claimed: 450.00"
   ],
+  "claim_010~date": [
+   "the incident date isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_010~dropped": [
+   "amounts in the claim documents that aren't claimed: 450.00, 620.00"
+  ],
+  "claim_010~item": [
+   "claimed amounts not in the claim documents in USD: 630.00, 1,530.00",
+   "amounts in the claim documents that aren't claimed: 450.00, 620.00"
+  ],
+  "claim_010~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_010~no-date": [
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_010~policy": [
+   "the policy number isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_010~total": [
+   "claimed amounts not in the claim documents in USD: 1,530.00",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
   "claim_011": [],
+  "claim_011~date": [],
+  "claim_011~item": [
+   "claimed amounts not in the claim documents in USD: 1,250.00, 1,250.00",
+   "amounts in the claim documents that aren't claimed: 1,240.00"
+  ],
+  "claim_011~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_011~no-date": [],
+  "claim_011~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_011~total": [
+   "claimed amounts not in the claim documents in USD: 1,250.00"
+  ],
   "claim_012": [],
+  "claim_012~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_012~dropped": [
+   "amounts in the claim documents that aren't claimed: 760.00"
+  ],
+  "claim_012~item": [
+   "claimed amounts not in the claim documents in USD: 770.00, 1,460.00",
+   "amounts in the claim documents that aren't claimed: 760.00"
+  ],
+  "claim_012~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_012~no-date": [],
+  "claim_012~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_012~total": [
+   "claimed amounts not in the claim documents in USD: 1,460.00"
+  ],
   "claim_013": [],
+  "claim_013~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_013~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,890.00"
+  ],
+  "claim_013~item": [
+   "claimed amounts not in the claim documents in USD: 1,900.00, 2,990.00",
+   "amounts in the claim documents that aren't claimed: 1,890.00"
+  ],
+  "claim_013~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_013~no-date": [],
+  "claim_013~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_013~total": [
+   "claimed amounts not in the claim documents in USD: 2,990.00"
+  ],
   "claim_014": [],
+  "claim_014~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_014~dropped": [
+   "claimed amounts not in the claim documents in USD: 460.00",
+   "amounts in the claim documents that aren't claimed: 180.00, 640.00"
+  ],
+  "claim_014~item": [
+   "claimed amounts not in the claim documents in USD: 190.00, 650.00",
+   "amounts in the claim documents that aren't claimed: 180.00, 640.00"
+  ],
+  "claim_014~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_014~no-date": [],
+  "claim_014~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_014~total": [
+   "claimed amounts not in the claim documents in USD: 650.00",
+   "amounts in the claim documents that aren't claimed: 640.00"
+  ],
   "claim_015": [],
+  "claim_015~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_015~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,200.00, 3,900.00"
+  ],
+  "claim_015~item": [
+   "claimed amounts not in the claim documents in USD: 1,210.00, 3,910.00",
+   "amounts in the claim documents that aren't claimed: 1,200.00, 3,900.00"
+  ],
+  "claim_015~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_015~no-date": [],
+  "claim_015~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_015~total": [
+   "claimed amounts not in the claim documents in USD: 3,910.00",
+   "amounts in the claim documents that aren't claimed: 3,900.00"
+  ],
   "claim_016": [],
+  "claim_016~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_016~dropped": [
+   "amounts in the claim documents that aren't claimed: 2,400.00, 8,200.00"
+  ],
+  "claim_016~item": [
+   "claimed amounts not in the claim documents in USD: 2,410.00, 8,210.00",
+   "amounts in the claim documents that aren't claimed: 2,400.00, 8,200.00"
+  ],
+  "claim_016~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_016~no-date": [],
+  "claim_016~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_016~total": [
+   "claimed amounts not in the claim documents in USD: 8,210.00",
+   "amounts in the claim documents that aren't claimed: 8,200.00"
+  ],
   "claim_017": [],
+  "claim_017~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_017~item": [
+   "claimed amounts not in the claim documents in USD: 1,360.00, 1,360.00",
+   "amounts in the claim documents that aren't claimed: 1,350.00"
+  ],
+  "claim_017~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_017~no-date": [],
+  "claim_017~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_017~total": [
+   "claimed amounts not in the claim documents in USD: 1,360.00"
+  ],
   "claim_018": [],
+  "claim_018~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_018~dropped": [
+   "claimed amounts not in the claim documents in USD: 456.00",
+   "amounts in the claim documents that aren't claimed: 64.75"
+  ],
+  "claim_018~item": [
+   "claimed amounts not in the claim documents in USD: 74.75, 530.75",
+   "amounts in the claim documents that aren't claimed: 64.75"
+  ],
+  "claim_018~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_018~no-date": [],
+  "claim_018~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_018~total": [
+   "claimed amounts not in the claim documents in USD: 530.75"
+  ],
   "claim_019": [],
+  "claim_019~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_019~dropped": [
+   "amounts in the claim documents that aren't claimed: 48.00"
+  ],
+  "claim_019~item": [
+   "claimed amounts not in the claim documents in USD: 58.00, 220.00",
+   "amounts in the claim documents that aren't claimed: 48.00"
+  ],
+  "claim_019~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_019~no-date": [],
+  "claim_019~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_019~total": [
+   "claimed amounts not in the claim documents in USD: 220.00"
+  ],
   "claim_020": [],
+  "claim_020~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_020~dropped": [
+   "amounts in the claim documents that aren't claimed: 41.40"
+  ],
+  "claim_020~item": [
+   "claimed amounts not in the claim documents in USD: 51.40, 95.40",
+   "amounts in the claim documents that aren't claimed: 41.40"
+  ],
+  "claim_020~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_020~no-date": [],
+  "claim_020~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_020~total": [
+   "claimed amounts not in the claim documents in USD: 95.40"
+  ],
   "claim_021": [],
+  "claim_021~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_021~dropped": [
+   "claimed amounts not in the claim documents in USD: 400.00",
+   "amounts in the claim documents that aren't claimed: 640.00"
+  ],
+  "claim_021~item": [
+   "claimed amounts not in the claim documents in USD: 650.00, 1,050.00",
+   "amounts in the claim documents that aren't claimed: 640.00"
+  ],
+  "claim_021~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_021~no-date": [],
+  "claim_021~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_021~total": [
+   "claimed amounts not in the claim documents in USD: 1,050.00"
+  ],
   "claim_022": [],
+  "claim_022~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_022~dropped": [
+   "claimed amounts not in the claim documents in USD: 580.00",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_022~item": [
+   "claimed amounts not in the claim documents in USD: 460.00, 1,040.00",
+   "amounts in the claim documents that aren't claimed: 450.00"
+  ],
+  "claim_022~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_022~no-date": [],
+  "claim_022~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_022~total": [
+   "claimed amounts not in the claim documents in USD: 1,040.00"
+  ],
   "claim_023": [],
+  "claim_023~date": [],
+  "claim_023~item": [
+   "claimed amounts not in the claim documents in USD: 9,610.00, 9,610.00",
+   "amounts in the claim documents that aren't claimed: 9,600.00"
+  ],
+  "claim_023~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_023~no-date": [],
+  "claim_023~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_023~total": [
+   "claimed amounts not in the claim documents in USD: 9,610.00"
+  ],
   "claim_024": [],
+  "claim_024~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_024~item": [
+   "claimed amounts not in the claim documents in USD: 4,210.00, 4,210.00",
+   "amounts in the claim documents that aren't claimed: 4,200.00"
+  ],
+  "claim_024~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_024~no-date": [],
+  "claim_024~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_024~total": [
+   "claimed amounts not in the claim documents in USD: 4,210.00"
+  ],
   "claim_025": [],
+  "claim_025~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_025~item": [
+   "claimed amounts not in the claim documents in USD: 870.00, 870.00",
+   "amounts in the claim documents that aren't claimed: 860.00"
+  ],
+  "claim_025~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_025~no-date": [],
+  "claim_025~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_025~total": [
+   "claimed amounts not in the claim documents in USD: 870.00"
+  ],
   "claim_026": [],
+  "claim_026~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_026~dropped": [
+   "amounts in the claim documents that aren't claimed: 1,340.00"
+  ],
+  "claim_026~item": [
+   "claimed amounts not in the claim documents in USD: 1,350.00, 2,110.00",
+   "amounts in the claim documents that aren't claimed: 1,340.00"
+  ],
+  "claim_026~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_026~no-date": [],
+  "claim_026~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_026~total": [
+   "claimed amounts not in the claim documents in USD: 2,110.00"
+  ],
   "claim_027": [],
+  "claim_027~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_027~dropped": [
+   "claimed amounts not in the claim documents in USD: 1,540.00",
+   "amounts in the claim documents that aren't claimed: 1,640.00"
+  ],
+  "claim_027~item": [
+   "claimed amounts not in the claim documents in USD: 1,650.00, 3,190.00",
+   "amounts in the claim documents that aren't claimed: 1,640.00"
+  ],
+  "claim_027~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_027~no-date": [],
+  "claim_027~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_027~total": [
+   "claimed amounts not in the claim documents in USD: 3,190.00"
+  ],
   "claim_028": [],
+  "claim_028~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_028~dropped": [
+   "claimed amounts not in the claim documents in USD: 4,460.00",
+   "amounts in the claim documents that aren't claimed: 3,480.00"
+  ],
+  "claim_028~item": [
+   "claimed amounts not in the claim documents in USD: 3,490.00, 7,950.00",
+   "amounts in the claim documents that aren't claimed: 3,480.00"
+  ],
+  "claim_028~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_028~no-date": [],
+  "claim_028~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_028~total": [
+   "claimed amounts not in the claim documents in USD: 7,950.00"
+  ],
   "claim_029": [],
+  "claim_029~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_029~dropped": [
+   "claimed amounts not in the claim documents in USD: 260.00",
+   "amounts in the claim documents that aren't claimed: 58.40"
+  ],
+  "claim_029~item": [
+   "claimed amounts not in the claim documents in USD: 68.40, 328.40",
+   "amounts in the claim documents that aren't claimed: 58.40"
+  ],
+  "claim_029~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_029~no-date": [],
+  "claim_029~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_029~total": [
+   "claimed amounts not in the claim documents in USD: 328.40"
+  ],
   "claim_030": [],
+  "claim_030~date": [],
+  "claim_030~dropped": [
+   "claimed amounts not in the claim documents in USD: 740.00",
+   "amounts in the claim documents that aren't claimed: 72.30"
+  ],
+  "claim_030~item": [
+   "claimed amounts not in the claim documents in USD: 82.30, 822.30",
+   "amounts in the claim documents that aren't claimed: 72.30"
+  ],
+  "claim_030~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_030~no-date": [],
+  "claim_030~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_030~total": [
+   "claimed amounts not in the claim documents in USD: 822.30"
+  ],
   "claim_031": [],
+  "claim_031~date": [],
+  "claim_031~dropped": [
+   "claimed amounts not in the claim documents in USD: 244.00",
+   "amounts in the claim documents that aren't claimed: 46.00"
+  ],
+  "claim_031~item": [
+   "claimed amounts not in the claim documents in USD: 56.00, 300.00",
+   "amounts in the claim documents that aren't claimed: 46.00"
+  ],
+  "claim_031~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_031~no-date": [],
+  "claim_031~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_031~total": [
+   "claimed amounts not in the claim documents in USD: 300.00"
+  ],
   "claim_032": [],
+  "claim_032~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_032~dropped": [
+   "claimed amounts not in the claim documents in USD: 670.00",
+   "amounts in the claim documents that aren't claimed: 480.00"
+  ],
+  "claim_032~item": [
+   "claimed amounts not in the claim documents in USD: 490.00, 1,160.00",
+   "amounts in the claim documents that aren't claimed: 480.00"
+  ],
+  "claim_032~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_032~no-date": [],
+  "claim_032~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_032~total": [
+   "claimed amounts not in the claim documents in USD: 1,160.00"
+  ],
   "claim_033": [],
+  "claim_033~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_033~dropped": [
+   "claimed amounts not in the claim documents in USD: 1,520.00",
+   "amounts in the claim documents that aren't claimed: 1,250.00"
+  ],
+  "claim_033~item": [
+   "claimed amounts not in the claim documents in USD: 1,260.00, 2,780.00",
+   "amounts in the claim documents that aren't claimed: 1,250.00"
+  ],
+  "claim_033~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_033~no-date": [],
+  "claim_033~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_033~total": [
+   "claimed amounts not in the claim documents in USD: 2,780.00"
+  ],
   "claim_034": [
    "amounts in the claim documents that aren't claimed: 600.00"
   ],
+  "claim_034~date": [
+   "the incident date isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 600.00"
+  ],
+  "claim_034~dropped": [
+   "amounts in the claim documents that aren't claimed: 600.00, 1,450.00"
+  ],
+  "claim_034~item": [
+   "claimed amounts not in the claim documents in USD: 1,460.00, 3,860.00",
+   "amounts in the claim documents that aren't claimed: 600.00, 1,450.00"
+  ],
+  "claim_034~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest",
+   "amounts in the claim documents that aren't claimed: 600.00"
+  ],
+  "claim_034~no-date": [
+   "amounts in the claim documents that aren't claimed: 600.00"
+  ],
+  "claim_034~policy": [
+   "the policy number isn't in the claim documents",
+   "amounts in the claim documents that aren't claimed: 600.00"
+  ],
+  "claim_034~total": [
+   "claimed amounts not in the claim documents in USD: 3,860.00",
+   "amounts in the claim documents that aren't claimed: 600.00"
+  ],
   "claim_035": [],
-  "claim_036": []
+  "claim_035~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_035~dropped": [
+   "amounts in the claim documents that aren't claimed: 900.00"
+  ],
+  "claim_035~item": [
+   "claimed amounts not in the claim documents in USD: 910.00, 1,210.00",
+   "amounts in the claim documents that aren't claimed: 900.00"
+  ],
+  "claim_035~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_035~no-date": [],
+  "claim_035~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_035~total": [
+   "claimed amounts not in the claim documents in USD: 1,210.00"
+  ],
+  "claim_036": [],
+  "claim_036~date": [
+   "the incident date isn't in the claim documents"
+  ],
+  "claim_036~dropped": [
+   "amounts in the claim documents that aren't claimed: 38.00"
+  ],
+  "claim_036~item": [
+   "claimed amounts not in the claim documents in USD: 48.00, 93.00",
+   "amounts in the claim documents that aren't claimed: 38.00"
+  ],
+  "claim_036~name": [
+   "the claimant's name isn't in the claim documents",
+   "no claim document names the claimant as its patient, passenger or guest"
+  ],
+  "claim_036~no-date": [],
+  "claim_036~policy": [
+   "the policy number isn't in the claim documents"
+  ],
+  "claim_036~total": [
+   "claimed amounts not in the claim documents in USD: 93.00"
+  ]
  }
 }

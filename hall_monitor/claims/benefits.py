@@ -1,4 +1,6 @@
-"""The schedule of benefits as code: the most the policy can pay, computed without a model.
+"""The schedule of benefits as code: the most the policy can pay on this claim alone, computed
+without a model. The schedule is per insured person per trip, and nothing here sees what was
+already paid on the same trip, so two claims for one trip are each held to the full limit.
 
 The coverage agent works out what the policy pays, but code no longer takes its word on a limit.
 From the plan (the policy record), the claim type and claimed items (the intake's, traced to the

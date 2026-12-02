@@ -29,7 +29,8 @@ The rule reads three code checks, each in its own module:
   The policy wording's schedule is a table in code, and a test reads the wording and compares.
   From the plan (the policy record), the claim type and items (the intake's, traced to the
   documents) and, for a baggage delay, the arrival and delivery times on the carrier's report,
-  code computes the most the policy can pay: the trip cancellation or medical limit, less the
+  code computes the most the policy can pay on this claim alone (the schedule is per person per
+  trip, and code doesn't see earlier claims on the same trip): the trip cancellation or medical limit, less the
   Essentials deductible; the daily delay amount for each full or part day past 12 hours, up to the
   maximum days; each lost item at most the per-item limit, up to the baggage loss limit. A claim
   whose ceiling is below the amount claimed goes to a person, and so does a payout above the
@@ -38,16 +39,24 @@ The rule reads three code checks, each in its own module:
   key's payout, and the six that should pay automatically still do.
 - **Fraud signals code finds itself**
   ([`claims/fraud_signals.py`](../../hall_monitor/claims/fraud_signals.py)): the policy bought 14
-  days or fewer before the incident date, the claim submitted more than 90 days after it (clause
-  6.1; the rule needs the submission date and goes to a person without it), and a receipt or
-  invoice number written more than once in the documents. These are the risk agent's own
-  definitions; on the synthetic claims code never raises one the answer key doesn't.
+  days or fewer before the incident date, the claim submitted 90 days or more after it by the UTC
+  date (clause 6.1 allows 90; counting day 90 keeps a time zone from hiding a late claim; the
+  rule needs the submission date and goes to a person without it), and a receipt or invoice
+  number written more than once, or the same two document lines with money on them twice (an
+  unnumbered receipt attached twice). The risk agent's duplicate definition is narrower (same
+  number, date and amount); code's errs towards review. The senior-adjuster rule reads code's
+  flags as it reads the agent's: they are kept as codes on the routing decision, not only as
+  reason text. On the synthetic claims code never raises one the answer key doesn't.
 - **The document checker** ([`claims/documents.py`](../../hall_monitor/claims/documents.py)),
-  moved out of the rule unchanged. One entry point, `check_documents`, reports what the documents
-  do and don't support. Its findings on all 36 claims and 10 adversarial cases are pinned in
-  `tests/golden/document_findings.json`, with a `CHECKER_VERSION`; a change to what it reports
-  fails a test until the file is regenerated, and the writer refuses to regenerate changed
-  findings under the same version, so the change arrives as a reviewed diff.
+  moved out of the rule unchanged (the review compared both versions on 2,208 variants: the same
+  reasons every time, only their order differs). One entry point, `check_documents`, reports what
+  the documents do and don't support. Its findings are pinned in
+  `tests/golden/document_findings.json`, with a `CHECKER_VERSION`: on the 36 claims and 10
+  adversarial cases as the answer key reads them, and on each claim with a wrong extraction
+  (another claimant, the date shifted or missing, another customer's policy, an inflated item or
+  total, an item dropped), 293 cases in all. A change to what it reports, loosening included,
+  fails a test until the file is regenerated, and the writer refuses changed findings under the
+  same version, so the change arrives as a reviewed diff.
 
 The eval gate's routing code set (ADR 0042) includes the three modules, so the claims baseline
 goes stale, and fails CI, until it is re-scored on them. A file added to the set since a result's
@@ -62,6 +71,12 @@ Said in each module and in HM-04's gaps:
   exclusion. A coverage step that ignores one of these and pays the whole claim, within the
   ceiling and $2,500, still routes automatically: `claim_010` (a late cancellation that pays
   1,070 of 1,520) is pinned as the known limit.
+- **The incident date.** Both date signals read the intake's date, which the rule only checks the
+  documents show somewhere. An intake that picks a later date the documents also show (the
+  departure date) defeats the purchase and late-claim signals, as it already could the
+  coverage-period check.
+- **Earlier claims on the same trip.** The ceiling is per claim; the schedule is per person per
+  trip.
 - **The claim type.** It is the intake's reading. A medical claim labelled a trip cancellation is
   held to the cancellation limit, not the deductible.
 - **The rest of fraud.** A receipt dated after a loss, a missing carrier report, inconsistent
