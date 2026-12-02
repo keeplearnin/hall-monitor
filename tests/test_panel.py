@@ -297,7 +297,8 @@ def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path
 
     assert panel_state("same", approvals) == "pass"
     other = {**approvals, "intake": {**approvals["intake"], "manifest_digest": "0" * 64}}
-    assert panel_state("other", other) == "stale"
+    # The pipeline baseline fails when stale (evals/gate.yaml), rather than warning.
+    assert panel_state("other", other) == "fail"
     assert views.evals(views.Sources())["checks"][0]["state"] == "pass"
 
 

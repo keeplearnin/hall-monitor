@@ -9,9 +9,13 @@ from hall_monitor.evals.gate import run_gate, unsafe_routes
 from hall_monitor.registry import load_approvals
 
 
-def _setup(tmp_path, summary, agents=None, runs=(), stale="warn", required=True, extra=None):
+def _setup(
+    tmp_path, summary, agents=None, runs=(), stale="warn", required=True, extra=None, tied=True
+):
     results = tmp_path / "results.json"
     meta = {"agents": agents if agents is not None else _current_agents()}
+    if tied:  # scored at this commit on a clean tree, as a published result is
+        meta |= {"git_commit": _head(), "git_dirty": False}
     results.write_text(json.dumps({"meta": meta, "summary": summary, "runs": list(runs)}))
     spec = {"name": "check", "results": str(results), "required": required, "min": {"score": 0.9}}
     spec |= extra or {}
@@ -53,9 +57,11 @@ def test_a_metric_that_isnt_a_finite_number_fails(tmp_path, value):
 
 def test_stale_results_are_flagged(tmp_path):
     old = [{"agent_id": "coverage_check", "agent_version": "0.1.0", "manifest_digest": "old"}]
-    ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=old, stale="warn"))
+    # Untied to a commit: one that named this commit would fail outright (its digests aren't
+    # the ones approved here), as test_digests_the_scored_commit_never_approved_fail shows.
+    ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=old, stale="warn", tied=False))
     assert ok and result.state == "stale" and "coverage_check 0.1.0" in result.notes[0]
-    ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=old, stale="fail"))
+    ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=old, stale="fail", tied=False))
     assert not ok and result.state == "fail"
 
 
@@ -143,3 +149,74 @@ def test_unsafe_routes_are_scored_against_the_answer_key_the_run_was_scored_on()
     data = {"runs": [run("claim_010", "auto", True), run("claim_004", "auto", False)]}
     assert unsafe_routes(data) == 1  # claim_004: the key then needed a person too
     assert unsafe_under_current_key(data) == 2
+
+
+# --- Architect review points 2 and 3: results tied to the commit and the routing code -------
+
+
+def _head():
+    import subprocess
+
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def _tied(tmp_path, agents=None, commit=None, dirty=False, extra=None, stale="warn"):
+    config = _setup(tmp_path, {"score": 1.0}, agents=agents, stale=stale, extra=extra)
+    results = tmp_path / "results.json"
+    data = json.loads(results.read_text())
+    data["meta"] |= {"git_commit": commit or _head(), "git_dirty": dirty}
+    results.write_text(json.dumps(data))
+    return config
+
+
+def test_digests_that_match_the_scored_commit_pass(tmp_path):
+    ok, [result] = run_gate(_tied(tmp_path))
+    assert ok and result.state == "pass", result.notes + result.failures
+
+
+def test_digests_the_scored_commit_never_approved_fail(tmp_path):
+    """A hand-edited results.json: today's digests written onto a run at an older commit."""
+    ok, [result] = run_gate(_tied(tmp_path, commit="d711df8"))
+    assert not ok and result.state == "fail"
+    assert any("approved at d711df8" in f for f in result.failures)
+
+
+def test_a_commit_not_in_the_history_fails(tmp_path):
+    ok, [result] = run_gate(_tied(tmp_path, commit="0" * 40))
+    assert not ok and any("history" in f for f in result.failures)
+
+
+def test_a_result_naming_no_commit_counts_as_stale(tmp_path):
+    ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, tied=False))
+    assert result.state == "stale" and any("commit" in n for n in result.notes)
+
+
+def test_a_result_scored_on_a_dirty_tree_counts_as_stale(tmp_path):
+    ok, [result] = run_gate(_tied(tmp_path, dirty=True))
+    assert result.state == "stale" and any("uncommitted" in n for n in result.notes)
+
+
+def test_a_routing_change_makes_a_routing_check_stale(tmp_path, monkeypatch):
+    from hall_monitor.evals import gate
+
+    real = gate.code_digest
+    monkeypatch.setattr(
+        gate, "code_digest", lambda paths, commit=None: real(paths, commit) if commit else "x"
+    )
+    ok, [result] = run_gate(_tied(tmp_path, extra={"code": "routing"}))
+    assert result.state == "stale" and any("routing" in n for n in result.notes)
+    ok, [result] = run_gate(_tied(tmp_path))  # a check that doesn't score routing isn't touched
+    assert result.state == "pass"
+
+
+def test_a_check_can_fail_on_staleness_when_the_rest_warn(tmp_path):
+    ok, [result] = run_gate(_tied(tmp_path, dirty=True, extra={"stale": "fail"}))
+    assert not ok and result.state == "fail"
+
+
+def test_the_pipeline_baseline_fails_when_stale():
+    config = yaml.safe_load((__import__("hall_monitor.evals.gate").evals.gate.CONFIG).read_text())
+    [spec] = [s for s in config["checks"] if s["name"].startswith("Pipeline baseline")]
+    assert spec.get("stale") == "fail" and spec.get("code") == "routing"
