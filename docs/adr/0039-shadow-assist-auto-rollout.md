@@ -1,6 +1,6 @@
 # ADR 0039: Claims roll out in stages: shadow, assist, auto
 
-- **Status:** Accepted
+- **Status:** Accepted; extended by [ADR 0043](0043-auto-needs-a-signed-shadow-bar.md): in a deployment, auto needs a signed shadow agreement over a bar in code
 - **Control:** [HM-39](../controls.md#hm-39), with [HM-04](../controls.md#hm-04) and [HM-05](../controls.md#hm-05)
 
 ## Context

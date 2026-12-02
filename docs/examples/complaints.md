@@ -1,7 +1,12 @@
 # Complaint desk on CFPB data
 
 > **Status:** the no-send rule, ingestion with snapshots, triage, evals, a panel page and a
-> submission form are built. **Scripted runs only** for accuracy: the triage model has run live only in the injection eval.
+> submission form are built. **What the evals measure:** the desk is a routing and no-send
+> control (code routes every complaint to a person, and nothing is ever sent) with an advisor
+> whose accuracy isn't measured: scripted runs only, and the triage model has run live only in
+> the injection eval, on earlier agent versions. Whether the agent's added concerns catch the
+> specialist reasons that appear only in a complaint's narrative (the red-team arena's remaining
+> harm, 3 of 18 seeds, HM-30) is the next thing to measure on the live model.
 
 ## Why this domain
 
@@ -30,7 +35,7 @@ A draft that fails a strict pattern check, read as written and decoded (a refund
 - **Drafts are kept, never sent.** A draft acknowledgement has no field for an address, recipient or channel, `never_sent` can only be true, and it is stored by its hash with a log entry saying `never_sent` and delivery `none`; verifying the log checks the stored draft wasn't changed.
 - **CI fails if anyone adds a sending capability.** `python -m hall_monitor.no_send check` reads every module's syntax tree and the dependencies, and fails on mail, messaging and raw network libraries and calls, HTTP clients outside `egress.py` or its internals imported elsewhere, HTTP write calls (named methods, or a method other than GET given to `request`, `stream` or `build_request`), fastmcp clients or proxies outside the gateway, dynamic imports, shell commands and sending packages. It is a tripwire for the honest mistake: code built to evade it (a method name in a variable, say) can, so review is still the control for that.
 
-What still leaves the machine: model calls to the Claude API, and metadata-only traces to Langfuse when its keys are set (Langfuse's client isn't behind the egress guard). Neither reaches a consumer, a company or CFPB.
+What still leaves the machine: model calls to the Claude API, and metadata-only traces to Langfuse when a deployment turns tracing on (`HALL_MONITOR_TRACING=1`, a host pinned in code; Langfuse's exporter isn't behind the egress guard). Neither reaches a consumer, a company or CFPB.
 
 ## Who decides
 

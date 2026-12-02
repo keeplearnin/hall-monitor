@@ -1,6 +1,6 @@
 # ADR 0013: Publish every result, including failures, and check every pull request against them
 
-- **Status:** Accepted (milestones 2 and 9)
+- **Status:** Accepted (milestones 2 and 9); extended by [ADR 0042](0042-results-tied-to-the-code-they-scored.md): results are tied to the commit and routing code they scored
 - **Controls:** [HM-17](../controls.md#hm-17), [HM-18](../controls.md#hm-18)
 
 ## Context
