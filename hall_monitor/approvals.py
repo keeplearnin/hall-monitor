@@ -44,7 +44,11 @@ from hall_monitor.claims.agents import (
     supervisor,
 )
 from hall_monitor.claims.approval import adjusters_digest, load_adjusters
-from hall_monitor.claims.rollout import load_rollout
+from hall_monitor.claims.rollout import (
+    SHADOW_AGREEMENT_FILENAME,
+    load_rollout,
+    load_shadow_agreement,
+)
 from hall_monitor.complaints import supervisor as complaint_supervisor
 from hall_monitor.complaints import triage_agent
 from hall_monitor.governance.approval_signing import (
@@ -131,6 +135,13 @@ def current_items() -> dict[str, dict]:
         },
         # How far claims routing is trusted (shadow, assist, auto; HM-39).
         "rollout": {"digest": load_rollout(DEFAULT_REGISTRY_DIR / ROLLOUT_FILENAME).digest()},
+        # The shadow run's agreement that lets claims run automatically in a deployment, once
+        # one has been measured (HM-39).
+        **(
+            {"shadow_agreement": {"digest": load_shadow_agreement(agreement).digest()}}
+            if (agreement := DEFAULT_REGISTRY_DIR / SHADOW_AGREEMENT_FILENAME).exists()
+            else {}
+        ),
     }
 
 
@@ -221,7 +232,7 @@ def _recorded_is_current(approvals: dict) -> list[str]:
         if recorded.get(a) != current.get(a)
     ]
     for kind in KINDS:
-        if content(now[kind]) != content(_mapping(approvals.get(kind))):
+        if content(_mapping(now.get(kind))) != content(_mapping(approvals.get(kind))):
             differ.append(kind)
     return differ
 

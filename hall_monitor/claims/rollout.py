@@ -12,6 +12,12 @@ The setting is approved by digest, like the budgets: a change is recorded with
 `python -m hall_monitor.approvals` and reviewed as one. A setting that can't be read, isn't
 valid or isn't the approved one counts as shadow, the most cautious mode. The mode is read when
 a claim is triaged and kept with it, so a change doesn't move a claim already waiting.
+
+In a deployment (HALL_MONITOR_DEPLOYMENT=1), auto also needs evidence: a shadow agreement
+(registry/shadow_agreement.yaml, written by `python -m hall_monitor.claims.shadow_report
+--agreement-out`) approved by the claims owner and a risk approver, that meets the bar below.
+Without one, an approved auto setting runs in shadow. The demo outside a deployment runs in auto
+with no shadow run behind it (architect review, point 8).
 """
 
 from __future__ import annotations
@@ -22,10 +28,18 @@ from enum import StrEnum
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from hall_monitor.governance.approval_signing import verified_approvals
-from hall_monitor.registry import DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME
+from hall_monitor.governance.deployment import in_deployment
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME, SHADOW_AGREEMENT_FILENAME
+
+# The bar a shadow run must meet before claims may run automatically in a deployment. Set here,
+# in code, so moving it is a reviewed change; these are placeholders for the risk function to
+# set, not numbers anyone has agreed.
+MIN_SHADOW_DECIDED = 200  # claims decided blind by adjusters
+MIN_AGREEMENT_RATE = 0.95  # same payout as the AI's
+MAX_WOULD_AUTO_CHANGED = 0  # claims the rule would pay automatically that an adjuster changed
 
 
 class RolloutMode(StrEnum):
@@ -45,6 +59,53 @@ class Rollout(BaseModel):
         return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+class ShadowAgreement(BaseModel):
+    """A shadow run's agreement figures (claims/shadow_report.py), as approved."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    report_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decided: int = Field(ge=0)
+    agreement_rate: float = Field(ge=0, le=1)
+    would_auto: int = Field(ge=0)
+    would_auto_changed: int = Field(ge=0)
+
+    def digest(self) -> str:
+        canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+    def short_of_bar(self) -> str | None:
+        if self.decided < MIN_SHADOW_DECIDED:
+            return f"{self.decided} claims decided in shadow, fewer than {MIN_SHADOW_DECIDED}"
+        if self.agreement_rate < MIN_AGREEMENT_RATE:
+            return f"agreement {self.agreement_rate:.1%}, below {MIN_AGREEMENT_RATE:.0%}"
+        if self.would_auto_changed > MAX_WOULD_AUTO_CHANGED:
+            return (
+                f"{self.would_auto_changed} claims the rule would pay automatically were "
+                "decided differently by an adjuster"
+            )
+        return None
+
+
+def load_shadow_agreement(path: Path) -> ShadowAgreement:
+    return ShadowAgreement.model_validate(yaml.safe_load(path.read_text()))
+
+
+def auto_refused(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> str | None:
+    """Why a deployment may not run claims automatically, or None if it may: an approved shadow
+    agreement must meet the bar. Outside a deployment, always None."""
+    if not in_deployment():
+        return None
+    try:
+        agreement = load_shadow_agreement(registry_dir / SHADOW_AGREEMENT_FILENAME)
+    except Exception:
+        return "no approved shadow agreement"
+    approved = verified_approvals(registry_dir).get("shadow_agreement") or {}
+    if agreement.digest() != approved.get("digest"):
+        return "no approved shadow agreement"
+    return agreement.short_of_bar()
+
+
 def load_rollout(path: Path = DEFAULT_REGISTRY_DIR / ROLLOUT_FILENAME) -> Rollout:
     return Rollout.model_validate(yaml.safe_load(path.read_text()))
 
@@ -60,4 +121,6 @@ def approved_mode(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> RolloutMode:
     approved = verified_approvals(registry_dir)["rollout"] or {}
     if setting.digest() != approved.get("digest"):
         return RolloutMode.SHADOW
+    if setting.claims is RolloutMode.AUTO and auto_refused(registry_dir) is not None:
+        return RolloutMode.SHADOW  # a deployment runs automatically only past the shadow bar
     return setting.claims

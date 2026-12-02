@@ -30,6 +30,7 @@ BUDGETS_FILENAME = "budgets.yaml"
 ADJUSTERS_FILENAME = "adjusters.yaml"
 OWNERS_FILENAME = "owners.yaml"
 ROLLOUT_FILENAME = "rollout.yaml"
+SHADOW_AGREEMENT_FILENAME = "shadow_agreement.yaml"
 # Files in registry/ that are not agent manifests.
 NON_MANIFEST_FILES = frozenset(
     {
@@ -39,6 +40,7 @@ NON_MANIFEST_FILES = frozenset(
         STOPS_FILENAME,
         BUDGETS_FILENAME,
         ROLLOUT_FILENAME,
+        SHADOW_AGREEMENT_FILENAME,
     }
 )
 

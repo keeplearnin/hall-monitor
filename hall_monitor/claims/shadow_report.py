@@ -24,10 +24,13 @@ No model is called.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+
+import yaml
 
 from hall_monitor.claims.rollout import RolloutMode
 from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog
@@ -101,16 +104,41 @@ def agreement(audit: AuditLog) -> dict:
     return report
 
 
+def write_agreement(report: dict, path: Path) -> None:
+    """Write the shadow run's figures as the agreement file a deployment's auto setting needs
+    (claims/rollout.py). Approving it is a separate, signed step."""
+    shadow = report["shadow"]
+    canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
+    agreement = {
+        "report_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+        "decided": shadow["decided"],
+        "agreement_rate": shadow["agreement_rate"] or 0.0,
+        "would_auto": shadow["would_auto"],
+        "would_auto_changed": shadow["would_auto_changed"],
+    }
+    header = (
+        "# A shadow run's agreement (claims/shadow_report.py). Approve it with\n"
+        "# `uv run python -m hall_monitor.approvals`: the claims owner and a risk approver sign.\n"
+    )
+    path.write_text(header + yaml.safe_dump(agreement, sort_keys=True))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m hall_monitor.claims.shadow_report")
     parser.add_argument("--audit-db", type=Path, default=DEFAULT_AUDIT_DB)
+    parser.add_argument(
+        "--agreement-out", type=Path, help="also write the shadow agreement file to approve"
+    )
     args = parser.parse_args(argv)
     if not args.audit_db.exists():
         print(f"no audit log at {args.audit_db}", file=sys.stderr)
         return 1
     audit = AuditLog(args.audit_db, read_only=True)
     try:
-        print(json.dumps(agreement(audit), indent=2))
+        report = agreement(audit)
+        print(json.dumps(report, indent=2))
+        if args.agreement_out is not None:
+            write_agreement(report, args.agreement_out)
     finally:
         audit.close()
     return 0
