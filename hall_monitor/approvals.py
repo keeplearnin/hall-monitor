@@ -59,6 +59,7 @@ from hall_monitor.governance.approval_signing import (
     demo_key,
     problems,
     read_yaml,
+    record_generation,
     root_public_key,
     sign_item,
     sign_owners,
@@ -309,6 +310,10 @@ def main(argv: list[str] | None = None) -> int:
         for line in found:
             print(line)
         print("approvals: all signed" if not found else f"{len(found)} not signed well enough")
+        if not found:
+            # Rollback protection: from now on an older owners file approves nothing here.
+            mark = record_generation(DEFAULT_REGISTRY_DIR)
+            print(f"owners.yaml generation {mark} is now the lowest trusted on this machine")
         return 1 if found else 0
     if args.command == "sign-owners":
         key = _key(ROOT_ID, args.key, args.demo)

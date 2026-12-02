@@ -52,7 +52,12 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor.governance import signing
-from hall_monitor.governance.deployment import configured_root, in_deployment
+from hall_monitor.governance.deployment import (
+    GENERATION_FLOOR_ENV,
+    configured_generation_floor,
+    configured_root,
+    in_deployment,
+)
 
 APPROVALS_FILE = "approvals.yaml"
 OWNERS_FILE = "owners.yaml"
@@ -165,6 +170,46 @@ def sign_owners(owners_doc: dict, key: Ed25519PrivateKey) -> dict:
     return {"digest": digest, "signature": signing.sign(digest.encode(), key)}
 
 
+# The highest owners-file generation `approvals verify` has seen on this machine (architect
+# review point 7). Readers refuse an owners file older than it, or than a deployment's pinned
+# floor. Only the verify command raises it; the panel and the pipelines only read it.
+GENERATION_MARK = Path("var/owners_generation")
+
+
+def _generation(owners_doc: dict) -> int | None:
+    value = owners_doc.get("generation") if isinstance(owners_doc, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _mark() -> int:
+    try:
+        text = GENERATION_MARK.read_text().strip()
+    except OSError:
+        return 0
+    return int(text) if text.isdigit() else 0
+
+
+def generation_floor() -> int:
+    """The lowest owners-file generation trusted here: the deployment's pinned floor or the
+    recorded mark, whichever is higher."""
+    return max(configured_generation_floor() or 0, _mark())
+
+
+def record_generation(registry_dir: Path) -> int | None:
+    """Raise the mark to the generation of the owners file, if the governance root signed it and
+    it is higher. Returns the mark."""
+    ctx = _Context(registry_dir)
+    if ctx.people is None:
+        return None
+    generation = _generation(ctx.owners_doc)
+    if generation is not None and generation > _mark():
+        GENERATION_MARK.parent.mkdir(parents=True, exist_ok=True)
+        tmp = GENERATION_MARK.with_suffix(".tmp")
+        tmp.write_text(f"{generation}\n")
+        tmp.replace(GENERATION_MARK)
+    return _mark()
+
+
 def today() -> date:
     return datetime.now(UTC).date()
 
@@ -215,6 +260,7 @@ class _Context:
         self.files = self.files or {}
         self.approvals = _parse(self.files.get(APPROVALS_FILE))
         owners_doc = _parse(self.files.get(OWNERS_FILE))
+        self.owners_doc = owners_doc
         self.people = self._root_signed_people(owners_doc)
         max_age = owners_doc.get("approval_max_age_days")
         self.max_age = max_age if type(max_age) is int and max_age >= 0 else None
@@ -242,6 +288,12 @@ class _Context:
         if root is None or not signing.verify(
             digest.encode(), str(record.get("signature", "")), root
         ):
+            return None
+        # Rollback protection: an older owners file, even one the root signed, approves nothing.
+        generation = _generation(owners_doc)
+        if generation is None or generation < generation_floor():
+            return None
+        if in_deployment() and configured_generation_floor() is None:
             return None
         people = owners_doc.get("owners")
         if not isinstance(people, list):
@@ -415,7 +467,14 @@ def verified_approvals(registry_dir: Path) -> dict:
         return copy.deepcopy(_EMPTY)
     # Which root and mode verified it count too: they come from the environment, not the files.
     key = registry_dir.resolve()
-    fingerprint = (today(), _fingerprint(files), in_deployment(), root_public_key())
+    fingerprint = (
+        today(),
+        _fingerprint(files),
+        in_deployment(),
+        root_public_key(),
+        generation_floor(),
+        configured_generation_floor(),
+    )
     cached = _CACHE.get(key)
     if cached is not None and cached[0] == fingerprint:
         return copy.deepcopy(cached[1])
@@ -463,6 +522,17 @@ def problems(registry_dir: Path) -> list[str]:
         return [
             "this is a deployment and the governance root is the public demo root: set "
             "HALL_MONITOR_ROOT_PUBLIC_KEY, so nothing is approved"
+        ]
+    if in_deployment() and configured_generation_floor() is None:
+        return [
+            f"this is a deployment and {GENERATION_FLOOR_ENV} isn't set: pin the lowest "
+            f"{OWNERS_FILE} generation to trust, so nothing is approved"
+        ]
+    generation = _generation(ctx.owners_doc)
+    if generation is None or generation < generation_floor():
+        return [
+            f"{OWNERS_FILE} generation {generation} is older than {generation_floor()}, the "
+            "lowest trusted here, so nothing is approved"
         ]
     if ctx.people is None:
         return [f"{OWNERS_FILE} isn't signed by the governance root, so nothing is approved"]

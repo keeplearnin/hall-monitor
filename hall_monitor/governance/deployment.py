@@ -10,7 +10,9 @@ Set HALL_MONITOR_DEPLOYMENT=1 in a deployment. Then:
   root, nothing is approved;
 - any person or adjuster whose public key is the one derived from the public seed for their ID
   is not trusted, whatever their `demo_key` label says;
-- the HTTP boundary refuses to serve with the demo issuer.
+- the HTTP boundary refuses to serve with the demo issuer;
+- HALL_MONITOR_MIN_OWNERS_GENERATION must name the lowest owners-file generation to trust,
+  and an older owners file approves nothing (rollback protection, architect review point 7).
 
 Outside a deployment the demo keys work as before, and HALL_MONITOR_ROOT_PUBLIC_KEY, if set,
 still replaces the pinned demo root.
@@ -22,10 +24,18 @@ import os
 
 DEPLOYMENT_ENV = "HALL_MONITOR_DEPLOYMENT"
 ROOT_ENV = "HALL_MONITOR_ROOT_PUBLIC_KEY"
+GENERATION_FLOOR_ENV = "HALL_MONITOR_MIN_OWNERS_GENERATION"
 
 
 def in_deployment() -> bool:
     return os.getenv(DEPLOYMENT_ENV, "").strip().lower() in {"1", "true", "yes"}
+
+
+def configured_generation_floor() -> int | None:
+    """The deployment's pinned minimum owners-file generation, or None if unset or not a whole
+    number."""
+    value = os.getenv(GENERATION_FLOOR_ENV, "").strip()
+    return int(value) if value.isdigit() else None
 
 
 def configured_root() -> str | None:
