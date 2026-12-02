@@ -259,7 +259,7 @@ _REASONS = (
     r"claimant is not the insured named on the policy",
     r"the policy number isn't in the claim documents",
     r"the claimant's name isn't in the claim documents",
-    r"no claim document names the claimant as its patient, passenger, guest or policyholder",
+    r"no claim document names the claimant as its patient, passenger or guest",
     r"the incident date isn't in the claim documents",
     r"the claim documents name more than one policy number",
     r"no incident date to check against the coverage period",
@@ -272,6 +272,8 @@ _REASONS = (
     r"recommended [a-z ]+",
     r"nothing covered \(a denial\)",
     rf"payout {_N} exceeds the {_N} claimed",
+    rf"partial denial: payout {_N} of the {_N} claimed",
+    rf"amounts in the claim documents that aren't claimed: {_N}(?:, {_N})*",
     rf"payout {_N} above {_N} threshold",
     rf"fraud flags: {_CODES}",
     r"(?:low|medium|high) risk",
@@ -338,6 +340,8 @@ def reason_kind(reason: str) -> str:
     """A routing reason without its case's figures, so reasons can be counted together."""
     for prefix, kind in (
         ("fraud flags:", "fraud flags"),
+        ("partial denial:", "partial denial"),
+        ("amounts in the claim documents that aren't claimed", None),
         ("claimed amounts not in the claim documents in USD", None),
         ("claimed amounts not in the claim documents marked USD", None),
         ("claimed items (", "claimed items don't add up to the total claimed"),

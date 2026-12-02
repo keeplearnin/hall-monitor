@@ -5,7 +5,8 @@ uv run python -m hall_monitor.audit head            # copy this somewhere safe
 uv run python -m hall_monitor.audit verify --expect-seq 42 --expect-hash <hash>
 uv run python -m hall_monitor.audit show claim_004
 
-Exit codes: 0 verified, 1 no log at that path, 3 tampered with (or not a readable log), 4 busy.
+Exit codes: 0 verified, 1 no log at that path, 3 tampered with (or not a readable log), 4 busy,
+5 couldn't be fully checked because the audit key isn't available (HALL_MONITOR_AUDIT_KEY).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, AuditLog, ChainHead
+from hall_monitor.governance.audit import DEFAULT_AUDIT_DB, NO_KEY, AuditLog, ChainHead
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -85,6 +86,8 @@ def _run(args: argparse.Namespace, log: AuditLog, parser: argparse.ArgumentParse
             indent=2,
         )
     )
+    if not result.ok and all(p.startswith(NO_KEY) for p in result.problems):
+        return 5  # couldn't check without the key: not the same as finding tampering
     return 0 if result.ok else 3
 
 

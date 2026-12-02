@@ -1827,3 +1827,47 @@ Also added: `test_yaml_type_tricks_do_not_count_as_signatures`, which the review
 | R1. The docs said a pending budgets change blocks only adjuster decisions and rollout changes; the approved rollout stops verifying too, so claims run in shadow | Low | Stated in ADR 0040, HM-01 and the runbook (`test_a_pending_budgets_change_moves_claims_to_shadow`) |
 | R2. The verifier caught every exception and cached "nothing approved", so a bug or a one-off error looked like missing signatures until a file changed | Low | Fixed: only data errors count as malformed; anything else propagates and isn't cached (`test_an_unexpected_verifier_error_is_not_cached`) |
 | R3. `sign` gave a traceback on an invalid file in the tree, and indexed approvals.yaml from a second read | Low | Fixed: a message, and a guarded lookup (`test_sign_with_an_invalid_file_in_the_tree_gets_a_message`) |
+
+## Review 57 (pre-meeting-fixes): five findings from the CIO and CISO review
+
+**Reviewers:** three independent reviews run on main at cccb166 to prepare a CIO and CISO briefing, each read-only with probe scripts: the `governance-reviewer` agent on controls against code, a security review with a CISO's checklist, and an architecture review with a CIO's. This branch fixes the five findings the briefing named as pre-meeting items, test-first. The other findings are listed below as open.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A payout below the amount claimed routed automatically: a $3,850 claim paid $1.00 was paid with no person, against the docs' "agents never deny on their own" | High | Fixed: a partial denial goes to a person, however small the shortfall (`test_a_payout_below_the_claimed_total_goes_to_a_person`). The user chose this over a bounded shortfall. Ten answer keys move from auto to adjuster, logged in `data/synthetic/README.md`; automatic keys fall from 16 to 6 of 36. The gate now scores unsafe routes against the key each run was scored on and notes the 28 runs today's keys would send to a person |
+| 2. "Cardholder name:", "Policyholder name:" and "Bill to name:" counted as naming the patient, so review 55's fix didn't hold | High | Fixed: the label must start a field (`test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person`, five new cases) |
+| 3. LangGraph's default serializer rebuilds any Python object a checkpoint names, so a tampered checkpoints file ran code in the review process; files were created world-readable | High | Fixed: the strict serializer in the workflow and the drills; checkpoints and the audit log created owner-only (`tests/test_checkpoint_safety.py`) |
+| 4. Entry hashes were unkeyed, so a correctly chained decision appended to the file passed verification, even against an anchor (review 46 M4) | High | Fixed for anyone without the key: each entry carries a MAC made with the audit key, and verify flags a second final decision for a claim (`test_a_forged_append_without_the_key_fails_verification_even_against_an_anchor`); a new day-one drill scenario. Someone holding the key can still forge, stated in HM-06's gaps |
+| 5. The governance root was a constant derived from a public seed, and the `demo_key` label was never checked, so a deployment could keep a demo key unnoticed | High | Fixed: the root comes from `HALL_MONITOR_ROOT_PUBLIC_KEY`; with `HALL_MONITOR_DEPLOYMENT=1` the demo root, demo-derived people and adjuster keys and the demo boundary issuer are refused; a demo signature is known from the key (`tests/test_demo_keys.py`) |
+| Docs: the board brief's decision 6 predated signed approvals; readiness rows 13, 16 and 20 read Pass beside open gaps; HM-10's text was out of date | Medium | Board brief and readiness rows fixed; HM-10 left for the next pass |
+
+**Still open from these reviews (not in this branch):**
+- signed approvals can be rolled back to an earlier signed set (no epoch);
+- claims traffic follows `ANTHROPIC_BASE_URL`;
+- `claim_submitted` holds a plain SHA-256 of the claim;
+- the senior-denial bound misses "eighty thousand dollars" and "$80k";
+- a re-submitted claim after a crashed triage can't be decided;
+- decisions can't be re-verified from the log alone;
+- approvals are read once per process;
+- agents' free-text reasoning isn't screened;
+- the boundary logs every unauthenticated request.
+
+The no-send handlers (M13/M14) and the relative ledger path (M6) are review-46 items on hold.
+
+The fault-injection suite runs on the answer keys that route automatically, so it shrinks from 16 to 6 claims (533 to 223 cases). The ten partial claims now route to a person when answered correctly. One fault can still turn them automatic, an overpayment up to the amount claimed, and it stays a known limit (`test_known_limit_an_overpayment_within_the_claim_routes_automatically`).
+
+**Re-review.** The `governance-reviewer` agent reviewed the branch before the PR and found 11 more. All are fixed or stated, and the code fixes are test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| R1. The partial-denial check trusted the intake's total: an intake that left an item out made a partial payment look whole | High | Fixed: every dollar figure in the documents must be a claimed item or the total (`test_an_intake_that_leaves_out_an_item_goes_to_a_person`). All 36 answer keys still route as before |
+| R2. A bare "Name:" under a "BILL TO" heading, or after "\|" on a card line, still named the patient | High | Fixed: a bare "Name:" no longer counts (no answer key relied on one), and the label goes back to a word boundary (two new companion cases) |
+| R3. The entry MAC and the keyed hashes of free text shared a key, so a reason reading "audit-entry:<hash>" would be a valid MAC | Medium | Fixed: the MAC uses a derived key (`test_no_keyed_hash_equals_an_entry_mac`) |
+| R4. `sign-owners` checked the root key against the pinned demo root, not the configured one | Medium | Fixed (`test_sign_owners_accepts_the_configured_root`) |
+| R5. HM-17's gap still said metrics other than unsafe routes come from the summary | Medium | Gap rewritten: unsafe routes come from each run's own score, a note names runs today's key would route to a person, and a routing-rule change doesn't make a result stale |
+| R6. Four pages claimed "0 of 204 runs" unsafe with no qualifier | Medium | Qualified as under the older rule |
+| R7. A migrated log failed verify for ever, and verify without the key exited 3 (tampered) | Medium | Fixed: a keyed migration entry marks the unkeyed prefix, counted apart (`test_a_migrated_log_still_verifies_and_counts_its_unkeyed_entries`); no key exits 5 (`test_verify_without_the_key_is_not_reported_as_tampering`) |
+| R8. The migration's column check ran outside a transaction | Low | Fixed: under `BEGIN IMMEDIATE`, re-checked inside |
+| R9. Demo-key checks compared base64 strings, which decode leniently | Low | Fixed: compared as bytes (`test_a_differently_spelled_demo_root_is_still_refused`) |
+| R10. Only the entry's own ID and seed were checked | Low | Fixed: both seeds, for the ID, the root and every listed ID (`test_any_demo_derived_key_is_refused_whoever_it_was_derived_for`) |
+| R11. The field-start anchor sent genuine formats ("1. Patient:", "Room 412 Guest:") to a person | Low | Fixed with R2: these name the claimant again (`test_a_subject_label_at_a_field_boundary_still_names_the_claimant`) |

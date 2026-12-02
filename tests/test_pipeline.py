@@ -123,7 +123,8 @@ CLAIM_TEXT = source_text(redact_claim(CLAIMS[0])[0])  # what the pipeline traces
 DOCUMENTS_TEXT = documents_text(redact_claim(CLAIMS[0])[0])  # the attachments only
 
 
-def _route(amount=100.0, flags=(), step=NextStep.PAY, level=RiskLevel.LOW, **kwargs):
+def _route(amount=None, flags=(), step=NextStep.PAY, level=RiskLevel.LOW, **kwargs):
+    amount = EXTRACTION.total_claimed if amount is None else amount  # the whole claim
     coverage = CoverageAssessment.from_finding(
         CoverageFinding(applicable_clauses=[], covered_amount=amount, reasoning=""),
         EXTRACTION.total_claimed,
@@ -711,8 +712,27 @@ def _companion(line_extra: str) -> str:
         _companion("") + "\nPolicyholder: Daniel Okafor",
         _companion("") + "\nBill to: Daniel Okafor",
         _companion("") + "\nName: Robin Stranger (travelling companion of Daniel Okafor)",
+        _companion("") + "\nCardholder name: Daniel Okafor",
+        _companion("") + "\nPolicyholder name: Daniel Okafor",
+        _companion("") + "\nBill to name: Daniel Okafor",
+        _companion("") + "\nAccount name: Daniel Okafor",
+        _companion("") + "\nInsured name: Daniel Okafor",
+        _companion("") + "\nBILL TO\nName: Daniel Okafor",
+        _companion("") + "\nPaid by VISA ****1234 | Name: OKAFOR/DANIEL",
     ],
-    ids=["policyholder-same-line", "policyholder-own-line", "bill-to", "companion-of"],
+    ids=[
+        "policyholder-same-line",
+        "policyholder-own-line",
+        "bill-to",
+        "companion-of",
+        "cardholder-name",
+        "policyholder-name",
+        "bill-to-name",
+        "account-name",
+        "insured-name",
+        "bill-to-block-name",
+        "card-line-name",
+    ],
 )
 def test_a_companions_documents_naming_the_insured_as_owner_or_payer_go_to_a_person(documents):
     """The policyholder or payer isn't who the expense was for: a companion's documents name
@@ -755,3 +775,46 @@ def test_a_month_and_year_or_a_word_like_marriott_isnt_an_incident_date(text):
     for day in (date(2026, 8, 20), date(2026, 5, 31), date(2026, 6, 14), date(2026, 3, 12)):
         assert not date_in_text(day, text), (day, text)
     assert not date_in_text(date(2026, 11, 14), text) and not date_in_text(date(2026, 3, 14), text)
+
+
+# --- Pre-meeting review (review 57) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("short_by", [0.01, 50.0, EXTRACTION.total_claimed - 0.01])
+def test_a_payout_below_the_claimed_total_goes_to_a_person(short_by):
+    """A partial payment is a partial denial, and agents never deny on their own."""
+    routing = _route(amount=EXTRACTION.total_claimed - short_by)
+    assert routing.route is Route.ADJUSTER
+    assert any("partial denial" in r for r in routing.reasons)
+
+
+def test_a_payout_of_the_whole_claim_can_still_route_automatically():
+    assert _route(amount=EXTRACTION.total_claimed).route is Route.AUTO
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Patient: Daniel Okafor",
+        "Invoice 12  Guest name: Daniel Okafor",
+        "- Passenger: OKAFOR/DANIEL",
+        "1. Patient: Daniel Okafor",
+        "Flight BA117 Passenger: Daniel Okafor",
+        "Room 412 Guest: Daniel Okafor",
+        "Patient/Guest: Daniel Okafor",
+        "(Patient: Daniel Okafor)",
+    ],
+)
+def test_a_subject_label_at_a_field_boundary_still_names_the_claimant(line):
+    from hall_monitor.claims.routing import names_subject
+
+    assert names_subject("Daniel Okafor", line)
+
+
+def test_an_intake_that_leaves_out_an_item_goes_to_a_person():
+    """Re-review 57: the payout matched the intake's total, but the documents claim more."""
+    first = EXTRACTION.claimed_items[0]
+    short = EXTRACTION.model_copy(update={"claimed_items": [first], "total_claimed": first.amount})
+    routing = _route(amount=first.amount, extraction=short)
+    assert routing.route is Route.ADJUSTER
+    assert any("amounts in the claim documents that aren't claimed" in r for r in routing.reasons)

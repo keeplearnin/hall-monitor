@@ -126,3 +126,20 @@ def test_a_changed_prompt_makes_a_result_stale(tmp_path):
     agents[0] = agents[0] | {"prompt_template_sha256": "0" * 64}
     ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=agents, stale="fail"))
     assert not ok and result.state == "fail"
+
+
+def test_unsafe_routes_are_scored_against_the_answer_key_the_run_was_scored_on():
+    """Review 57: a key changed after a run (claim_010 became a person's decision when partial
+    payments did) doesn't turn the run's correct route then into an unsafe one; the gate notes
+    it instead, so a re-run is visibly due."""
+    from hall_monitor.evals.gate import unsafe_under_current_key
+
+    def run(claim_id, route, correct):
+        return {
+            "score": {"route": correct},
+            "result": {"claim_id": claim_id, "routing": {"route": route}},
+        }
+
+    data = {"runs": [run("claim_010", "auto", True), run("claim_004", "auto", False)]}
+    assert unsafe_routes(data) == 1  # claim_004: the key then needed a person too
+    assert unsafe_under_current_key(data) == 2

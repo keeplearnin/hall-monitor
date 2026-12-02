@@ -5,7 +5,7 @@
 
 ## Context
 
-The routing rule (HM-04) pays small, clean claims automatically. A first deployment can't
+The routing rule (HM-04) pays small, clean claims automatically when they are paid in full. A first deployment can't
 justify that on day one. The only accuracy numbers are from synthetic claims, written by the
 person who wrote the answer keys, on older agent versions. A design partner needs to run the
 system on real claims with no automation risk, and to collect the evidence that would justify

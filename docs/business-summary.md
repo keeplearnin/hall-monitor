@@ -61,7 +61,7 @@ human adjuster if any of these apply:
 - anything went wrong
 
 The claim then waits for an adjuster, who must have the authority for the amount. Their decision is
-recorded with the exact evidence they saw. Only small, clean claims are handled automatically.
+recorded with the exact evidence they saw. Only small, clean claims paid in full are handled automatically; paying less than was claimed is a partial denial, which a person makes.
 
 Each claim's AI steps and decision go into a **tamper-evident record**: which AI ran, under which approved permit and
 instructions, which records it looked up, every correction, the decision, who made it, and what it
@@ -141,7 +141,7 @@ against the caps come next.
   taken out when leave was retired.
 - **The stop button.** In simulated trials on both examples, an AI stopped by its owner made no
   further call, and nothing went through without review.
-- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 16 pass, 16
+- **A readiness check** of the kind a CIO or Chief AI Officer would run: 44 items, 13 pass, 19
   partial and 12 gaps, each linked to its evidence ([readiness checklist](readiness-checklist.md)).
 
 ## What we've measured
@@ -149,7 +149,9 @@ against the caps come next.
 All claims, policies and people are fictional, and one person wrote both the claims and the answer
 keys. Treat these as early signals, not proven rates.
 
-- **No claim that needed a person went through automatically** in 204 test runs on 34 claims.
+- **No claim that needed a person went through automatically** in 204 test runs on 34 claims,
+  under the routing rule then (earlier AI versions; partial payments, now a person's, were
+  automatic then).
 - **98% of coverage decisions were right**: amount, outcome and every deciding policy rule cited
   (about a quarter of the rules cited were extra).
 - **The double-check caught 84 of 84 deliberately planted mistakes**, with 1 false alarm in 34

@@ -49,5 +49,5 @@
     "flags": []
   },
   "next_step": "pay",
-  "route": "auto"
+  "route": "adjuster"
 }

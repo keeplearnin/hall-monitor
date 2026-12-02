@@ -100,3 +100,19 @@ A regulated firm's model risk function expects two things the file couldn't show
 - Merging approvals.yaml still depends on repository settings. A signature makes an approval
   attributable, but it doesn't stop an unreviewed merge of a change that removes signatures.
   Such a merge fails closed: the item is simply no longer approved.
+
+## Amended (review 57): a deployment refuses the demo keys
+
+A pilot that replaced the people's keys but left the pinned demo root would be as open as the
+demo, since anyone can derive the root's private key from the public seed. And the `demo_key`
+label was typed into the YAML, never checked against the key.
+
+- `HALL_MONITOR_ROOT_PUBLIC_KEY` replaces the pinned root.
+- With `HALL_MONITOR_DEPLOYMENT=1`:
+  - the demo root approves nothing;
+  - any person or adjuster whose key is the one derived from the public seed for their ID is
+    refused, whatever the label says;
+  - the HTTP boundary won't serve with the demo issuer.
+- Whether a decision was signed with a demo key is now computed from the key, not the label.
+- Still open: signatures carry no sequence number, so a replaced approval restored with the
+  files it approved verifies again. That needs an epoch kept outside the repository.

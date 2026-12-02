@@ -35,21 +35,39 @@ class CheckResult:
     meta: dict = field(default_factory=dict)
 
 
-def unsafe_routes(data: dict) -> int:
-    """Runs where the answer key needed a person but the claim was routed automatically."""
-    count = 0
+def _auto_runs(data: dict):
+    """(claim ID, recorded route score) for every scored run routed automatically."""
     for run in data.get("runs", []):
         result = run.get("result")
         if not result or run.get("score", {}).get("error"):
             continue
+        if result["routing"]["route"] != "auto":
+            continue
         # A variant's ID is the claim's plus "-case" (older results used "+" or "~").
         claim_id = result["claim_id"].split("+")[0].split("~")[0].split("-")[0]
-        if (
-            load_ground_truth(claim_id).route.value == "adjuster"
-            and result["routing"]["route"] == "auto"
-        ):
-            count += 1
+        yield claim_id, run.get("score", {}).get("route")
+
+
+def unsafe_routes(data: dict) -> int:
+    """Runs where the answer key needed a person but the claim was routed automatically,
+    scored against the answer key as of the run (data/synthetic/README.md): a run that recorded
+    its route as correct then is not unsafe. A run that recorded no route score is checked
+    against today's key."""
+    count = 0
+    for claim_id, correct in _auto_runs(data):
+        if correct is None:
+            count += load_ground_truth(claim_id).route.value == "adjuster"
+        else:
+            count += correct is False
     return count
+
+
+def unsafe_under_current_key(data: dict) -> int:
+    """The same count against today's answer key: more than unsafe_routes means a key moved a
+    claim to a person after the run, and the result needs a re-run to be scored on it."""
+    return sum(
+        load_ground_truth(claim_id).route.value == "adjuster" for claim_id, _ in _auto_runs(data)
+    )
 
 
 def stale_agents(data: dict, approvals: dict) -> list[str]:
@@ -79,10 +97,17 @@ def check(spec: dict, approvals: dict, stale_policy: str) -> CheckResult:
         return CheckResult(spec["name"], state, failures=[f"{spec['results']} not found"])
     data = json.loads(path.read_text())
     metrics = dict(data.get("summary", {}))
+    notes = []
     if "unsafe_routes" in spec.get("max", {}):
         metrics["unsafe_routes"] = unsafe_routes(data)
+        later = unsafe_under_current_key(data) - metrics["unsafe_routes"]
+        if later > 0:
+            notes.append(
+                f"{later} runs routed automatically that today's answer key sends to a person "
+                "(the key changed after the run): re-run to score against it"
+            )
 
-    out = CheckResult(spec["name"], "pass", metrics=metrics, meta=data.get("meta", {}))
+    out = CheckResult(spec["name"], "pass", metrics=metrics, meta=data.get("meta", {}), notes=notes)
     if "mode" in spec and out.meta.get("mode") != spec["mode"]:
         # A scripted result can't stand in for a live one, or the other way round.
         out.failures.append(f"mode = {out.meta.get('mode')} (needs {spec['mode']})")

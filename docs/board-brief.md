@@ -26,7 +26,7 @@ show, claim by claim, what the AI was allowed to do and who decided.
 
 | Risk | Control | How we know it works |
 |---|---|---|
-| AI decides something it shouldn't | A fixed software rule sends any denial, payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | 0 of 204 test runs let a claim through that needed a person (those runs scored earlier versions of the AI steps and an older, looser rule) |
+| AI decides something it shouldn't | A fixed software rule sends any denial (a partial one too: paying less than was claimed), payout over $2,500, fraud sign, decision the checking AI changed or still disputes, suspicious text or failure to a person | 0 of 204 test runs let a claim through that needed a person (those runs scored earlier versions of the AI steps and an older, looser rule) |
 | Wrong amount paid | A second AI checks the first and sends errors back; corrections that change a decision go to a person | Caught 84 of 84 planted errors, 1 false alarm in 34 (on an earlier version) |
 | Unapproved AI in use | Each AI step needs an approved permit; any change to its model, tools or core instructions is refused at run time until re-approved (not yet covered: the policy wording it reads, the descriptions of the look-ups it may use, and the text sending a correction back) | Automated tests on every change |
 | AI misbehaving in use | Each AI step has a named owner who can stop it at once, without an approval; turning it back on needs one | Automated tests; relies on repository controls not yet switched on |
@@ -59,15 +59,15 @@ each design choice are in the [decision records](adr/README.md).
   whose seriousness is only in the free text.
 - **No independent review yet.** An external review package is ready
   ([review](review/README.md)); nobody outside the project has reviewed it. A readiness check
-  against what a CIO or Chief AI Officer would ask scores 16 pass, 16 partial and 12 gaps of 44
+  against what a CIO or Chief AI Officer would ask scores 13 pass, 19 partial and 12 gaps of 44
   ([readiness checklist](readiness-checklist.md)).
 
 ## Decisions a board would need to make before any pilot
 
 1. **Where the human line sits.** The $2,500 threshold is illustrative. Lower means more
    adjuster time; higher means more automatic payments. This is a risk-appetite decision.
-2. **Adjuster capacity.** In testing about 58% of claims go to a person (the test set is
-   weighted to hard cases). A pilot needs the real rate and the staff to meet it.
+2. **Adjuster capacity.** In testing 30 of 36 claims go to a person, since paying less than
+   was claimed counts as a partial denial (the test set is weighted to hard cases). A pilot needs the real rate and the staff to meet it.
 3. **Provider dependence.** By design, if the AI provider is down, claims wait for people rather
    than switching to an unapproved model. Is that acceptable availability?
 4. **Health data with an AI provider.** Steps that need medical details send them to the model
@@ -76,9 +76,10 @@ each design choice are in the [decision records](adr/README.md).
    month (for claims, a demo setting of $0.25, $5 and $50). At a cap, work goes to people
    instead, so a cap trades AI cost for staff time. Who owns these caps, and at what level, is a
    risk-appetite decision.
-6. **Who approves AI changes.** Software refuses unapproved changes, but today anyone who can
-   commit can approve one. Someone accountable (model risk, compliance) must own approvals, with
-   repository controls that enforce it.
+6. **Who approves AI changes.** Software refuses unapproved changes, and an approval counts only
+   if the change's owner and a separate risk approver signed it. The keys here are public demo
+   keys, so a deployment must issue real ones and name who holds the second-line role, with
+   repository controls (branch protection) that enforce review of the approvals file.
 
 ## What we're asking for
 

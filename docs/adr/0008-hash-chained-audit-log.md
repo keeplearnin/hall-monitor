@@ -51,3 +51,24 @@ that copy.
   checkpoint file keeps its own copy, which erasing a pack doesn't reach (HM-10 gap).
 - Copying the chain head out is still manual.
 - SQLite suits one writer; production would move to Postgres with the same hashing.
+
+## Amended (review 57): keyed entries
+
+The chain alone caught an edit, a deletion or a reordering, and an anchor caught a rewrite, but
+anyone with write access could append a correctly chained entry, such as a "paid automatically"
+decision for a claim waiting for an adjuster, and it passed verification against the anchor.
+
+- Each entry now carries a MAC over its hash, made with the audit key. Verify reports an entry
+  with no MAC, or one made with another key, so an append by someone without the key fails.
+  A log from before entries were keyed gains the column when it is next opened for writing,
+  under the write lock, and a keyed entry records how far its unkeyed entries go: verify
+  counts those apart rather than reporting them, while an unkeyed entry after it fails.
+- The MAC uses a key derived from the audit key for this purpose alone, so no keyed hash of
+  free text (a reason the adjuster chose, say) can double as an entry MAC.
+- Verify without the key can't check the MACs; the audit CLI exits 5 for that, not 3.
+- Verify also reports more than one final decision for a claim: the workflow records one,
+  inside a transaction, so a second can only have been written around it.
+- The MACs are only as good as the key's custody. With the default key file beside the log,
+  whoever can write the file can read the key, so a deployment keeps it in a secrets manager
+  (`HALL_MONITOR_AUDIT_KEY`). Someone holding the key can still forge, which only an anchored
+  head catches for a rewrite, and nothing catches for an append.

@@ -158,3 +158,11 @@ def test_the_drill_fails_when_approval_signatures_are_not_checked(monkeypatch):
 
     monkeypatch.setattr(approval_signing, "verified_approvals", unchecked)
     assert "HM-01" in _failed(day_one_drill.run())
+
+
+def test_the_drill_fails_when_entry_macs_are_not_checked(monkeypatch):
+    """Review 57: the forged-append scenario rests on the MAC check."""
+    from hall_monitor.governance import audit
+
+    monkeypatch.setattr(audit.AuditLog, "_check_macs", lambda self, problems: None)
+    assert "HM-06" in _failed(day_one_drill.run())

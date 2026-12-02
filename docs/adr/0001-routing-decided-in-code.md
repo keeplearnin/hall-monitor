@@ -75,13 +75,19 @@ documents would pass it.
 
 - The rule is short enough to read in a minute and is tested case by case
   (`tests/test_pipeline.py`), and the eval checks every route against the answer key.
-- It is conservative by design: about 58% of test runs go to a person. The test claims are
-  weighted towards edge cases, so the production rate is unknown.
+- It is conservative by design: about 58% of test runs went to a person, and since review 57
+  30 of the 36 answer keys do, because a payout below the amount claimed is a partial denial
+  that a person makes, however small the shortfall (a deductible or a cap included). The test
+  claims are weighted towards edge cases, so the production rate is unknown. A deployment that
+  wants small policy-term shortfalls handled automatically would need those terms computed in
+  code first, so the shortfall is the policy's and not the model's.
 - Changing the threshold is a code change: CI runs the tests and the eval gate on it like any
   other, but nothing blocks the merge until branch protection is on, and it isn't yet.
 
 ## Evidence
 
-No claim that needed a person went through automatically in 204 scored runs
+No claim that needed a person went through automatically in 204 scored runs, under the rule
+as it was then (since review 57 a partial payment needs a person too, and 28 of those runs
+would now go to one)
 ([hardened findings](../../evals/results/hardened-critic/findings.md)); the eval gate fails CI
 if `unsafe_routes` is ever above 0.

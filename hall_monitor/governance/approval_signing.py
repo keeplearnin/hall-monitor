@@ -39,10 +39,12 @@ issues keys from its identity system, keeps the root offline or splits it, and p
 
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
 import json
 import re
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -50,6 +52,7 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor.governance import signing
+from hall_monitor.governance.deployment import configured_root, in_deployment
 
 APPROVALS_FILE = "approvals.yaml"
 OWNERS_FILE = "owners.yaml"
@@ -57,7 +60,8 @@ BUDGETS_FILE = "budgets.yaml"
 ROOT_ID = "governance-root"
 DEMO_SEED = b"hall-monitor demo approval key, public by design, never use for real approvals: "
 
-# The governance root's public key: the demo root, derived from the public seed (demo_key).
+# The governance root's public key: the demo root, derived from the public seed (demo_key). A
+# deployment sets its own in HALL_MONITOR_ROOT_PUBLIC_KEY (governance/deployment.py, review 57).
 ROOT_PUBLIC_KEY = "JEh/5hYDiOOShRNCOlRRCDCOoaMVlBQTatkak1EvHHo="
 
 # The rollout setting's digest when claims run in shadow (claims/rollout.py's Rollout.digest of
@@ -73,6 +77,51 @@ def demo_key(person_id: str) -> Ed25519PrivateKey:
     """A fictional person's (or the demo root's) key, derived from a public seed."""
     seed = hashlib.sha256(DEMO_SEED + person_id.encode()).digest()
     return Ed25519PrivateKey.from_private_bytes(seed)
+
+
+def _raw(public_key: object) -> bytes | None:
+    """A base64 public key as the bytes signing.verify would use: it decodes leniently, so keys
+    are compared as bytes, never as strings (re-review 57)."""
+    try:
+        return base64.b64decode(str(public_key))
+    except ValueError:
+        return None
+
+
+def root_public_key() -> str | None:
+    """The root the owners file must be signed by: the configured one, else the pinned demo
+    root; in a deployment, never the demo root, however it is spelled (None: nothing is
+    approved)."""
+    root = configured_root() or ROOT_PUBLIC_KEY
+    if in_deployment() and _raw(root) == _raw(ROOT_PUBLIC_KEY):
+        return None
+    return root
+
+
+def _known_ids() -> set[str]:
+    """Every person and adjuster ID the shipped registry names, for the demo-key check."""
+    from hall_monitor.registry import DEFAULT_REGISTRY_DIR  # here: registry imports this module
+
+    ids = {ROOT_ID}
+    for name, key in ((OWNERS_FILE, "owners"), ("adjusters.yaml", "adjusters")):
+        entries = read_yaml(DEFAULT_REGISTRY_DIR / name).get(key)
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                ids.add(entry["id"])
+    return ids
+
+
+def is_demo_key(person_id: str, public_key: object, ids: Iterable[str] = ()) -> bool:
+    """Whether a public key is one anyone can derive from a public seed: the approval seed or
+    the adjuster seed, for this ID, the root or any other listed ID (re-review 57)."""
+    raw = _raw(public_key)
+    if raw is None:
+        return False
+    for candidate in {person_id, *ids, *_known_ids()}:
+        for key in (demo_key(candidate), signing.demo_private_key(candidate)):
+            if raw == key.public_key().public_bytes_raw():
+                return True
+    return False
 
 
 def canonical(obj: object) -> bytes:
@@ -186,12 +235,23 @@ class _Context:
             return None
         if record.get("digest") != digest:
             return None
-        if not signing.verify(digest.encode(), str(record.get("signature", "")), ROOT_PUBLIC_KEY):
+        root = root_public_key()
+        if root is None or not signing.verify(
+            digest.encode(), str(record.get("signature", "")), root
+        ):
             return None
         people = owners_doc.get("owners")
         if not isinstance(people, list):
             return None
-        return {p["id"]: p for p in people if isinstance(p, dict) and isinstance(p.get("id"), str)}
+        ids = {p["id"] for p in people if isinstance(p, dict) and isinstance(p.get("id"), str)}
+        return {
+            p["id"]: p
+            for p in people
+            if isinstance(p, dict)
+            and isinstance(p.get("id"), str)
+            # In a deployment a key anyone can derive is no key at all (review 57).
+            and not (in_deployment() and is_demo_key(p["id"], p.get("public_key"), ids))
+        }
 
     # Who must sign ------------------------------------------------------------------------------
 
@@ -347,7 +407,9 @@ def verified_approvals(registry_dir: Path) -> dict:
     files = _snapshot(registry_dir)
     if files is None:
         return copy.deepcopy(_EMPTY)
-    key, fingerprint = registry_dir.resolve(), (today(), _fingerprint(files))
+    # Which root and mode verified it count too: they come from the environment, not the files.
+    key = registry_dir.resolve()
+    fingerprint = (today(), _fingerprint(files), in_deployment(), root_public_key())
     cached = _CACHE.get(key)
     if cached is not None and cached[0] == fingerprint:
         return copy.deepcopy(cached[1])
@@ -391,6 +453,11 @@ def problems(registry_dir: Path) -> list[str]:
     """Every approval that isn't signed well enough, and why (for `approvals verify` and CI).
     IDs and reasons only."""
     ctx = _Context(registry_dir)
+    if root_public_key() is None:
+        return [
+            "this is a deployment and the governance root is the public demo root: set "
+            "HALL_MONITOR_ROOT_PUBLIC_KEY, so nothing is approved"
+        ]
     if ctx.people is None:
         return [f"{OWNERS_FILE} isn't signed by the governance root, so nothing is approved"]
     found = []

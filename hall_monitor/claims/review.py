@@ -29,6 +29,7 @@ from hall_monitor.claims.data import load_policy_wording
 from hall_monitor.claims.gateway import claims_gateway
 from hall_monitor.claims.models import NextStep
 from hall_monitor.claims.workflow import DEFAULT_CHECKPOINTS, open_workflow
+from hall_monitor.governance.deployment import in_deployment
 from hall_monitor.governance.signing import demo_private_key, load_private_key
 from hall_monitor.registry import Registry
 
@@ -63,7 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "decide":
         if args.key is not None:
             key = load_private_key(args.key)
-        elif getattr(load_adjusters().get(args.adjuster), "demo_key", False):
+        elif not in_deployment() and getattr(
+            load_adjusters().get(args.adjuster), "demo_key", False
+        ):
             print(f"warning: signing with {args.adjuster}'s public demo key", file=sys.stderr)
             key = demo_private_key(args.adjuster)
         else:

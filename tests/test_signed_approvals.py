@@ -549,3 +549,25 @@ def test_sign_with_an_invalid_file_in_the_tree_gets_a_message(cli_registry):
     (cli_registry / "budgets.yaml").write_text("workflows: [\n")
     with pytest.raises(SystemExit, match="can't record"):
         approvals_cli.main(["sign", "--as", "risk-101", "--demo"])
+
+
+def test_sign_owners_accepts_the_configured_root(cli_registry, tmp_path, monkeypatch):
+    """Re-review 57: the CLI checked the root key against the pinned demo root."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from hall_monitor.governance.deployment import ROOT_ENV
+
+    root = Ed25519PrivateKey.generate()
+    pem = tmp_path / "root.pem"
+    pem.write_bytes(
+        root.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    monkeypatch.setenv(ROOT_ENV, public_key_b64(root))
+    assert approvals_cli.main(["sign-owners", "--key", str(pem)]) == 0
+    with pytest.raises(SystemExit, match="demo key"):
+        approvals_cli.main(["sign-owners", "--demo"])

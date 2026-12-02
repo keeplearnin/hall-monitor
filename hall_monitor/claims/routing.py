@@ -5,14 +5,15 @@ the coverage step pays nothing on is a denial whatever the recommendation says, 
 above the amount claimed is wrong whatever the coverage step says. Facts the agents could get
 wrong are checked in code against the policy record and the claim documents: the claimant must
 be the insured, and the documents must name both the claimant and the policy number, a document
-(not the narrative) must name the claimant as its patient, passenger, guest or policyholder, and
+(not the narrative) must name the claimant as its patient, passenger or guest, and
 the incident date must appear in the documents and fall inside the coverage period; every claimed
 amount must appear in the documents and the items must add up to the total; and amounts must be
 in USD (the policy pays in USD and nothing here converts currency). The amount check traces an
 agent's figures to what the claimant sent: each item to its own occurrence in the documents, and the
 total too, counting only figures the documents mark as dollars, so the USD check rests on the
 documents and not just the intake's label. It doesn't verify the claimant's own figures.
-Anything other than a clean, low-risk payment within bounds goes to an adjuster.
+A payout below the amount claimed is a partial denial and goes to a person, like a denial.
+Anything other than a clean, low-risk payment of the whole claim within bounds goes to an adjuster.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from hall_monitor.claims.amounts import amount_in, other_currencies, untraced
+from hall_monitor.claims.amounts import amount_in, other_currencies, untraced, usd_figures
 from hall_monitor.claims.models import (
     CoverageAssessment,
     CoverageDecision,
@@ -43,6 +44,8 @@ ADJUSTER_PAYOUT_THRESHOLD_USD = 2_500
 # limits read them (claimed_total_traced) and mustn't trust such a total.
 UNTRACED_AMOUNTS = "claimed amounts not in the claim documents"
 ITEMS_DONT_ADD_UP = "claimed items"
+PARTIAL_DENIAL = "partial denial"
+UNCLAIMED_AMOUNTS = "amounts in the claim documents that aren't claimed"
 # The agentic path's reason when the supervisor finished or handed off with steps missing:
 # route_claim never ran, so nothing was traced.
 STEPS_MISSING = "required steps missing or out of date"
@@ -50,8 +53,10 @@ STEPS_MISSING = "required steps missing or out of date"
 
 # A document line naming who the expense was for. Owner and payer labels (policyholder, bill
 # to, cardholder) are left out: a companion's documents name the insured that way (review 55).
+# A bare "Name:" is left out too: it ends "Cardholder name:" and "Policyholder name:", and sits
+# under a "BILL TO" heading or on a card line as often as it names a patient (review 57).
 _SUBJECT = re.compile(
-    r"\b(patient(?: name)?|guest(?: name)?|passenger(?: name)?|traveller|traveler|claimant|name)"
+    r"\b(patient(?: name)?|guest(?: name)?|passenger(?: name)?|traveller|traveler|claimant)"
     r"\s*[:#]\s*(.+)",
     re.IGNORECASE,
 )
@@ -62,7 +67,8 @@ _TITLES = frozenset({"mr", "mrs", "ms", "miss", "mx", "dr", "prof"})
 
 def names_subject(name: str, documents: str) -> bool:
     """A document names the person as its subject: the value after a "Patient:", "Passenger:",
-    "Guest:", "Traveller:", "Claimant:" or "Name:" label is exactly the name ("Daniel Okafor",
+    "Guest:", "Traveller:" or "Claimant:" label (or "Patient name:" and the like) is exactly the
+    name ("Daniel Okafor",
     "Mr Daniel Okafor", "OKAFOR/DANIEL", "ZHOU/MEILIN"), given names or surname first, spaces
     ignored. A longer name, a passing mention or an owner or payer label doesn't count."""
     parts = name_key(name).split()
@@ -166,8 +172,7 @@ def route_claim(
         # A document (not the claimant's own narrative) must name them as its subject.
         if documents_text is None or not names_subject(extraction.claimant_name, documents_text):
             reasons.append(
-                "no claim document names the claimant as its patient, passenger, guest or "
-                "policyholder"
+                "no claim document names the claimant as its patient, passenger or guest"
             )
         if extraction.incident_date is None:
             reasons.append("no incident date to check against the coverage period")
@@ -205,6 +210,21 @@ def route_claim(
         elif missing:
             listed = ", ".join(f"{a:,.2f}" for a in missing)
             reasons.append(f"{UNTRACED_AMOUNTS} in USD: {listed}")
+    if documents_text is not None:
+        # The payout is compared with the intake's total, so an intake that left an item out
+        # would make a partial payment look whole. Every dollar figure in the documents must be
+        # a claimed item or the total (review 57).
+        claimed = [i.amount for i in extraction.claimed_items] + [extraction.total_claimed]
+        unclaimed = sorted(
+            {
+                figure
+                for figure in usd_figures(documents_text)
+                if figure > 0.005 and all(abs(figure - c) > 0.005 for c in claimed)
+            }
+        )
+        if unclaimed:
+            listed = ", ".join(f"{a:,.2f}" for a in unclaimed)
+            reasons.append(f"{UNCLAIMED_AMOUNTS}: {listed}")
     items_total = sum(i.amount for i in extraction.claimed_items)
     if abs(items_total - extraction.total_claimed) > 0.005:
         reasons.append(
@@ -215,6 +235,13 @@ def route_claim(
         reasons.append(f"recommended {recommendation.next_step.value.replace('_', ' ')}")
     if coverage.decision is CoverageDecision.NOT_COVERED:
         reasons.append("nothing covered (a denial)")
+    elif coverage.covered_amount + 0.005 < extraction.total_claimed:
+        # Paying less than was claimed refuses the rest: a partial denial, which a person makes,
+        # however small the shortfall (review 57).
+        reasons.append(
+            f"{PARTIAL_DENIAL}: payout {coverage.covered_amount:,.2f} of the "
+            f"{extraction.total_claimed:,.2f} claimed"
+        )
     if coverage.covered_amount > extraction.total_claimed + 0.005:
         reasons.append(
             f"payout {coverage.covered_amount:,.2f} exceeds the "
