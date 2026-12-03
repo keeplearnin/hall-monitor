@@ -299,9 +299,12 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
                 for name in sorted(names):
                     if (node.module, name) in BANNED_FROM:
                         flag(node, "banned_import", f"{node.module}.{name}")
-            if node.module == "anthropic":
+            if node.module == "anthropic" or node.module.startswith("anthropic."):
+                # Any client class, or an alias of one, imported under any name (review 67).
                 anthropic_names |= {
-                    a.asname or a.name for a in node.names if a.name in ("Client", "AsyncClient")
+                    a.asname or a.name
+                    for a in node.names
+                    if a.name in MODEL_CLIENTS | {"Client", "AsyncClient"}
                 }
             if node.module == "importlib" and "import_module" in names:
                 flag(node, "dynamic_import", "import_module can load a sending module")

@@ -315,6 +315,8 @@ _REJECTIONS = (
     r"paying a claim with a fraud flag or above-low risk needs a senior adjuster",
     r"[a-z_]+ can't carry a payout",
     r"overriding the AI or denying a claim needs a reason of at least \d+ characters",
+    r"paying less than was claimed is a partial denial and needs a reason of at least \d+ "
+    r"characters",
     r"the decision isn't valid \([a-z_, ]+\)",
     r"the saved triage result isn't the one recorded at triage",
     r"the saved evidence pack (?:isn't the one recorded at triage|was changed after triage)",
@@ -553,6 +555,7 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
                 "payout_usd": None,
                 "overrode_ai": False,
                 "rejected_decisions": 0,
+                "problem": None,
                 # The rollout mode it was triaged under, and where the rule would have sent it
                 # (claims/rollout.py); in shadow or assist every claim waits for a person.
                 "rollout_mode": None,
@@ -562,6 +565,14 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
         )
         case["last_seq"] = e["seq"]
         event = e["event"]
+        if event in ("evidence_pack", "final_decision") and e.get("keyed") is False:
+            # Written without the audit key: not the claim's pack or decision, and the workflow
+            # sends the claim to a person (review 67).
+            case["problem"] = (
+                f"the log holds a {event.replace('_', ' ')} for this claim written without the "
+                "audit key"
+            )
+            continue
         shown = shown_payload(event, e["payload"])
         if event == "claim_submitted":
             case["submitted_at"] = case["submitted_at"] or e["recorded_at"]
@@ -605,7 +616,7 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
             case["stopped_reason"] = standing["stopped_reason"]
         if case["decided_by"]:
             case["state"] = "decided"
-        elif case["evidence"] and case["route"] == "adjuster":
+        elif case["evidence"] and (case["route"] == "adjuster" or case["problem"]):
             case["state"] = "waiting for a person"
         elif case["evidence"]:
             # Triage finished but no decision was recorded: the workflow won't decide it again,

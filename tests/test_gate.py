@@ -282,3 +282,15 @@ def test_the_published_claims_baseline_and_drill_carry_their_run_requirements():
     assert {"claims_supervisor", "critic"} <= set(baseline["agents"])
     assert baseline["min"]["runs"] == 108
     assert by_name["Day-one drill, scripted"]["min"]["scenarios"] >= 18
+
+
+def test_a_gate_config_with_a_key_twice_is_refused(tmp_path):
+    """A second `min:` lower in a check would replace the first (review 67)."""
+    config = _setup(tmp_path, {"score": 1.0})
+    text = config.read_text()
+    assert "  required: true\n" in text
+    config.write_text(
+        text.replace("  required: true\n", "  required: true\n  required: false\n", 1)
+    )
+    with pytest.raises(yaml.YAMLError):
+        run_gate(config)

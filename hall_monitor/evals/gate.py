@@ -28,6 +28,7 @@ from pathlib import Path
 
 import yaml
 
+from hall_monitor import strict_yaml
 from hall_monitor.claims.data import load_ground_truth
 from hall_monitor.registry import load_approvals
 
@@ -162,7 +163,10 @@ def tie(data: dict, code: str | None) -> tuple[list[str], list[str]]:
         raw = _git_show(commit, "registry/approvals.yaml")
         if raw is None:
             return [f"its commit {commit[:7]} isn't in this repository's history"], []
-        then = (yaml.safe_load(raw) or {}).get("agents") or {}
+        try:
+            then = (strict_yaml.load(raw) or {}).get("agents") or {}
+        except yaml.YAMLError:
+            return [f"the approvals at its commit {commit[:7]} can't be read"], []
         for agent in agents:
             entry = then.get(agent.get("agent_id")) or {}
             prompt = agent.get("prompt_template_sha256")
@@ -328,7 +332,7 @@ def run_gate(
     config_path: Path = CONFIG, approvals: dict | None = None
 ) -> tuple[bool, list[CheckResult]]:
     """approvals defaults to registry/approvals.yaml."""
-    config = yaml.safe_load(config_path.read_text())
+    config = strict_yaml.load(config_path.read_text())  # a key twice is refused (review 67)
     approvals = load_approvals() if approvals is None else approvals
     results = [check(spec, approvals, config["stale_results"]) for spec in config["checks"]]
     return all(r.state != "fail" for r in results), results

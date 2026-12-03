@@ -473,7 +473,8 @@ controls:
       (hardening plan step 4). The signature is checked over the fields as sent, since the log
       shows it: a copied signature on other fields is refused (review 51).
       Paying less than was claimed is a partial denial: the amount refused is held to the
-      adjuster's denial authority, and the decision needs a reason (review 67).
+      adjuster's denial authority (when the total can't be traced, against the largest figure in
+      the documents, as a denial is), and the decision needs a reason (reviews 67 and 68).
     status: built
     code:
       - hall_monitor/claims/workflow.py::build_graph
@@ -1443,8 +1444,10 @@ controls:
       methods, a constant getattr of one, or request, stream or build_request with a method
       other than GET), mail calls, fastmcp's client and proxies anywhere but the gateway, dynamic imports, os functions
       that run another program, and sending packages in pyproject.toml.
-      The static check also fails on a model client (Anthropic, AsyncAnthropic, the Bedrock
-      and Vertex clients, anthropic.Client) built anywhere but egress.py (review 67).
+      The static check also fails on a model client (Anthropic, AsyncAnthropic, the Bedrock and
+      Vertex clients, anthropic.Client) built, or imported under any name and built, anywhere but
+      egress.py (reviews 67 and 68); it is a pattern list, so a client class assigned to another
+      name or reached with getattr is missed.
     status: built
     code:
       - hall_monitor/egress.py::EgressPolicy

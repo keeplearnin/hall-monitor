@@ -371,3 +371,29 @@ def test_the_demo_builds_whatever_the_shipped_mode(tmp_path, monkeypatch):
 
     monkeypatch.setattr(workflow_module, "approved_mode", lambda *a, **k: RolloutMode.SHADOW)
     demo.build(tmp_path / "demo")
+
+
+def test_unkeyed_rows_dont_count_towards_shadow_agreement(tmp_path):
+    """Pairs of pack and decision rows written into the log without the audit key mustn't
+    build the evidence a deployment needs to move to auto (review 67)."""
+    from hall_monitor.claims.shadow_report import agreement
+    from hall_monitor.governance.audit import AuditLog
+    from tests.test_workflow import _append_unkeyed
+
+    db = tmp_path / "checkpoints.sqlite"
+    log = AuditLog(tmp_path / "audit.sqlite")
+    log.append("seed", "claim_submitted", "pipeline", {})
+    log.close()
+    for i in range(3):
+        pack = {"rollout_mode": "shadow", "would_route": "auto", "evidence_sha256": "0" * 64}
+        _append_unkeyed(db, f"claim_f{i}", "evidence_pack", pack)
+        final = {
+            "decided_by": "adjuster:adj-201",
+            "next_step": "pay",
+            "payout_usd": 10.0,
+            "ai_next_step": "pay",
+            "ai_payout_usd": 10.0,
+        }
+        _append_unkeyed(db, f"claim_f{i}", "final_decision", final)
+    report = agreement(AuditLog(tmp_path / "audit.sqlite"))
+    assert report["shadow"]["triaged"] == 0 and report["shadow"]["decided"] == 0, report

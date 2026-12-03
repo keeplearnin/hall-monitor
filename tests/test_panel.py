@@ -905,3 +905,23 @@ def test_the_denial_bound_refusal_is_shown_not_withheld():
         views._template("the saved claim isn't the one submitted", views._REJECTION_RE)
         == "the saved claim isn't the one submitted"
     )
+
+
+def test_the_panel_doesnt_show_an_unkeyed_decision_as_decided(tmp_path):
+    """A final decision written into the log without the audit key (review 67): the claim
+    stays in the queue, with the problem named, as workflow.status sends it to a person."""
+    from tests.test_workflow import _append_unkeyed
+
+    src = _log_with(
+        tmp_path,
+        [
+            ("claim_b", "triage_result", "pipeline", {"route": "adjuster", "routing_reasons": []}),
+            ("claim_b", "evidence_pack", "pipeline", {"evidence_sha256": "1" * 64}),
+        ],
+    )
+    forged = {"decided_by": "adjuster:adj-201", "next_step": "deny", "payout_usd": 0}
+    _append_unkeyed(tmp_path / "checkpoints.sqlite", "claim_b", "final_decision", forged)
+    [case] = [c for c in views.cases(src) if c["claim_id"] == "claim_b"]
+    assert case["decided_by"] is None and case["state"] == "waiting for a person"
+    assert "audit key" in case["problem"]
+    assert [c["claim_id"] for c in views.review_queue(src)] == ["claim_b"]

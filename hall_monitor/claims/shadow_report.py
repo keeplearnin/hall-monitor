@@ -60,7 +60,9 @@ def agreement(audit: AuditLog) -> dict:
     finals: dict[str, dict] = {}
     for entry in audit.entries():
         payload = entry["payload"]
-        if not isinstance(payload, dict):
+        # Only entries written with the audit key count towards the evidence a move to auto
+        # rests on (review 67): a row written into the file without it is no shadow decision.
+        if not isinstance(payload, dict) or entry.get("keyed") is not True:
             continue
         if entry["event"] == "evidence_pack" and payload.get("rollout_mode") in MODES:
             triaged[entry["claim_id"]] = payload

@@ -513,8 +513,13 @@ class AuditLog:
 
     @_locked
     def entries(self, claim_id: str | None = None) -> list[dict]:
+        """Every entry, or a claim's, in order. Each carries `keyed`: whether it was written with
+        this log's key (or before the log was keyed), or None when no key is available here
+        to tell; readers that act on an entry count only keyed ones (review 67)."""
+        mac = "entry_mac" if self._has_mac_column() else "NULL"
         query = "SELECT seq, recorded_at, claim_id, event, actor, payload, prev_hash, entry_hash"
-        query += " FROM audit_log" + (" WHERE claim_id = ?" if claim_id else "") + " ORDER BY seq"
+        query += f", {mac} FROM audit_log" + (" WHERE claim_id = ?" if claim_id else "")
+        query += " ORDER BY seq"
         rows = self._db.execute(query, (claim_id,) if claim_id else ()).fetchall()
         keys = (
             "seq",
@@ -526,7 +531,14 @@ class AuditLog:
             "prev_hash",
             "entry_hash",
         )
-        return [dict(zip(keys, r, strict=True)) | {"payload": json.loads(r[5])} for r in rows]
+        return [
+            dict(zip(keys, r[:8], strict=True))
+            | {
+                "payload": json.loads(r[5]),
+                "keyed": None if self._key is None else self._authentic(r[0], r[7], r[8]),
+            }
+            for r in rows
+        ]
 
     @_locked
     def verify(self, expect: ChainHead | None = None) -> Verification:

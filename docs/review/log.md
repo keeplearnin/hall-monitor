@@ -2078,3 +2078,16 @@ Three governance reviewers read the repository in parallel at `fe221ec`: the cla
 | E5–E8. Stale numbers: 31 ADRs (38), a 17-scenario drill (18), "no live supervisor eval", $0.034 a claim, one model-check run, ADR 0042's four routing files | Low (docs) | Fixed |
 | E9. The routing code set leaves out agentic.py and pipeline.py | Low | Logged in HM-17's gaps; batch 2 adds them (it re-stales the baseline) |
 | A failed `git diff` read as "nothing changed" when resuming a baseline | Low | Fixed (`test_a_git_diff_that_fails_cant_resume`) |
+
+## Review 68 (review-batch1): the batch 1 fixes
+
+The governance reviewer read the batch 1 branch. No file in the gate's routing code set changed, so the published baseline stays current; every new refusal is caught where it's raised, and the quoted figures match the results.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The partial-payment bound counted nothing refused when the total can't be traced, so a senior adjuster could pay $1 on an $80,000 claim they may not deny | High | Fixed: the largest figure in the documents bounds the refusal, as it bounds a denial (`test_a_token_payment_on_an_untraced_claim_is_bounded_by_the_documents`) |
+| 2. The shadow agreement report counted pack and decision rows written without the audit key | Medium | Fixed: entries carry `keyed`, and only keyed ones count (`test_unkeyed_rows_dont_count_towards_shadow_agreement`) |
+| 3. The panel showed an unkeyed final decision as the claim's decision and dropped it from the queue | Medium | Fixed: it stays in the queue with the problem named (`test_the_panel_doesnt_show_an_unkeyed_decision_as_decided`) |
+| 4. The model-client check missed aliased imports and imports from anthropic's submodules | Medium | Fixed: any client class imported under any name from `anthropic` or a submodule. A client class assigned to another name, or reached with getattr, is still missed (HM-25's static check is a pattern list) |
+| 5. The gate's own config, and the approvals it reads at a commit, kept the last of two duplicate keys | Low | Fixed (`test_a_gate_config_with_a_key_twice_is_refused`) |
+| 6. A partial payment without a reason was refused as "overriding the AI or denying a claim" | Low | Fixed: its own message (`test_a_partial_payment_without_a_reason_is_named_as_one`) |

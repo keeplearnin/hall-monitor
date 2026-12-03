@@ -494,6 +494,9 @@ def test_the_claims_client_reaches_only_the_messages_endpoint(monkeypatch):
         "from anthropic import AnthropicBedrock\nAnthropicBedrock()\n",
         "import anthropic\nanthropic.Client()\n",
         "from anthropic import Client as C\nC()\n",
+        "from anthropic import Anthropic as A\nA()\n",
+        "from anthropic import AsyncAnthropic as AA\nAA()\n",
+        "from anthropic.lib.bedrock import AnthropicBedrock as B\nB()\n",
     ],
 )
 def test_the_static_check_catches_a_model_client_built_outside_egress(tmp_path, source):
