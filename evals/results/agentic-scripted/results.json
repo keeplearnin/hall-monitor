@@ -1,7 +1,7 @@
 {
   "meta": {
-    "run_at": "2026-12-03 15:29 UTC",
-    "git_commit": "235db57b2f13000c5dce9459c1a89d755026fd51",
+    "run_at": "2026-12-03 17:13 UTC",
+    "git_commit": "d37b87c0fdc5f0dcd163a83540453e94f9915eab",
     "git_dirty": false,
     "mode": "scripted-answer-key",
     "claims": 36,
@@ -33,11 +33,11 @@
       },
       {
         "agent_id": "coverage_check",
-        "agent_version": "0.9.0",
+        "agent_version": "0.10.0",
         "model": "claude-sonnet-5-5",
-        "manifest_digest": "a1e1e6ccc169151bf18753b0931fbbfb840b3c8c11cb1df494a8d3ed9986a2a8",
-        "prompt_version": "coverage-check-v5",
-        "prompt_template_sha256": "be22e413031195313f085404addf42bce94720987689c695e1542ee400e1ec1f"
+        "manifest_digest": "40153cb65205e7546b9d3c3a57a4f01305a17e3277a8bf0b908ed35a8744b6e2",
+        "prompt_version": "coverage-check-v6",
+        "prompt_template_sha256": "835e079e7356d587d0703082bf57bb9086fe891b4fd21521876d206495e98b6c"
       },
       {
         "agent_id": "critic",
