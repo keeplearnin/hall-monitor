@@ -48,17 +48,17 @@ agents:
       signature: LyBiKNcvwQRtY4ieDo94QadKGlkyigQlAIkun0sAkAo2bdxgOkJ+hj7shKFtiTRVNMgGJSujpn9nLpuVTB8aAw==
     version: 0.2.0
   coverage_check:
-    manifest_digest: a1e1e6ccc169151bf18753b0931fbbfb840b3c8c11cb1df494a8d3ed9986a2a8
-    prompt_sha256: be22e413031195313f085404addf42bce94720987689c695e1542ee400e1ec1f
-    prompt_version: coverage-check-v5
+    manifest_digest: 40153cb65205e7546b9d3c3a57a4f01305a17e3277a8bf0b908ed35a8744b6e2
+    prompt_sha256: 835e079e7356d587d0703082bf57bb9086fe891b4fd21521876d206495e98b6c
+    prompt_version: coverage-check-v6
     signatures:
     - at: '2026-12-03'
       by: own-301
-      signature: eVgQHnGk8/JM1h08Jy/S14e9ZHAdNxDuvSVZC0c/CuIH961AEMPMtGUUvDvGYxWa7fXwOJIkReB1hCLXxreeBg==
+      signature: H5vVYfB7P74S9ydkL/3iKvNO+N+wjOYbPwwkj6bF8ggEZlAMJzzCDFyxp2ONWo0zIqeCYVxmD49ba61DYIBEDQ==
     - at: '2026-12-03'
       by: risk-101
-      signature: MdfqbOrnZRA5oaMQKpmo1G2HbT14g59275x0+Z5Fav1MoyC4JCRhakQb29byfVwLN23LJFun/znhCv9Kx1fUCQ==
-    version: 0.9.0
+      signature: Rk/Al8Pz4g9G1uMVoqfX/wKMKrq5VQ8iCdk5mpmkRejP3VCvVtL4CHUGaFc79H8zaaEAOep+rIjBB1u7Yd95DA==
+    version: 0.10.0
   critic:
     manifest_digest: 47246efc15f1cfc30ed2888c7ea6b7850cf77b1bf4238fc47dae1d6ccc302cfa
     prompt_sha256: d2cec3e1ad206410ee6bc0279331ccb9c07537168f14f07a6c30faf4dc1c8446

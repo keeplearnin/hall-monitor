@@ -23,7 +23,7 @@ from hall_monitor.claims.models import (
 from hall_monitor.registry import Registry
 
 AGENT_ID = "coverage_check"
-PROMPT_VERSION = "coverage-check-v5"
+PROMPT_VERSION = "coverage-check-v6"
 
 SYSTEM_PROMPT = """\
 You are the coverage check step in a travel insurance claims process. You compare one claim \
@@ -44,12 +44,14 @@ per-item limit, daily limit and exclusion.
 - Where a clause depends on dates (waiting periods, pre-existing conditions, delays), work them \
 out from the policy record and the documents.
 - covered_amount is what the policy pays in USD. It is 0 if nothing is covered.
-- applicable_clauses lists only the clauses that decide the outcome or the amount, by number \
-exactly as written in the wording (e.g. "3.1", "5.1"): the cover clause that pays, and any \
-limit, deduction, exclusion, condition or deadline that changes what is paid or refuses it. \
-Leave out what you checked that made no difference: a limit the claim is under, a condition \
-that was met, an exclusion that doesn't apply, a deadline the claim kept, and a definition you \
-only used to read another clause.
+- applicable_clauses lists the clauses that decide the outcome or the amount, by number \
+exactly as written in the wording (e.g. "3.1", "5.1"): the cover clause that pays; any limit, \
+deductible or exclusion that changes what is paid or refuses it; a definition whose value you \
+applied (actual cash value and its depreciation); a condition or requirement the claim fails, \
+even if the amount doesn't change (a missing carrier report, a receipt claimed twice); and a \
+deadline the claim missed. Leave out what you checked and found made no difference: a limit \
+the claim is under, a condition that was met, an exclusion that doesn't apply, and a deadline \
+the claim kept.
 - reasoning is short and names the clauses and facts you relied on.
 
 <policy_wording>
