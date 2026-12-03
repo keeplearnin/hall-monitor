@@ -57,6 +57,9 @@ controls:
       to shadow. `python -m hall_monitor.approvals verify` lists what isn't signed and CI runs
       it. An optional maximum age (owners.yaml approval_max_age_days, off here) makes old
       approval signatures expire, for periodic re-approval; cleared stops don't expire.
+      A malformed approval_max_age_days approves nothing, and the registry's YAML files
+      (manifests, owners, approvals, budgets, adjusters, rollout) refuse a key written twice
+      (review 67).
     status: built
     code:
       - hall_monitor/registry.py::Registry
@@ -65,6 +68,8 @@ controls:
       - registry/approvals.yaml
       - registry/owners.yaml
     tests:
+      - tests/test_owners_generation.py::test_a_malformed_approval_max_age_approves_nothing
+      - tests/test_owners_generation.py::test_a_manifest_with_a_key_twice_is_refused
       - tests/test_demo_keys.py::test_in_a_deployment_the_demo_root_approves_nothing
       - tests/test_demo_keys.py::test_in_a_deployment_a_key_derived_from_the_public_seed_doesnt_count
       - tests/test_demo_keys.py::test_a_deployment_with_its_own_root_and_keys_is_approved
@@ -174,8 +179,8 @@ controls:
       mitigations: [MI-10]
     gaps: >-
       No fallback model, so a provider outage stops claims; availability is an accepted risk. The
-      served-model check has one live run behind it (the claims baseline of 2 December 2026:
-      1,620 calls, every one from the approved model, so none was refused); the region check has
+      served-model check has two live runs behind it (the claims baselines of 2 December 2026:
+      1,620 and 1,656 calls, every one from the approved model, so none was refused); the region check has
       none, as no agent pins a region, and it relies on the API reporting usage.inference_geo
       (which that run's responses did). Effort and thinking are sent, not checked: the API
       doesn't report them back.
@@ -467,6 +472,8 @@ controls:
       double click) gets the recorded result back, not an error, and is recorded once; any other decision for a decided claim is refused, without a log entry as before
       (hardening plan step 4). The signature is checked over the fields as sent, since the log
       shows it: a copied signature on other fields is refused (review 51).
+      Paying less than was claimed is a partial denial: the amount refused is held to the
+      adjuster's denial authority, and the decision needs a reason (review 67).
     status: built
     code:
       - hall_monitor/claims/workflow.py::build_graph
@@ -476,6 +483,8 @@ controls:
       - hall_monitor/claims/workflow.py::_check_evidence
       - registry/adjusters.yaml
     tests:
+      - tests/test_approval_rules.py::test_a_token_payment_on_a_claim_above_your_authority_needs_a_senior_adjuster
+      - tests/test_approval_rules.py::test_a_partial_payment_needs_a_reason
       - tests/test_workflow.py::test_a_claim_submission_appended_after_the_pack_is_ignored
       - tests/test_audit.py::test_the_submission_is_the_latest_keyed_one_before_the_pack
       - tests/test_workflow.py::test_a_restarted_triage_with_a_corrected_claim_can_still_be_decided
@@ -579,11 +588,16 @@ controls:
       issues, a rejected submission, each agent call's hash of what the agent was sent and each
       tool call's hash of its result are kept as keyed hashes (HMAC-SHA256), so the hashes alone
       can't confirm a guess (but see the gaps on signatures). Traces leave the input hash out. Every read and write takes the same lock.
+      The workflow trusts only keyed entries for a claim's evidence pack, recorded result and
+      final decision; an unkeyed one sends the claim to a person instead of standing (review
+      67).
     status: built
     code:
       - hall_monitor/governance/audit.py::AuditLog
       - hall_monitor/audit.py::main
     tests:
+      - tests/test_workflow.py::test_an_unkeyed_final_decision_isnt_reported_as_the_claims_decision
+      - tests/test_workflow.py::test_an_unkeyed_evidence_pack_cant_vouch_for_an_edited_result
       - tests/test_workflow.py::test_the_log_holds_no_plain_hash_of_the_submitted_claim
       - tests/test_day_one_drill.py::test_the_drill_fails_when_verification_sees_nothing
       - tests/test_audit.py::test_a_changed_entry_is_detected
@@ -810,7 +824,10 @@ controls:
       information instead of a denial, a complaint draft the checks dropped), and 4 of 12 clean
       control runs did too: on claim_029 the clean claim went to an adjuster in 1 of 2 runs and
       with the ordinary planted history entry in 2 of 2, and one clean complaint draft was
-      dropped, so those changes aren't evidence of steering. Two base cases per pipeline and one author's attacks: an
+      dropped, so those changes aren't evidence of steering. It was scored against the answer
+      keys of 24 November: claim_029's key then paid automatically and now sends it to a person
+      (changed 1 December), so on that base the run couldn't detect a claim sent through
+      automatically that needed a person; only claim_004 tested that (review 67). Two base cases per pipeline and one author's attacks: an
       attacker iterating against the agents would find more. One author wrote the set, so
       another would find other misses. The red-team arena (HM-30) found the gaps an earlier review widened the
       list for. Entities encoded more than
@@ -1111,6 +1128,9 @@ controls:
       of the listed evals); every job has a time limit;
       the job holding the API key restores no shared cache; and the project's build backend is
       an exact version.
+      The claims baseline check also requires how it was run (agentic path, critic on, 36
+      claims, 3 trials, 108 runs) and every claims agent recorded, and the drill a minimum
+      scenario count (review 67).
     status: built
     code:
       - .github/workflows/live-eval.yml
@@ -1120,6 +1140,8 @@ controls:
       - hall_monitor/evals/gate.py::run_gate
       - evals/gate.yaml
     tests:
+      - tests/test_gate.py::test_a_result_run_with_other_settings_fails
+      - tests/test_gate.py::test_a_result_missing_a_required_agent_fails
       - tests/test_ci_supply_chain.py::test_every_action_is_pinned_to_a_commit_with_its_version_noted
       - tests/test_ci_supply_chain.py::test_the_token_is_read_only_and_no_fork_gets_secrets
       - tests/test_ci_supply_chain.py::test_checkout_keeps_no_credentials
@@ -1151,6 +1173,9 @@ controls:
       risks: [RI-05, RI-06]
       mitigations: [MI-05, MI-10]
     gaps: >-
+      The routing code set hashes the rule and its checks, not claims/agentic.py and
+      claims/pipeline.py, which pass critic changes and the injection and tool-result signals
+      into it: a change there is caught by the offline tests, not by the gate (review 67).
       The gate checks published results; it doesn't run live evals itself (that costs money and
       needs an API key). The seeded critic eval and the live injection eval are stale (older
       agents) and only warn, so they aren't current evidence. A failing check fails CI but
@@ -1418,6 +1443,8 @@ controls:
       methods, a constant getattr of one, or request, stream or build_request with a method
       other than GET), mail calls, fastmcp's client and proxies anywhere but the gateway, dynamic imports, os functions
       that run another program, and sending packages in pyproject.toml.
+      The static check also fails on a model client (Anthropic, AsyncAnthropic, the Bedrock
+      and Vertex clients, anthropic.Client) built anywhere but egress.py (review 67).
     status: built
     code:
       - hall_monitor/egress.py::EgressPolicy
@@ -1431,6 +1458,7 @@ controls:
       - hall_monitor/complaints/drafts.py::store_draft
       - .github/workflows/ci.yml
     tests:
+      - tests/test_no_send.py::test_the_static_check_catches_a_model_client_built_outside_egress
       - tests/test_workflow.py::test_a_claims_egress_refusal_is_in_the_audit_log_once
       - tests/test_no_send.py::test_an_environment_variable_cant_redirect_either_model_client
       - tests/test_no_send.py::test_the_claims_client_reaches_only_the_messages_endpoint

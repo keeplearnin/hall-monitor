@@ -31,9 +31,11 @@ empty promise.
   digests and prompt hashes the result records to be the ones approved there. A mismatch is a
   failure: the result says something about itself that its own commit contradicts. A commit the
   history doesn't have is a failure too. CI fetches the full history.
-- **Routing is code that can go stale.** A check marked `code: routing` hashes
-  `claims/routing.py`, `claims/amounts.py`, `names.py` (the claimant-name match) and
-  `claims/models.py` (the helpers routing reads) at the result's commit and now; if they differ,
+- **Routing is code that can go stale.** A check marked `code: routing` hashes the files in
+  `gate.CODE["routing"]`: `claims/routing.py`, `claims/amounts.py`, `names.py` (the
+  claimant-name match) and `claims/models.py` (the helpers routing reads), and since
+  [ADR 0045](0045-limits-and-fraud-signals-in-code.md) `claims/documents.py`,
+  `claims/benefits.py` and `claims/fraud_signals.py`, at the result's commit and now; if they differ,
   the result is stale, as it is when an agent changes. The claims baseline, the live injection
   eval, the adversarial and fairness evals, and the scripted agentic and day-one results are
   marked.

@@ -81,6 +81,24 @@ def _git_show(commit: str, path: str) -> bytes | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def changed_since(commit: str, paths: tuple[str, ...]) -> list[str] | None:
+    """Files under paths that differ between a commit and the working tree, or None if git
+    can't say (a failed diff prints nothing, which mustn't read as "unchanged")."""
+    try:
+        done = subprocess.run(
+            ["git", "diff", "--name-only", commit, "--", *paths],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [p for p in done.stdout.splitlines() if p]
+
+
 def _absent_at(commit: str, path: str) -> bool:
     """The commit exists and the file isn't in it (added since), as git says it."""
     try:

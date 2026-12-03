@@ -147,20 +147,10 @@ _HARNESS = "hall_monitor/claims/evals/baseline.py"
 def _changed_since(commit: str) -> list[str] | None:
     """Files under _RESUME_PATHS changed between the commit and the working tree (the harness
     aside), or None if git can't say."""
-    import subprocess
+    from hall_monitor.evals.gate import changed_since
 
-    try:
-        done = subprocess.run(
-            ["git", "diff", "--name-only", commit, "--", *_RESUME_PATHS],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if done.returncode != 0:  # a failed diff says nothing, not "nothing changed" (review 67)
-        return None
-    return [p for p in done.stdout.splitlines() if p and p != _HARNESS]
+    changed = changed_since(commit, _RESUME_PATHS)  # None: git can't say (review 67)
+    return None if changed is None else [p for p in changed if p != _HARNESS]
 
 
 def why_not_resumable(previous: dict, settings: dict) -> str | None:
