@@ -88,6 +88,7 @@ from hall_monitor.claims.pipeline import (
 from hall_monitor.claims.routing import (
     STEPS_MISSING,
     route_claim,
+    schedule_ceiling,
     tool_result_reason,
     tool_result_signals,
 )
@@ -532,10 +533,20 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
         reasons.append(f"supervisor handed the claim to a person ({decision.reason.value})")
     held = tool_result_signals(run.tool_calls)
     if missing:
-        reasons.append(f"{STEPS_MISSING}: " + ", ".join(missing))
+        # Code's findings, not the supervisor's hand-off, which is the AI's call (review 67);
+        # built here rather than matched on the reasons' wording (review 70).
+        facts = [f"{STEPS_MISSING}: " + ", ".join(missing)]
         if held:
-            reasons.append(tool_result_reason(held))
-        routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons)
+            facts.append(tool_result_reason(held))
+        reasons.extend(facts)
+        routing = RoutingDecision(
+            route=Route.ADJUSTER,
+            reasons=reasons,
+            code_findings=facts,
+            payable_ceiling_usd=schedule_ceiling(
+                run.extraction, state.policy, documents_text(ctx.claim)
+            ),
+        )
     else:
         routing = route_claim(
             run.extraction,
@@ -550,6 +561,8 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             claim_text=source_text(ctx.claim),
             documents_text=documents_text(ctx.claim),
             submitted_on=utc_date(ctx.claim.submitted_at),
+            # Code's fraud signals read the claim as sent (review 67, review 69).
+            sent_documents_text=documents_text(run.sent or ctx.claim),
         )
         if reasons:
             routing = routing.model_copy(

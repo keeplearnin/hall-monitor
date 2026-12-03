@@ -1,0 +1,11 @@
+{
+  "run": "live-baseline",
+  "git_commit": "e5d8a827d837d0e9e394c314148e8c2b0151224c",
+  "routed_to_adjuster": 90,
+  "overrides": 0,
+  "no_ai_recommendation": 1,
+  "human_override_rate": 0.0,
+  "routed_automatically": 18,
+  "unreviewed_ai_errors": 0,
+  "override_examples": []
+}

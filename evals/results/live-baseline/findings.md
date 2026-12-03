@@ -1,5 +1,8 @@
 # Findings: live baseline on the routing rule with the schedule of benefits in code
 
+*Stale since review 67 batch 2, which changed the routing code, the critic and the coverage
+agent; the eval gate says so. It is the latest run that passed the gate.*
+
 Written by hand after one run of the current agents on the routing rule of
 [ADR 0045](../../../docs/adr/0045-limits-and-fraud-signals-in-code.md): the payout held to the
 schedule of benefits in code, three fraud signals code finds itself, and the document checks in

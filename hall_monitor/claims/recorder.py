@@ -95,6 +95,13 @@ class TriageRecorder(EventRecorder):
             "result_sha256": sha256(result.model_dump_json()),
             "route": result.routing.route.value,
             "routing_reasons": result.routing.reasons,
+            # What code's own checks found: a blind case shows these (review 67). Only when
+            # there are some, so other entries keep their shape.
+            **(
+                {"code_findings": result.routing.code_findings}
+                if result.routing.code_findings
+                else {}
+            ),
             "recommended_next_step": result.recommendation.next_step.value,
             "covered_amount": result.coverage.covered_amount if result.coverage else None,
             "stopped_reason": result.stopped_reason,

@@ -49,18 +49,21 @@ LIMITS = {
     "coverage_check": (
         "Works out what the policy pays, reading the policy record through policy_lookup.",
         "A denial, a payout above 2,500 USD, above the amount claimed or above the schedule of "
-        "benefits' ceiling (computed in code) always goes to an adjuster (HM-04); the decision "
-        "label comes from the amount, in code. Judgement within the ceiling (the 72-hour rule, "
+        "benefits' ceiling (computed in code) always goes to an adjuster (HM-04), and paying "
+        "above the ceiling needs a senior adjuster and a reason (HM-05); the decision label "
+        "comes from the amount, in code. Judgement within the ceiling (the 72-hour rule, "
         "depreciation, exclusions) is a known limit.",
     ),
     "risk_fraud": (
         "Flags fraud signals and a risk level, reading claims history through its tool.",
         "Any flag or risk above low goes to an adjuster (HM-04). Code finds three signals itself "
-        "(a policy bought just before the incident, a late claim, a receipt written twice); "
-        "a missed signal outside those is a known limit code can't see.",
+        "(a policy bought just before the incident, a late claim, a receipt written twice) and "
+        "a claim refiling an earlier claim's documents; a missed signal outside those is a known "
+        "limit code can't see.",
     ),
     "critic": (
-        "Reviews intake, coverage and risk and sends work back, up to twice.",
+        "Reviews intake, coverage and risk and sends work back, up to twice, reading the policy "
+        "record and claims history through its tools.",
         "A critic-driven change to a decision field, or disagreement left unresolved, sends the "
         "claim to an adjuster (HM-07).",
     ),

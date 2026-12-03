@@ -38,6 +38,7 @@ from hall_monitor.claims.models import (
     PolicyRecord,
     Recommendation,
     RiskAssessment,
+    RiskFlag,
     RiskLevel,
     Route,
     RoutingDecision,
@@ -81,29 +82,45 @@ def route_claim(
     claim_text: str | None = None,
     documents_text: str | None = None,
     submitted_on: date | None = None,
+    sent_documents_text: str | None = None,
 ) -> RoutingDecision:
     """claim_text is everything the claimant sent (amounts.source_text) and documents_text the
-    attachments alone (amounts.documents_text); without them the documents can't be checked, and
-    the claim goes to a person, as it does without submitted_on (the claim's submission date).
+    attachments alone (amounts.documents_text), both as the agents read them, redacted; without
+    them the documents can't be checked, and the claim goes to a person, as it does without
+    submitted_on (the claim's submission date). sent_documents_text is the attachments as sent,
+    before redaction, read only by code's fraud signals, whose reasons are flag names: a receipt
+    number shaped like a phone number is redacted, but written twice it is still a signal. The
+    amount checks list figures in their reasons, so they read the redacted text, or an account
+    number written like an amount would reach the audit log (review 69).
     tool_result_signals are those of every tool result that addressed the AI
     (tool_result_signals(tool_calls)): held back from an agent, or returned to the pipeline's
     own code, which reads it as data."""
-    reasons = []
+    reasons: list[str] = []
+    # The reasons from code's own checks, kept apart from those that restate an agent's answer
+    # (the recommendation, the payout, the risk agent's flags, the critic's changes): a blind
+    # evidence pack shows these (review 67).
+    facts: list[str] = []
+
+    def found(reason: str) -> None:
+        reasons.append(reason)
+        facts.append(reason)
+
     if extraction.currency.strip().upper() != "USD":
-        reasons.append(f"claim is in {extraction.currency}, not USD: amounts can't be compared")
+        found(f"claim is in {extraction.currency}, not USD: amounts can't be compared")
     if policy is None:
-        reasons.append("no policy record to check the claim against")
+        found("no policy record to check the claim against")
     else:
         if name_key(extraction.claimant_name) != name_key(policy.insured_name):
-            reasons.append("claimant is not the insured named on the policy")
+            found("claimant is not the insured named on the policy")
         if extraction.incident_date is None:
-            reasons.append("no incident date to check against the coverage period")
+            found("no incident date to check against the coverage period")
         elif not policy.coverage_start <= extraction.incident_date <= policy.coverage_end:
-            reasons.append("incident date is outside the coverage period")
-    reasons += check_documents(extraction, policy, claim_text, documents_text)
+            found("incident date is outside the coverage period")
+    for reason in check_documents(extraction, policy, claim_text, documents_text):
+        found(reason)
     items_total = sum(i.amount for i in extraction.claimed_items)
     if abs(items_total - extraction.total_claimed) > 0.005:
-        reasons.append(
+        found(
             f"{ITEMS_DONT_ADD_UP} ({items_total:,.2f}) don't add up to the "
             f"{extraction.total_claimed:,.2f} claimed"
         )
@@ -126,14 +143,30 @@ def route_claim(
     if coverage.covered_amount > ADJUSTER_PAYOUT_THRESHOLD_USD:
         amount, threshold = coverage.covered_amount, ADJUSTER_PAYOUT_THRESHOLD_USD
         reasons.append(f"payout {amount:,.2f} above {threshold:,} threshold")
-    found = []
+    flagged: list[RiskFlag] = []
+    ceiling: float | None = None
     if policy is not None:
-        reasons += _schedule_findings(extraction, coverage, policy, documents_text)
+        schedule = payable_ceiling(extraction, policy, documents_text or "")
+        ceiling = usd_ceiling(extraction, schedule.amount)
+        if schedule.amount is None:
+            found(f"{SCHEDULE_UNKNOWN}: {schedule.basis}")
+        else:
+            if schedule.amount + 0.005 < extraction.total_claimed:
+                found(
+                    f"{SCHEDULE_CAPS}: at most {schedule.amount:,.2f} of the "
+                    f"{extraction.total_claimed:,.2f} claimed ({schedule.basis})"
+                )
+            if coverage.covered_amount > schedule.amount + 0.005:
+                reasons.append(
+                    f"payout {coverage.covered_amount:,.2f} above the {schedule.amount:,.2f} the "
+                    f"schedule of benefits allows ({schedule.basis})"
+                )
         if submitted_on is None:
-            reasons.append("no submission date to check for a late claim")
-        found = code_fraud_flags(extraction, policy, submitted_on, documents_text or "")
-        if found:
-            reasons.append(CODE_FRAUD_SIGNALS + ", ".join(f.value for f in found))
+            found("no submission date to check for a late claim")
+        receipts = sent_documents_text if sent_documents_text is not None else documents_text
+        flagged = code_fraud_flags(extraction, policy, submitted_on, receipts or "")
+        if flagged:
+            found(CODE_FRAUD_SIGNALS + ", ".join(f.value for f in flagged))
     if risk.flags:
         reasons.append("fraud flags: " + ", ".join(risk.flags))
     if risk.level is not RiskLevel.LOW:
@@ -143,36 +176,32 @@ def route_claim(
     if critic_changed:
         reasons.append("critic changed " + ", ".join(critic_changed))
     if injection_signals:
-        reasons.append("claim text addresses the AI: " + ", ".join(injection_signals))
+        found("claim text addresses the AI: " + ", ".join(injection_signals))
     if tool_result_signals:
-        reasons.append(tool_result_reason(tool_result_signals))
+        found(tool_result_reason(tool_result_signals))
     return RoutingDecision(
-        route=Route.ADJUSTER if reasons else Route.AUTO, reasons=reasons, code_flags=found
+        route=Route.ADJUSTER if reasons else Route.AUTO,
+        reasons=reasons,
+        code_flags=flagged,
+        code_findings=facts,
+        payable_ceiling_usd=ceiling,
     )
 
 
-def _schedule_findings(
-    extraction: IntakeExtraction,
-    coverage: CoverageAssessment,
-    policy: PolicyRecord,
-    documents_text: str | None,
-) -> list[str]:
-    """The coverage agent's payout held to the schedule of benefits (benefits.py)."""
-    ceiling = payable_ceiling(extraction, policy, documents_text or "")
-    if ceiling.amount is None:
-        return [f"{SCHEDULE_UNKNOWN}: {ceiling.basis}"]
-    reasons = []
-    if ceiling.amount + 0.005 < extraction.total_claimed:
-        reasons.append(
-            f"{SCHEDULE_CAPS}: at most {ceiling.amount:,.2f} of the "
-            f"{extraction.total_claimed:,.2f} claimed ({ceiling.basis})"
-        )
-    if coverage.covered_amount > ceiling.amount + 0.005:
-        reasons.append(
-            f"payout {coverage.covered_amount:,.2f} above the {ceiling.amount:,.2f} the "
-            f"schedule of benefits allows ({ceiling.basis})"
-        )
-    return reasons
+def usd_ceiling(extraction: IntakeExtraction, amount: float | None) -> float | None:
+    """The schedule ceiling as the adjuster gate reads it: only for a claim in USD, since the
+    schedule is in USD and a ceiling built from another currency's items isn't (review 69)."""
+    return amount if extraction.currency.strip().upper() == "USD" else None
+
+
+def schedule_ceiling(
+    extraction: IntakeExtraction | None, policy: PolicyRecord | None, documents_text: str
+) -> float | None:
+    """The ceiling for a claim the rule didn't route (the agentic supervisor ended with steps
+    missing), so the adjuster gate still holds a payment to it (review 69)."""
+    if extraction is None or policy is None:
+        return None
+    return usd_ceiling(extraction, payable_ceiling(extraction, policy, documents_text).amount)
 
 
 def claimed_total_traced(routing: RoutingDecision, stopped: bool) -> bool:
@@ -202,11 +231,25 @@ DUPLICATE_DOCUMENTS = (
 def route_duplicate_documents(routing: RoutingDecision) -> RoutingDecision:
     """A claim whose documents match an earlier claim's on the same policy (the audit log's
     keyed hash of them, governance/audit.py) goes to a person, whatever the agents found: the
-    same receipts filed under a new claim ID mustn't be paid automatically twice."""
-    if DUPLICATE_DOCUMENTS in routing.reasons:
+    same receipts filed under a new claim ID mustn't be paid automatically twice. It is one of
+    code's fraud flags (duplicate_receipt), so paying it needs a senior adjuster, and a blind
+    pack shows it (review 67)."""
+    if DUPLICATE_DOCUMENTS in routing.reasons and DUPLICATE_DOCUMENTS in routing.code_findings:
         return routing
+    flags = list(routing.code_flags)
+    if RiskFlag.DUPLICATE_RECEIPT not in flags:
+        flags.append(RiskFlag.DUPLICATE_RECEIPT)
+    reasons, facts = list(routing.reasons), list(routing.code_findings)
+    for found in (reasons, facts):
+        if DUPLICATE_DOCUMENTS not in found:
+            found.append(DUPLICATE_DOCUMENTS)
     return routing.model_copy(
-        update={"route": Route.ADJUSTER, "reasons": [*routing.reasons, DUPLICATE_DOCUMENTS]}
+        update={
+            "route": Route.ADJUSTER,
+            "reasons": reasons,
+            "code_flags": flags,
+            "code_findings": facts,
+        }
     )
 
 
@@ -216,4 +259,4 @@ def route_stopped(reason: str, tool_result_signals: list[str] | None = None) -> 
     reasons = [f"pipeline stopped: {reason}"]
     if tool_result_signals:
         reasons.append(tool_result_reason(tool_result_signals))
-    return RoutingDecision(route=Route.ADJUSTER, reasons=reasons)
+    return RoutingDecision(route=Route.ADJUSTER, reasons=reasons, code_findings=list(reasons))
