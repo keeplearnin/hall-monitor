@@ -2019,3 +2019,38 @@ Also logged here: after #109 merged, CI found that the append-only stops step fe
 | 6. Verify printed success, then crashed when the mark couldn't be written | Low | Fixed: it reports "not recorded" and exits non-zero (`test_verify_reports_an_unwritable_mark`) |
 | 7. A missing generation was reported as "None is older than 0" | Low | Fixed: "no whole-number generation" |
 | 8. A deployment could pin a floor of 0 | Low | Fixed: deployment mode requires 1 or more (`test_a_deployment_floor_of_zero_approves_nothing`) |
+
+## Review 65 (routing-in-code): the payable ceiling and fraud signals in code
+
+The governance reviewer read the branch for architect review tier 2 (ADR 0045). It compared main's routing rule with the branch's on 2,208 variants (46 cases × 8 extraction mutations × policy present or absent × text present or absent): the same reasons every time, only their order differs, and nothing reads reasons by position. It found the ceiling sound against the wording and the gate's absent-file change unable to turn a real failure into staleness.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The senior-adjuster rule read only the risk agent's flags; code's fraud signals were reason text only, so a junior adjuster could pay a claim code flagged | High | Fixed: code's flags are codes on the routing decision (`code_flags`), and the senior rule reads them (`test_paying_a_claim_code_flagged_for_fraud_needs_a_senior_adjuster`) |
+| 2. Both date signals read the intake's incident date, which need only appear somewhere in the documents; an intake picking the departure date defeats them | Medium (docs) | Logged: ADR 0045, HM-04's gaps, the module and the claims page state the dependency (as the coverage-period check already had it) |
+| 3. The duplicate signal needed a receipt number; an unnumbered invoice attached twice went through | Medium | Fixed: the same two document lines with money on them, twice, count too (`test_an_identical_unnumbered_invoice_filed_twice_goes_to_a_person`) |
+| 4. The golden file ran only on correct extractions, so loosening a check didn't change it | Medium | Fixed: it pins findings on each claim with a wrong extraction too, 293 cases (`test_disabling_a_check_changes_the_pinned_findings`); the writer accepts new cases and refuses changed ones under the same version |
+| 5. The day-one drill and the scripted agentic comparison were stale on the routing change | Medium | Fixed: both re-scored offline on the branch |
+| 6. The README called the work done and the baseline re-scored before either was true | Low | Fixed: true once the live baseline below was re-run and this entry written |
+| 7. The submission date is UTC and the incident date local, so a claim east of UTC on local day 91 could read as day 90 | Low | Fixed: day 90 counts as late (`test_a_claim_sent_on_day_90_by_the_utc_clock_counts_as_late`) |
+| 8. The receipt-number pattern missed common forms and caught words | Low | Fixed: "Invoice:", "ref", "Rcpt #" read; the number must hold a digit; hyphens ignored (`test_receipt_numbers_are_read_in_common_forms`) |
+| 9. The ceiling is per claim; the schedule is per person per trip | Low (docs) | Logged: "on this claim alone" in the module, ADR 0045 and HM-04's gaps |
+
+Not reported as a finding: `docs/business-summary.md` didn't list the new routing triggers; it does now.
+
+After the review, the live baseline was re-scored on the branch: the first sitting's last three runs were refused by the daily claims cap, so `--resume` (added for this, with its own tests: `tests/test_baseline_resume.py`) ran them on the same routing code and agents. 107 of 108 routes right, none unsafe, $3.88 ([findings](../../evals/results/live-baseline/findings.md)). The resume option was added after this review; Review 66 covers it.
+
+## Review 66 (routing-in-code): the baseline's --resume and the re-scored result's docs
+
+The governance reviewer read `--resume` and the docs publishing the re-scored baseline. Every number in them matched `results.json`, the transcripts, `override.json` and the spend ledger; the merged summary reproduces exactly from the scores. The published result wasn't affected by any finding: between the two sittings only the harness changed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. Resume checked only the routing files, so sittings scored by other scoring code, pipeline code or answer keys could merge | Medium | Fixed: it refuses on any change under `hall_monitor/`, `data/` or `registry/` since the earlier sitting (the harness aside), and on another claim set (`test_a_run_scored_on_other_scoring_code_or_answer_keys_cant_resume`, `test_a_run_on_another_claim_set_cant_resume`) |
+| 2. Resume kept runs that weren't jobs, duplicates and finished runs with no result | Medium | Fixed: refused (`test_resume_refuses_duplicates_unknown_claims_and_resultless_runs`) |
+| 3. Resume read the gitignored transcripts without checking the hash `results.json` records, then overwrote them | Medium | Fixed: a mismatch refuses, and the earlier file is kept as `transcripts.<hash>.json` (`test_resume_refuses_transcripts_that_dont_match_the_published_hash`) |
+| 4. The kept earlier result claimed transcripts that the next run had overwritten | Medium | Fixed: its `results.json` and findings say they weren't kept |
+| 5. The earlier sitting's commit wasn't required to be on this branch | Low | Fixed (`test_a_run_from_a_commit_off_this_branch_cant_resume`) |
+| 6. No end-to-end test of `--resume` | Low | Fixed (`test_resume_merges_kept_and_rerun_runs_into_one_summary`) |
+| 7. The findings' timeline was wrong (two runs "a day apart", sittings "an hour apart", "unchanged since the morning's run"), and the runbook said resume "the next day" | Low | Fixed |
+| 8. The previous run's risk-level accuracy was blank | Low | Fixed: 100.0% |

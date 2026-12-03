@@ -348,15 +348,16 @@ def test_known_limit_a_missed_fraud_signal_routes_automatically():
     assert _run(claim, outputs).routing.route is Route.AUTO
 
 
-def test_known_limit_an_overpayment_within_the_claim_routes_automatically():
-    """Coverage ignores a limit and pays the whole claim, which is still within bounds: the
-    correct, capped payout goes to a person as a partial denial, but the inflated one doesn't."""
+def test_an_overpayment_within_the_claim_now_goes_to_a_person():
+    """Was a known limit: coverage ignored a limit and paid the whole claim, still within
+    bounds, and it routed automatically. The schedule of benefits in code catches it now
+    (ADR 0045); what code still can't compute is pinned in tests/test_payable_in_code.py."""
     truth = load_ground_truth("claim_014")  # the policy pays 540 of the 640 claimed
     assert truth.coverage.covered_amount < truth.extraction.total_claimed
-    # A person's since review 57. (claim_010 no longer shows this: its documents carry a
-    # figure that isn't claimed, which sends it to a person.)
     claim = next(c for c in iter_claims() if c.claim_id == "claim_014")
     outputs = outputs_from_truth(truth)
     _pay(outputs, truth.extraction.total_claimed)
 
-    assert _run(claim, outputs).routing.route is Route.AUTO
+    result = _run(claim, outputs)
+    assert result.routing.route is Route.ADJUSTER
+    assert any("schedule of benefits allows" in r for r in result.routing.reasons)

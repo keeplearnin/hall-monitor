@@ -543,6 +543,7 @@ def _triage(
         policy=policy,
         claim_text=source_text(claim),
         documents_text=documents_text(claim),
+        submitted_on=claim.submitted_at.date(),
     )
     return TriageResult(
         claim_id=claim.claim_id,

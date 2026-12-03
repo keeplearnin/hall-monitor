@@ -309,7 +309,11 @@ def validate_decision(
             raise DecisionRejected(
                 "paying a claim the AI never assessed for fraud needs a senior adjuster"
             )
-        if result.risk and (result.risk.flags or result.risk.level is not RiskLevel.LOW):
+        agent_flagged = result.risk and (
+            result.risk.flags or result.risk.level is not RiskLevel.LOW
+        )
+        # Code's own fraud signals count like the agent's (ADR 0045, review 65).
+        if agent_flagged or result.routing.code_flags:
             if not senior:
                 raise DecisionRejected(
                     "paying a claim with a fraud flag or above-low risk needs a senior adjuster"

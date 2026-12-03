@@ -37,9 +37,13 @@ CONFIG = ROOT / "evals" / "gate.yaml"
 # Code whose change makes a result stale, as an agent's does. "routing": the rule that decides
 # who decides a claim, and the amount trace it reads.
 CODE = {
-    # routing.py also reads the claimant-name match and the claim models' helpers (review 62).
+    # routing.py also reads the claimant-name match and the claim models' helpers (review 62),
+    # and the document checker, the schedule of benefits and code's fraud signals (ADR 0045).
     "routing": (
         "hall_monitor/claims/routing.py",
+        "hall_monitor/claims/documents.py",
+        "hall_monitor/claims/benefits.py",
+        "hall_monitor/claims/fraud_signals.py",
         "hall_monitor/claims/amounts.py",
         "hall_monitor/names.py",
         "hall_monitor/claims/models.py",
@@ -77,8 +81,34 @@ def _git_show(commit: str, path: str) -> bytes | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def _absent_at(commit: str, path: str) -> bool:
+    """The commit exists and the file isn't in it (added since), as git says it."""
+    try:
+        commit_known = subprocess.run(
+            ["git", "cat-file", "-e", f"{commit}^{{commit}}"],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=30,
+        )
+        tree = subprocess.run(
+            ["git", "ls-tree", "--name-only", commit, "--", path],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return commit_known.returncode == 0 and tree.returncode == 0 and not tree.stdout.strip()
+
+
+# Stands for a file a commit doesn't have, so a file added since changes the digest (the
+# result is stale) rather than making the commit look unknown (ADR 0045).
+_ABSENT = b"\0absent\0"
+
+
 def code_digest(paths: tuple[str, ...], commit: str | None = None) -> str | None:
-    """SHA-256 over the files, as they are now or at a commit; None if one can't be read."""
+    """SHA-256 over the files, as they are now or at a commit; None if one can't be read (or
+    the commit is unknown). A file the commit doesn't have counts as absent."""
     digest = hashlib.sha256()
     for path in paths:
         if commit is None:
@@ -89,7 +119,9 @@ def code_digest(paths: tuple[str, ...], commit: str | None = None) -> str | None
         else:
             raw = _git_show(commit, path)
             if raw is None:
-                return None
+                if not _absent_at(commit, path):
+                    return None
+                raw = _ABSENT
         digest.update(path.encode() + b"\0" + raw + b"\0")
     return digest.hexdigest()
 

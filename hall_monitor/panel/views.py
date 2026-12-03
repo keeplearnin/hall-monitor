@@ -253,6 +253,12 @@ _STOPS = (
 )
 _COST_UNKNOWN = r"(?:; cost unknown: no price for model '[\w.-]+' in PRICES_PER_MTOK)?"
 _STOP = rf"(?:{'|'.join(_STOPS)}){_COST_UNKNOWN}"
+# How the schedule of benefits capped a claim (claims/benefits.py).
+_BASIS = (
+    rf"(?:the trip cancellation limit|less the {_N} deductible|the emergency medical limit"
+    rf"|each item at most {_N}|the baggage loss limit|\d+ day\(s\) of delay at {_N}"
+    rf"|a delay of \d+\.\d hours, not more than 12)"
+)
 _REASONS = (
     r"claim is in [A-Z]{3}, not USD: amounts can't be compared",
     r"no policy record to check the claim against",
@@ -275,6 +281,12 @@ _REASONS = (
     rf"partial denial: payout {_N} of the {_N} claimed",
     rf"amounts in the claim documents that aren't claimed: {_N}(?:, {_N})*",
     rf"payout {_N} above {_N} threshold",
+    rf"the schedule of benefits pays: at most {_N} of the {_N} claimed \({_BASIS}\)",
+    rf"payout {_N} above the {_N} the schedule of benefits allows \({_BASIS}\)",
+    r"the most the schedule of benefits pays can't be computed: (?:the carrier's report doesn't "
+    r"show one arrival and delivery time|no benefit in the schedule for [a-z_]+)",
+    r"no submission date to check for a late claim",
+    rf"fraud signals code found: {_CODES}",
     rf"fraud flags: {_CODES}",
     r"(?:low|medium|high) risk",
     r"critic still disagrees after revisions",
@@ -340,6 +352,9 @@ def reason_kind(reason: str) -> str:
     """A routing reason without its case's figures, so reasons can be counted together."""
     for prefix, kind in (
         ("fraud flags:", "fraud flags"),
+        ("fraud signals code found:", "fraud signals code found"),
+        ("the schedule of benefits pays:", "the schedule of benefits caps the claim"),
+        ("the most the schedule of benefits pays can't be computed", None),
         ("partial denial:", "partial denial"),
         ("amounts in the claim documents that aren't claimed", None),
         ("claimed amounts not in the claim documents in USD", None),
@@ -353,6 +368,8 @@ def reason_kind(reason: str) -> str:
             return kind or prefix
     if re.fullmatch(rf"payout {_N} exceeds the {_N} claimed", reason):
         return "payout exceeds the amount claimed"
+    if re.match(rf"payout {_N} above the {_N} the schedule of benefits allows", reason):
+        return "payout above the schedule of benefits"
     return re.sub(rf"^payout {_N} above", "payout above", reason)
 
 

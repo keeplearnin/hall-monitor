@@ -295,8 +295,8 @@
     }
   ],
   "meta": {
-    "run_at": "2026-12-02 17:41 UTC",
-    "git_commit": "ede21261f316ffa65a8cc59c959d6317456742ce",
+    "run_at": "2026-12-02 23:26 UTC",
+    "git_commit": "6e7c6d9bcd9d399a16e6c2b6a5585509289123fa",
     "git_dirty": false,
     "mode": "scripted-drill",
     "agents": [

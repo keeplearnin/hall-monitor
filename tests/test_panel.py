@@ -3,6 +3,7 @@
 import ast
 import re
 import shutil
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -671,6 +672,52 @@ def test_every_reason_the_code_generates_is_shown(tmp_path, demo_data):
     reasons += route_claim(extraction, partial, risk, recommendation).reasons
     assert any(r.startswith("partial denial") for r in reasons)
     reasons += route_duplicate_documents(route_stopped("unexpected KeyError")).reasons
+    # The schedule of benefits (ADR 0045): every basis, a ceiling code can't compute, and the
+    # fraud signals code finds itself.
+    from hall_monitor.claims.models import ClaimType
+
+    records = load_policy_records()
+    for kind in ClaimType:
+        for record in records.values():
+            capped = truth.extraction.model_copy(
+                update={"claim_type": kind, "total_claimed": 99999.0}
+            )
+            for docs in (
+                "",
+                "arrived 2026-01-01 00:00\nDelivered 2026-01-01 05:00",
+                "arrived 2026-01-01 00:00\nDelivered 2026-01-03 05:00",
+            ):
+                reasons += route_claim(
+                    capped,
+                    coverage,
+                    risk,
+                    recommendation,
+                    policy=record,
+                    documents_text=docs,
+                    submitted_on=date(2099, 1, 1),
+                ).reasons
+    signalled = truth.extraction.model_copy(update={"incident_date": policy.purchase_date})
+    reasons += route_claim(
+        signalled,
+        coverage,
+        risk,
+        recommendation,
+        policy=policy,
+        documents_text="Receipt no. 11-22\nReceipt no. 11-22",
+        submitted_on=date(2099, 1, 1),
+    ).reasons
+    for needed in (
+        "schedule of benefits pays: at most",
+        "schedule of benefits allows",
+        "can't be computed",
+        "deductible",
+        "each item",
+        "day(s) of delay",
+        "not more than 12",
+        "no submission date",
+        "fraud signals code found",
+    ):
+        assert any(needed in r for r in reasons), needed
     assert len(reasons) > 15
     assert [r for r in reasons if views.shown_reason(r) != r] == []
 

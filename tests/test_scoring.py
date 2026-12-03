@@ -59,6 +59,7 @@ def result_from_truth(claim_id: str) -> TriageResult:
             policy=load_policy_records().get(truth.extraction.policy_number),
             claim_text=source_text(redact_claim(CLAIMS[claim_id])[0]),
             documents_text=documents_text(redact_claim(CLAIMS[claim_id])[0]),
+            submitted_on=CLAIMS[claim_id].submitted_at.date(),
         ),
         agent_calls=[],
     )

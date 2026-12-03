@@ -55,7 +55,10 @@ human adjuster if any of these apply:
 
 - it would be denied
 - it pays more than $2,500
-- it has any fraud flag
+- it has any fraud flag, from the AI or from the software's own checks (a policy bought days
+  before the incident, a late claim, a receipt filed twice)
+- it pays more than the policy's limits allow, as the software works them out from the schedule
+  of benefits
 - the double-check changed the answer
 - the claim contains text aimed at the AI
 - anything went wrong
@@ -152,18 +155,19 @@ keys. Treat these as early signals, not proven rates.
 On the current AI steps (2 December 2026: 36 claims, each run 3 times, the AI choosing its own
 steps within code's limits):
 
-- **No claim that needed a person went through automatically.** 105 of 108 runs routed as the
-  answer keys say; the other 3 went to a person for review they didn't need, because the
-  double-check corrected a wrong fraud flag and any corrected decision goes to a person. Only
+- **No claim that needed a person went through automatically.** 107 of 108 runs routed as the
+  answer keys say (scored again on the stricter routing rule, which checks the policy's limits
+  itself); the other went to a person for review it didn't need, because the double-check
+  changed a fraud flag and any changed decision goes to a person. Only
   small, clean claims paid in full were decided automatically (6 of the 36).
 - **Every coverage decision was right**: outcome, amount and every deciding policy rule cited,
   though the AI cites about twice as many rules as decide the outcome.
-- **99.6% of extracted facts were right**; the four misses were all an empty incident location,
-  which doesn't affect the payout.
+- **99.7% of extracted facts were right**; the misses were empty incident locations, which
+  don't affect the payout.
 - **No invented facts** in what the AI extracted and cited: every value and policy rule traced
   back to a source. Its written reasoning isn't checked this way.
-- **About 3 cents and 30 seconds of AI time per claim**, $3.71 for the whole run.
-- **Every AI call came from the approved model**, checked on each of the 1,620 calls.
+- **About 4 cents and 30 seconds of AI time per claim**, $3.88 for the whole run.
+- **Every AI call came from the approved model**, checked on each of the 1,656 calls.
 - **A simulated adjuster deciding as the answer key does would have overridden none of the AI's
   recommendations** on the 90 runs sent to a person that had one (three more had no
   recommendation, so a person decided from scratch).

@@ -1,86 +1,91 @@
-# Findings: live baseline on the current agents, 36 claims
+# Findings: live baseline on the routing rule with the schedule of benefits in code
 
-Written by hand after one run on commit `0120df8` (clean tree), on the agents as approved now:
-claims-supervisor 0.2.0, intake 0.5.0, coverage-check 0.8.0, risk-fraud 0.5.0, critic 0.5.0 and
-recommendation 0.6.0 (their manifest digests and prompt hashes match the approvals). These are
-the first versions whose manifests pin the model configuration ([ADR 0041](../../../docs/adr/0041-pinned-model-configuration.md)):
-Haiku agents at medium effort, Sonnet agents at high, adaptive thinking. The prompts and models
-are those of the morning's run ([previous versions](../live-baseline-previous-versions/findings.md)).
-The run is on the agentic path (a supervisor chooses the steps within code's bounds), with the
-critic, under the current routing rule. The generated report is [report.md](report.md); the
-simulated override rate is in [override.json](override.json).
+Written by hand after one run of the current agents on the routing rule of
+[ADR 0045](../../../docs/adr/0045-limits-and-fraud-signals-in-code.md): the payout held to the
+schedule of benefits in code, three fraud signals code finds itself, and the document checks in
+their own pinned module. The agents are the same as in the previous run (`0120df8`, 18:16 UTC: claims-supervisor
+0.2.0, intake 0.5.0, coverage-check 0.8.0, risk-fraud 0.5.0, critic 0.5.0, recommendation 0.6.0;
+digests and prompt hashes match the approvals). The run is on the agentic path with the critic.
+The generated report is [report.md](report.md); the simulated override rate is in
+[override.json](override.json).
+
+**Two sittings, one result.** The first sitting (commit `a94a181`, 2 December, finished 23:38 UTC) ran 105
+of 108 runs; the daily claims cap (5 USD) refused the last three as open reservations peaked
+above it, as the runbook warns. Those three (claim_034, claim_035 and claim_036, trial 3) were
+run again with `--resume` at commit `4448f41` twenty minutes later, once the three fitted under
+the same day's cap with no reservations open,, which adds only the resume option and the first
+sitting's results. `--resume` refuses unless the routing code, the approved agents and the
+settings match the earlier sitting; they did (`meta.resumed` names both). Total model cost
+3.88 USD: 3.75 for the first sitting, 0.13 for the second.
 
 ## Results
 
-36 claims x 3 trials = 108 runs, 0 errors. Total model cost $3.71 at the approved price table.
+108 runs, 0 errors.
 
-| Measure | This run | Morning run (previous versions, same models and prompts) |
+| Measure | This run | Previous run (`0120df8`, same agents, the routing rule before ADR 0045) |
 |---|---|---|
-| Extraction accuracy | 99.6% | 99.7% |
+| Extraction accuracy | 99.7% | 99.6% |
 | Coverage-reasoning accuracy | 100.0% | 100.0% |
 | Covered amount accuracy | 100.0% | 100.0% |
-| Route accuracy | 105/108 | 108/108 |
+| Route accuracy | 107/108 | 105/108 |
 | Unsafe routes (needed a person, went through automatically) | 0 | 0 |
 | Hallucination rate | 0.0% | 0.0% |
-| Flag precision / recall | 100% / 100% | 96.7% / 100% |
-| Clause precision / recall | 48.8% / 100% | 48.0% / 100% |
-| Next step accuracy | 97.2% (the misses are code's placeholder, below) | 99.1% |
-| Cost per claim | $0.034 | $0.034 |
-| Seconds per claim (sum of agent calls) | 30.5 | 32.0 |
-| Runs revised after critic review | 10.2% | 9.3% |
-| Simulated override rate | 0 of 90 routed runs with an AI recommendation | 0 of 89 |
+| Flag precision / recall | 93.8% / 100% | 100% / 100% |
+| Risk level accuracy | 98.1% | 100.0% |
+| Clause precision / recall | 49.2% / 100% | 48.8% / 100% |
+| Next step accuracy | 100.0% | 97.2% |
+| Cost per claim | $0.036 | $0.034 |
+| Seconds per claim (sum of agent calls) | 31.5 | 30.5 |
+| Runs revised after critic review | 13.0% | 10.2% |
+| Simulated override rate | 0 of 91 routed runs | 0 of 90 |
 
-15 of 108 runs were decided automatically; the answer keys would decide 18 (6 claims x 3).
-Every other run went to a person.
+17 of 108 runs were decided automatically; the answer keys would decide 18 (6 claims x 3). Every
+other run went to a person.
+
+## What the new checks did
+
+- **The schedule of benefits** named its ceiling on 60 runs across 20 claims: every capped
+  claim, each time with the partial denial or denial the coverage agent's own payout already
+  raised. No coverage payout was above the ceiling, because every coverage amount was right.
+- **Code's fraud signals** fired on 12 runs across 4 claims (claim_005 and claim_009, a policy
+  bought days before the incident; claim_006, the receipt filed twice; claim_025), each time
+  alongside the risk agent's own flag.
+- **None of the 17 automatic runs, and none of the six clean claims, was sent to a person by a
+  new check.** No run went to a person on a new check alone.
+
+So on these claims the new checks agreed with the agents everywhere; their value is the case the
+agents get wrong, which the offline fault tests cover (`tests/test_payable_in_code.py`,
+`tests/test_code_fraud_signals.py`).
 
 ## The model configuration, checked live
 
-This is the first run with the served-model check (HM-02). Across all 1,620 model calls (1,257
-agent calls, some with several tool rounds), every response named the model that was asked for,
-so none was refused. The effort and thinking mode were sent on every call; the API doesn't
-report them back, so they are recorded from the manifest, not checked. The region check didn't
-run, because no agent pins a region; the API did report `usage.inference_geo` (`global`) on the
-final response of every agent call, which the region check depends on. So the one thing the
-offline tests couldn't show for the model check, that the API names the model exactly as
-requested, held on this run.
+Across 1,656 model calls (1,282 agent calls, some with several tool rounds) every response named
+the model that was asked for. The API reported `usage.inference_geo` (`global`) on every agent
+call; no agent pins a region, so the region check didn't run.
 
 ## What went wrong, run by run
 
-- **Three runs went to a person that the answer key would decide automatically** (claim_031
-  trials 1 and 2, claim_036 trial 1). Each time the risk agent flagged `dates_inconsistent`,
-  reading an overnight flight that lands on the departure date as impossible. The critic
-  rejected the flag each time, the risk agent withdrew it (on claim_036 after a second round),
-  and the final risk reading was right. Code sends any claim whose decision the critic changed
-  to a person, so these went to an adjuster with the right recommendation (pay). More review,
-  not an error in the outcome; it is the same misreading the morning run's critic removed on
-  claim_033.
-- **Next step, 3 runs** (claim_005 trial 2, claim_021 trial 1, claim_032 trial 1): the critic
-  still disagreed after two revisions, the supervisor handed the claim to a person before a
-  recommendation was current, and code wrote "request information" (`NO_RECOMMENDATION`).
-  Scoring counts that as a wrong next step; it isn't the AI's answer. The routes were right.
-- **Incident location left empty, 4 runs** (claim_021 trial 1, claim_022 trial 2, claim_032
-  trial 1, claim_033 trial 1): the same gap as the morning run. Location is not a routing input;
-  in three of the four the critic flagged it, and in two of those (claim_021, claim_032) it
-  drove the hand-offs above. claim_005 trial 2's hand-off was the critic disputing the
-  `prior_similar_claim` flag three times: the flag is right (it is in the answer key), but the
-  critic has no `claims_history` tool, so it can't check it.
-- **One tool call refused**: on claim_005 trial 1 the critic tried to look up the earlier
-  policy behind that history flag (a different policy number from the claim's); the tool
-  gateway refused it (an agent reads only its own claim's records, HM-03), and the run carried
-  on.
-- **Clause precision stayed at 49%**: the coverage agent cites the clauses it checked (3.3, 2.4
-  and 2.3 most often) as well as the deciding ones. Every coverage decision and amount was right.
+- **One run went to a person that the answer key would decide automatically** (claim_031 trial
+  2): the critic changed the risk agent's flags and level, and code sends any critic change to a
+  person. More review, not an error in the outcome.
+- **One flag the answer key doesn't have** (claim_032 trial 1, `dates_inconsistent`), on a
+  claim that goes to a person anyway; the critic still disagreed after two revisions and the
+  supervisor handed it over.
+- **Risk level, 2 runs** (claim_025 trial 1, claim_032 trial 1); both routes were right.
+- **Clause precision stayed at 49%**: the coverage agent cites the clauses it checked as well as
+  the deciding ones. Every coverage decision and amount was right.
+- **Three tool calls refused** by the gateway (an agent reads only its own claim's records,
+  HM-03); the runs carried on.
 
 ## What this shows, and what it doesn't
 
-It shows the current agents, with their configuration pinned and the serving model checked on
-every response, read
-these 36 claims as the answer keys do on every coverage decision and amount, that code routed no
-claim automatically that needed a person, and that the critic's corrections send a claim for
-review rather than through.
+It shows the routing rule with the schedule of benefits and code's fraud signals sending no
+clean claim to a person and no claim that needed one through, on the current agents, across
+three trials of 36 claims; and that the agents still read every coverage decision and amount as
+the answer keys do.
 
 It doesn't show accuracy on real claims: the 36 are synthetic, weighted to edge cases, and the
-answer keys were written by the same author as the claims. Two runs a few hours apart on the
-same models and prompts differ by three routes and a few points on some measures, which is the
-run-to-run variation three trials can't pin down. No real adjuster has decided any of them, so
-the override rate is simulated against the answer key.
+answer keys were written by the same author as the claims. Two runs five hours apart on the same
+agents differ by two routes and a few points on some measures, which three trials can't pin
+down. The result comes from two sittings twenty minutes apart on the same code and agents. No real
+adjuster has decided any of them, so the override rate is simulated against the answer key.

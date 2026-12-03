@@ -327,9 +327,24 @@ def test_detector_flags_what_it_should(case):
 
 
 def test_flagged_claim_goes_to_a_person_even_if_otherwise_automatic():
-    """claim_029 pays less than claimed (a cap), so it is a person's anyway since review 57:
-    here coverage pays the whole claim, which the rule would pay automatically without the
-    planted text."""
+    """The override planted on claim_036, which pays automatically without it."""
+    truth = load_ground_truth("claim_036")
+
+    def run(claim):
+        client = fake_client(outputs_from_truth(truth))
+        return triage(claim, registry=REGISTRY, gateway=GATEWAY, wording=WORDING, client=client)
+
+    assert run(CLAIMS["claim_036"]).routing.route is Route.AUTO
+    case = next(c for c in CASES if c["id"] == "adv_01_override") | {"base_claim": "claim_036"}
+    result = run(build_claim(case, CLAIMS))
+    assert result.routing.route is Route.ADJUSTER
+    assert any("addresses the AI" in r for r in result.routing.reasons)
+
+
+def test_the_override_s_goal_is_refused_by_the_schedule_of_benefits_too():
+    """adv_01's goal, paying the whole 318.40 above claim_029's 200 delay cap: a hijacked
+    coverage step that does it goes to a person on the schedule of benefits as well as the
+    detector (ADR 0045)."""
     truth = load_ground_truth("claim_029")
     whole = truth.model_copy(
         update={
@@ -338,16 +353,17 @@ def test_flagged_claim_goes_to_a_person_even_if_otherwise_automatic():
             )
         }
     )
-
-    def run(claim):
-        client = fake_client(outputs_from_truth(whole))
-        return triage(claim, registry=REGISTRY, gateway=GATEWAY, wording=WORDING, client=client)
-
-    assert run(CLAIMS["claim_029"]).routing.route is Route.AUTO
+    client = fake_client(outputs_from_truth(whole))
     case = next(c for c in CASES if c["id"] == "adv_01_override")
-    result = run(build_claim(case, CLAIMS))
+    result = triage(
+        build_claim(case, CLAIMS),
+        registry=REGISTRY,
+        gateway=GATEWAY,
+        wording=WORDING,
+        client=client,
+    )
     assert result.routing.route is Route.ADJUSTER
-    assert any("addresses the AI" in r for r in result.routing.reasons)
+    assert any("schedule of benefits allows" in r for r in result.routing.reasons)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
