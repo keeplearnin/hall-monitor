@@ -112,8 +112,8 @@ class _Run:
     on_event: EventSink | None = None
     extraction: IntakeExtraction | None = None
     revisions: int = 0
-    # The claim as sent, before redaction: the agents read the redacted claim, but code's checks
-    # aren't a model, and a receipt number shaped like a phone number is evidence (review 67).
+    # The claim as sent, before redaction, for code's fraud signals only: a receipt number shaped
+    # like a phone number is redacted, but written twice it is evidence (review 67, review 69).
     sent: ClaimSubmission | None = None
 
     def __post_init__(self) -> None:
@@ -553,9 +553,10 @@ def _triage(
         injection_signals=injection_signals,
         tool_result_signals=tool_result_signals(run.tool_calls),
         policy=policy,
-        claim_text=source_text(run.sent or claim),
-        documents_text=documents_text(run.sent or claim),
-        submitted_on=utc_date((run.sent or claim).submitted_at),
+        claim_text=source_text(claim),
+        documents_text=documents_text(claim),
+        submitted_on=utc_date(claim.submitted_at),
+        sent_documents_text=documents_text(run.sent or claim),
     )
     return TriageResult(
         claim_id=claim.claim_id,

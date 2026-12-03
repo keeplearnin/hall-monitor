@@ -8,7 +8,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from hall_monitor.shared_models import AgentCall, StepOutcome, StepRefusal, ToolCall
 
@@ -275,6 +275,19 @@ class RoutingDecision(BaseModel):
     # could compute it; the adjuster gate holds a payment above it to a senior adjuster with a
     # reason (review 67).
     payable_ceiling_usd: float | None = Field(default=None, allow_inf_nan=False)
+
+    @model_serializer(mode="wrap")
+    def _without_empty_review_67_fields(self, handler):
+        """The two review 67 fields are left out while empty, so a result saved before they
+        existed, reloaded with their defaults, hashes as it was logged and can still be decided
+        (review 69). code_flags is always written: results since review 65 hold it."""
+        data = handler(self)
+        if isinstance(data, dict):
+            if not self.code_findings:
+                data.pop("code_findings", None)
+            if self.payable_ceiling_usd is None:
+                data.pop("payable_ceiling_usd", None)
+        return data
 
 
 class RevisionRecord(BaseModel):

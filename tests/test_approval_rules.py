@@ -473,3 +473,25 @@ def test_figures_in_words_read_as_numbers():
     assert 1_250 in stated_figures("twelve hundred and fifty dollars")
     assert 2_500_000 in stated_figures("$2.5 million")
     assert stated_figures("one of the bags; two thousand miles away") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Polo shirt $35.00 M\nJeans $60.00 L", "Sales tax $4.50 MN", "Gift card $12.99 K"],
+    ids=["size", "state", "letter"],
+)
+def test_a_size_or_state_code_after_a_price_isnt_a_scale(text):
+    """A letter after a price is a size or a code, not thousands or millions (review 69)."""
+    from hall_monitor.claims.amounts import stated_figures
+
+    assert max(stated_figures(text)) < 100
+
+
+def test_more_scales_and_forms_are_read():
+    from hall_monitor.claims.amounts import stated_figures
+
+    assert 1_200_000_000 in stated_figures("$1.2 billion")
+    assert 1_000_000_000 in stated_figures("$1bn")
+    assert 1_500_000 in stated_figures("$1,500k")
+    assert 80_000 in stated_figures("an eighty thousand dollar necklace")
+    assert 2_000_000_000 in stated_figures("two billion dollars")

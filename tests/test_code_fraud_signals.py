@@ -250,3 +250,33 @@ def test_a_receipt_number_shaped_like_a_phone_number_written_twice_is_caught(age
     assert RiskFlag.DUPLICATE_RECEIPT in result.routing.code_flags
     assert result.routing.route is Route.ADJUSTER
     assert "555" not in " ".join(result.routing.reasons)
+
+
+@pytest.mark.parametrize("agentic", [True, False], ids=["agentic", "fixed"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Charged to account number 123456789 USD",
+        "Paid with card ending 4242 USD",
+        "Call us on 555-010-0199 USD hotline",
+    ],
+    ids=["account", "card", "phone"],
+)
+def test_an_identifier_redaction_removes_never_reaches_a_routing_reason(agentic, line):
+    """Only the receipt-number signal reads the claim as sent; the amount checks, whose reasons
+    list figures, read the redacted claim, so an identifier written like an amount can't reach
+    the reasons, the audit log or a blind pack (review 69, finding 1)."""
+    claim = CLAIMS["claim_001"]
+    first, second, third = claim.attachments
+    marked = [first, second.model_copy(update={"text": second.text + "\n" + line}), third]
+    result = triage(
+        claim.model_copy(update={"attachments": marked}),
+        registry=REGISTRY,
+        gateway=GATEWAY,
+        wording=WORDING,
+        client=fake_client(_risk_agent_sees_nothing("claim_001")),
+        agentic=agentic,
+    )
+    shown = " ".join(result.routing.reasons + result.routing.code_findings).replace(",", "")
+    for digits in ("123456789", "4242", "5550100199", "0100199"):
+        assert digits not in shown, shown

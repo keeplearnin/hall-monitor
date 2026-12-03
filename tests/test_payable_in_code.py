@@ -202,3 +202,39 @@ def test_a_ceiling_code_cant_compute_is_left_empty():
     from hall_monitor.claims.models import RoutingDecision
 
     assert RoutingDecision(route=Route.ADJUSTER, reasons=[]).payable_ceiling_usd is None
+
+
+def test_a_claim_in_another_currency_has_no_usd_ceiling():
+    """Code's limits are in USD; a ceiling built from euro items isn't one (review 69)."""
+    truth = load_ground_truth("claim_008")
+    outputs = outputs_from_truth(truth)
+    from hall_monitor.claims.models import IntakeExtraction
+
+    outputs[IntakeExtraction] = outputs[IntakeExtraction].model_copy(update={"currency": "EUR"})
+    assert _run(CLAIMS["claim_008"], outputs).routing.payable_ceiling_usd is None
+
+
+def test_a_claim_with_steps_missing_still_carries_the_ceiling():
+    """The agentic supervisor finished before the critic ran, so the rule never ran: the
+    ceiling still reaches the adjuster gate (review 69, finding 7)."""
+    from hall_monitor.claims.agents.supervisor import scripted_answer
+    from hall_monitor.claims.models import (
+        SupervisorAction,
+        SupervisorDecision,
+        SupervisorReason,
+    )
+
+    def finish_before_the_critic(request):
+        decision = scripted_answer(request)
+        if decision.action is SupervisorAction.RUN_CRITIC:
+            return SupervisorDecision(
+                action=SupervisorAction.FINISH, reason=SupervisorReason.WORK_COMPLETE, stages=[]
+            )
+        return decision
+
+    outputs = outputs_from_truth(load_ground_truth("claim_008"))
+    result = _run(CLAIMS["claim_008"], {**outputs, SupervisorDecision: finish_before_the_critic})
+    assert any(r.startswith("required steps missing") for r in result.routing.reasons), (
+        result.routing.reasons
+    )
+    assert result.routing.payable_ceiling_usd == 3_000.0

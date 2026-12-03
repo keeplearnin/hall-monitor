@@ -82,10 +82,16 @@ def route_claim(
     claim_text: str | None = None,
     documents_text: str | None = None,
     submitted_on: date | None = None,
+    sent_documents_text: str | None = None,
 ) -> RoutingDecision:
     """claim_text is everything the claimant sent (amounts.source_text) and documents_text the
-    attachments alone (amounts.documents_text); without them the documents can't be checked, and
-    the claim goes to a person, as it does without submitted_on (the claim's submission date).
+    attachments alone (amounts.documents_text), both as the agents read them, redacted; without
+    them the documents can't be checked, and the claim goes to a person, as it does without
+    submitted_on (the claim's submission date). sent_documents_text is the attachments as sent,
+    before redaction, read only by code's fraud signals, whose reasons are flag names: a receipt
+    number shaped like a phone number is redacted, but written twice it is still a signal. The
+    amount checks list figures in their reasons, so they read the redacted text, or an account
+    number written like an amount would reach the audit log (review 69).
     tool_result_signals are those of every tool result that addressed the AI
     (tool_result_signals(tool_calls)): held back from an agent, or returned to the pipeline's
     own code, which reads it as data."""
@@ -141,7 +147,7 @@ def route_claim(
     ceiling: float | None = None
     if policy is not None:
         schedule = payable_ceiling(extraction, policy, documents_text or "")
-        ceiling = schedule.amount
+        ceiling = usd_ceiling(extraction, schedule.amount)
         if schedule.amount is None:
             found(f"{SCHEDULE_UNKNOWN}: {schedule.basis}")
         else:
@@ -157,7 +163,8 @@ def route_claim(
                 )
         if submitted_on is None:
             found("no submission date to check for a late claim")
-        flagged = code_fraud_flags(extraction, policy, submitted_on, documents_text or "")
+        receipts = sent_documents_text if sent_documents_text is not None else documents_text
+        flagged = code_fraud_flags(extraction, policy, submitted_on, receipts or "")
         if flagged:
             found(CODE_FRAUD_SIGNALS + ", ".join(f.value for f in flagged))
     if risk.flags:
@@ -179,6 +186,22 @@ def route_claim(
         code_findings=facts,
         payable_ceiling_usd=ceiling,
     )
+
+
+def usd_ceiling(extraction: IntakeExtraction, amount: float | None) -> float | None:
+    """The schedule ceiling as the adjuster gate reads it: only for a claim in USD, since the
+    schedule is in USD and a ceiling built from another currency's items isn't (review 69)."""
+    return amount if extraction.currency.strip().upper() == "USD" else None
+
+
+def schedule_ceiling(
+    extraction: IntakeExtraction | None, policy: PolicyRecord | None, documents_text: str
+) -> float | None:
+    """The ceiling for a claim the rule didn't route (the agentic supervisor ended with steps
+    missing), so the adjuster gate still holds a payment to it (review 69)."""
+    if extraction is None or policy is None:
+        return None
+    return usd_ceiling(extraction, payable_ceiling(extraction, policy, documents_text).amount)
 
 
 def claimed_total_traced(routing: RoutingDecision, stopped: bool) -> bool:

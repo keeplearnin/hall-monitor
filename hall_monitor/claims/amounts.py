@@ -252,14 +252,36 @@ def usd_figures(text: str, *, bare: bool = False) -> list[float]:
     return found
 
 
-_SCALES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6}
-_SCALE = r"(k|thousand|mn|m|million)\b"
-# A dollar figure with a scale: "$80k", "USD 80K", "$2.5 million", "80k dollars".
+_SCALES = {
+    "k": 1e3,
+    "thousand": 1e3,
+    "m": 1e6,
+    "mn": 1e6,
+    "million": 1e6,
+    "bn": 1e9,
+    "billion": 1e9,
+}
+_WHOLE = r"\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?"
+# A scale word after a figure, with or without a space: "$2.5 million", "80 thousand dollars".
+_WORD_SCALE = rf"(?:{_WHOLE}){_SP}?(?:thousand|million|billion)\b"
+# A scale letter touching the figure, and never after cents: "$80k", "$1.2m", "$1bn", "$1,500k".
+# "$35.00 M" (a size) and "$4.50 MN" (a state's tax) aren't scales (review 69).
+_LETTER_SCALE = r"(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d)?)(?:k|mn|m|bn)\b"
+_SCALED = rf"({_WORD_SCALE}|{_LETTER_SCALE})"
+# A dollar figure with a scale, the mark before it or "dollars" after it.
 _SCALED_FIGURE = re.compile(
-    rf"(?<![A-Za-z])(?:US\$|USD|\$){_SP}?(\d+(?:\.\d+)?){_SP}?{_SCALE}"
-    rf"|(\d+(?:\.\d+)?){_SP}?{_SCALE}{_SP}?(?:USD|US{_SP}dollars|dollars)\b",
+    rf"(?<![A-Za-z])(?:US\$|USD|\$){_SP}?{_SCALED}"
+    rf"|(?<![\w.,]){_SCALED}{_SP}?(?:USD|US{_SP}dollars?|dollars?)\b",
     re.IGNORECASE,
 )
+_SCALE_PARTS = re.compile(r"([\d,.]+)\s*([a-z]+)", re.IGNORECASE)
+
+
+def _scaled_value(text: str) -> float:
+    figure, scale = _SCALE_PARTS.fullmatch(text.strip()).groups()
+    return float(figure.replace(",", "")) * _SCALES[scale.lower()]
+
+
 _UNITS = {
     w: n
     for n, w in enumerate(
@@ -271,13 +293,13 @@ _TENS = {
     w: 10 * n
     for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)
 }
-_WORD_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000}
+_WORD_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}
 _NUMBER_WORD = "|".join([*_UNITS, *_TENS, *_WORD_SCALES])
 # Number words, joined by spaces, hyphens or "and", ending in dollars: "eighty thousand dollars",
 # "twelve hundred and fifty US dollars". Without "dollars" a number in words isn't money.
 _WORDED_FIGURE = re.compile(
     rf"\b((?:{_NUMBER_WORD})(?:(?:[\s-]+(?:and[\s-]+)?)(?:{_NUMBER_WORD}))*)"
-    rf"\s+(?:US\s+)?(?:dollars|USD)\b",
+    rf"\s+(?:US\s+)?(?:dollars?|USD)\b",
     re.IGNORECASE,
 )
 
@@ -298,13 +320,13 @@ def _words_value(words: str) -> float:
 
 
 def stated_figures(text: str) -> list[float]:
-    """Every dollar figure however it is written: usd_figures with bare, plus a scale ("$80k",
-    "$2.5 million") and number words ending in dollars ("eighty thousand dollars"). The adjuster
-    gate's bound on what may be refused when a claim's total can't be traced; the routing rule's
-    amount trace doesn't use it."""
+    """Every dollar figure in the forms a claimant commonly writes one: usd_figures with bare,
+    plus a scale ("$80k", "$2.5 million", "$1bn") and number words ending in dollars ("eighty
+    thousand dollars", "an eighty thousand dollar necklace"). Not read: "$80 000", "USD eighty
+    thousand", a scale letter after cents or a space ("$1.25m", "$80 k"). The adjuster gate's
+    bound on what may be refused when a claim's total can't be traced; the routing rule's amount
+    trace doesn't use it."""
     found = usd_figures(text, bare=True)
-    for a, scale_a, b, scale_b in _SCALED_FIGURE.findall(text):
-        figure, scale = (a, scale_a) if a else (b, scale_b)
-        found.append(float(figure) * _SCALES[scale.lower()])
+    found += [_scaled_value(a or b) for a, b in _SCALED_FIGURE.findall(text)]
     found += [_words_value(m) for m in _WORDED_FIGURE.findall(text)]
     return found

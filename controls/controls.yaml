@@ -320,12 +320,15 @@ controls:
       lines with money on them twice; they are kept as codes on the routing decision, and the
       senior-adjuster rule reads them as it reads the risk agent's flags. A claim refiling an
       earlier claim's documents (duplicate_documents) carries code's duplicate_receipt flag too,
-      so paying it needs a senior adjuster (review 67). These checks read the claim as sent,
-      not the redacted copy the agents read, so a receipt number redaction would remove (one
-      shaped like a phone number) still counts; reasons carry flag names and amounts, never
-      document text. The routing decision also records the ceiling (payable_ceiling_usd, read
-      by the adjuster gate, HM-05) and which reasons code's own checks found (code_findings),
-      apart from those that restate an agent's answer, for the blind pack (HM-39). The document checks are their own
+      so paying it needs a senior adjuster (review 67). The fraud signals read the claim as
+      sent, not the redacted copy the agents read, so a receipt number redaction would remove
+      (one shaped like a phone number) still counts; their reasons are flag names. The document
+      and amount checks, whose reasons list figures, read the redacted copy, so an identifier
+      written like an amount can't reach the audit log (review 69). The routing decision also
+      records the ceiling for a claim in USD (payable_ceiling_usd, read by the adjuster gate,
+      HM-05, and computed too when the agentic supervisor ends with steps missing) and which
+      reasons code's own checks found (code_findings), apart from those that restate an
+      agent's answer, for the blind pack (HM-39). The document checks are their own
       module (claims/documents.py) with one entry point, and their findings on the 36 claims,
       the 10 adversarial cases and each claim with a wrong extraction (293 cases) are pinned in
       tests/golden/document_findings.json under a CHECKER_VERSION; the writer refuses changed
@@ -382,6 +385,9 @@ controls:
       - tests/test_code_fraud_signals.py::test_a_receipt_number_shaped_like_a_phone_number_written_twice_is_caught
       - tests/test_payable_in_code.py::test_the_routing_decision_carries_the_ceiling_for_the_adjuster_gate
       - tests/test_day_one_drill.py::test_the_drill_fails_when_duplicate_documents_are_not_flagged
+      - tests/test_code_fraud_signals.py::test_an_identifier_redaction_removes_never_reaches_a_routing_reason
+      - tests/test_payable_in_code.py::test_a_claim_in_another_currency_has_no_usd_ceiling
+      - tests/test_payable_in_code.py::test_a_claim_with_steps_missing_still_carries_the_ceiling
     evidence:
       - evals/results/live-baseline/findings.md
     nist: [GOVERN 3.2, MAP 3.5, MANAGE 1.3]
@@ -542,6 +548,9 @@ controls:
       - tests/test_approval_rules.py::test_a_payout_above_the_schedule_ceiling_needs_a_reason_from_the_senior_adjuster
       - tests/test_approval_rules.py::test_a_denial_is_bounded_by_figures_written_with_a_suffix_or_in_words
       - tests/test_approval_rules.py::test_figures_in_words_read_as_numbers
+      - tests/test_approval_rules.py::test_a_size_or_state_code_after_a_price_isnt_a_scale
+      - tests/test_approval_rules.py::test_more_scales_and_forms_are_read
+      - tests/test_workflow.py::test_a_result_saved_before_the_routing_fields_hashes_as_it_did
     evidence:
       - evals/results/live-baseline/override.json
     nist: [GOVERN 3.2, MAP 3.5, MANAGE 4.1]
@@ -551,14 +560,16 @@ controls:
     gaps: >-
       A payout on a claim not in USD, or with no amount extracted or traced, is capped only by
       the senior adjuster's authority. The schedule ceiling reaches the gate only when code
-      computed it: a claim that stopped, that the agentic supervisor ended with steps missing,
-      or whose ceiling code couldn't compute carries none, and its payout is held to the
-      authority alone. A senior adjuster's denial of an untraced claim in USD (or
+      computed it for a claim in USD: a claim that stopped, is in another currency, or whose
+      ceiling code couldn't compute carries none, and its payout is held to the authority
+      alone. A senior adjuster's denial of an untraced claim in USD (or
       with nothing extracted) is bounded by the largest figure in what the claimant sent:
-      dollar-marked ones (not HK$, C$, A$ or NZ$), ones with a scale ($80k, $2.5 million), ones
-      written in words ending in dollars ("80,000 dollars", "eighty thousand dollars"), and
-      money-shaped ones with no mark, plus the intake's total; a figure in words without
-      "dollars", or a scale written another way, isn't read. Above their authority, nobody may deny it in this
+      dollar-marked ones (not HK$, C$, A$ or NZ$), ones with a scale ($80k, $1,500k, $2.5
+      million, $1bn), ones written in words ending in dollars ("80,000 dollars", "an eighty
+      thousand dollar necklace"), and money-shaped ones with no mark, plus the intake's total.
+      Not read: "$80 000", "USD eighty thousand", or a scale letter after cents or a space
+      ("$1.25m", "$80 k"), which is left out so a size or a state code after a price ("$35.00
+      M", "$4.50 MN") isn't read as millions (review 69). Above their authority, nobody may deny it in this
       step; any figure counts, a cover limit in a policy schedule too, so such a claim can only
       be investigated or sent back for information here. The bound reads the claim from the
       checkpoint, which must match the keyed hash the log recorded at the latest submission
@@ -2605,6 +2616,7 @@ controls:
       - tests/test_shadow_bar.py::test_a_rate_just_under_the_bar_isnt_rounded_up
       - tests/test_shadow_mode.py::test_a_blind_pack_keeps_the_facts_code_found
       - tests/test_shadow_mode.py::test_a_full_pack_has_no_code_findings_key
+      - tests/test_shadow_mode.py::test_code_findings_never_hold_an_ai_reason
     evidence: []
     nist: [GOVERN 3.2, MAP 3.5, MEASURE 2.3, MEASURE 2.5, MANAGE 4.1]
     finos:

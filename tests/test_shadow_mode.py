@@ -447,3 +447,44 @@ def test_a_full_pack_has_no_code_findings_key():
     )
     pack = build_evidence_pack(result, CLAIMS["claim_001"])
     assert "code_findings" not in pack and "code_flags" not in pack
+
+
+def test_code_findings_never_hold_an_ai_reason():
+    """Every reason that restates an agent's answer stays out of code_findings, whatever the
+    agents said (review 69, finding 4)."""
+    from hall_monitor.claims.data import load_policy_records
+    from hall_monitor.claims.models import (
+        CoverageAssessment,
+        CoverageDecision,
+        NextStep,
+        Recommendation,
+        RiskAssessment,
+        RiskLevel,
+    )
+    from hall_monitor.claims.routing import route_claim
+
+    truth = load_ground_truth("claim_008")
+    policy = load_policy_records()[truth.extraction.policy_number]
+    for decision, amount, step in [
+        (CoverageDecision.NOT_COVERED, 0.0, NextStep.DENY),
+        (CoverageDecision.PARTIALLY_COVERED, 3_000.0, NextStep.PAY),
+        (CoverageDecision.COVERED, 3_640.0, NextStep.INVESTIGATE),
+        (CoverageDecision.COVERED, 9_999.0, NextStep.PAY),
+    ]:
+        routing = route_claim(
+            truth.extraction,
+            CoverageAssessment(
+                decision=decision, applicable_clauses=["2.1"], covered_amount=amount, reasoning=""
+            ),
+            RiskAssessment(level=RiskLevel.HIGH, flags=["dates_inconsistent"], reasoning=""),
+            Recommendation(next_step=step, reasons=[]),
+            critic_unresolved=True,
+            critic_changed=["covered_amount"],
+            policy=policy,
+            claim_text="",
+            documents_text="",
+        )
+        assert routing.code_findings, "code finds the cap and the untraced amounts here"
+        seen = " ".join(routing.code_findings).lower()
+        for word in (*LEAKS, "partial denial", "fraud flags", "high risk", "critic", "deny"):
+            assert word not in seen, (word, routing.code_findings)
