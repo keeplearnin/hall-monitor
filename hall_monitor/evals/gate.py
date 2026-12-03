@@ -28,6 +28,7 @@ from pathlib import Path
 
 import yaml
 
+from hall_monitor import strict_yaml
 from hall_monitor.claims.data import load_ground_truth
 from hall_monitor.registry import load_approvals
 
@@ -79,6 +80,24 @@ def _git_show(commit: str, path: str) -> bytes | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
+
+
+def changed_since(commit: str, paths: tuple[str, ...]) -> list[str] | None:
+    """Files under paths that differ between a commit and the working tree, or None if git
+    can't say (a failed diff prints nothing, which mustn't read as "unchanged")."""
+    try:
+        done = subprocess.run(
+            ["git", "diff", "--name-only", commit, "--", *paths],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [p for p in done.stdout.splitlines() if p]
 
 
 def _absent_at(commit: str, path: str) -> bool:
@@ -144,7 +163,10 @@ def tie(data: dict, code: str | None) -> tuple[list[str], list[str]]:
         raw = _git_show(commit, "registry/approvals.yaml")
         if raw is None:
             return [f"its commit {commit[:7]} isn't in this repository's history"], []
-        then = (yaml.safe_load(raw) or {}).get("agents") or {}
+        try:
+            then = (strict_yaml.load(raw) or {}).get("agents") or {}
+        except yaml.YAMLError:
+            return [f"the approvals at its commit {commit[:7]} can't be read"], []
         for agent in agents:
             entry = then.get(agent.get("agent_id")) or {}
             prompt = agent.get("prompt_template_sha256")
@@ -260,6 +282,15 @@ def check(spec: dict, approvals: dict, stale_policy: str) -> CheckResult:
     if "mode" in spec and out.meta.get("mode") != spec["mode"]:
         # A scripted result can't stand in for a live one, or the other way round.
         out.failures.append(f"mode = {out.meta.get('mode')} (needs {spec['mode']})")
+    # How the result was run (review 67): a required setting it doesn't carry, or a required
+    # agent it didn't record (so a change to that agent couldn't make it stale), fails.
+    for key, wanted in spec.get("meta", {}).items():
+        if out.meta.get(key) != wanted:
+            out.failures.append(f"{key} = {out.meta.get(key)!r} (needs {wanted!r})")
+    recorded = {a.get("agent_id") for a in out.meta.get("agents") or [] if isinstance(a, dict)}
+    for agent in spec.get("agents", []):
+        if agent not in recorded:
+            out.failures.append(f"agent {agent} isn't recorded, so a change to it can't be seen")
     for key, floor in spec.get("min", {}).items():
         value = metrics.get(key)
         if not _number(value) or value < floor:
@@ -301,7 +332,7 @@ def run_gate(
     config_path: Path = CONFIG, approvals: dict | None = None
 ) -> tuple[bool, list[CheckResult]]:
     """approvals defaults to registry/approvals.yaml."""
-    config = yaml.safe_load(config_path.read_text())
+    config = strict_yaml.load(config_path.read_text())  # a key twice is refused (review 67)
     approvals = load_approvals() if approvals is None else approvals
     results = [check(spec, approvals, config["stale_results"]) for spec in config["checks"]]
     return all(r.state != "fail" for r in results), results

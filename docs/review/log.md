@@ -2054,3 +2054,40 @@ The governance reviewer read `--resume` and the docs publishing the re-scored ba
 | 6. No end-to-end test of `--resume` | Low | Fixed (`test_resume_merges_kept_and_rerun_runs_into_one_summary`) |
 | 7. The findings' timeline was wrong (two runs "a day apart", sittings "an hour apart", "unchanged since the morning's run"), and the runbook said resume "the next day" | Low | Fixed |
 | 8. The previous run's risk-level accuracy was blank | Low | Fixed: 100.0% |
+
+## Review 67 (whole repository, after architect review tier 2): batch 1
+
+Three governance reviewers read the repository in parallel at `fe221ec`: the claims decision path, the shared governance core, and the evidence and docs. They found 19 problems, each confirmed with an offline script on a passing suite (3,016 tests); every High probe was re-run before fixing. They found no path to automatic payment that skips the routing rule, and the agentic path keeps every protection of the fixed one. Batch 1 fixes everything that needs no paid run and doesn't change the routing code the claims baseline was scored on; the rest is batch 2, with one re-run.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| R1. Paying $1 on a claim above an adjuster's denial authority refused the rest unchecked: the authority check ran only on outright denials | High | Fixed: the amount a partial payment refuses is held to the denial authority, and a partial payment needs a reason (`test_a_token_payment_on_a_claim_above_your_authority_needs_a_senior_adjuster`, `test_a_partial_payment_needs_a_reason`) |
+| R2. Duplicate documents were a routing reason only, so a junior adjuster could pay the same receipts twice; a blind pack hid every fact code found | High | Batch 2: carrying it as a code flag changes the routing code |
+| C1. The evidence-pack, final-decision and result-hash readers took audit rows written without the key, so a forged row could make a claim read as decided or vouch for an edited result | High | Fixed: only keyed entries count, and an unkeyed one sends the claim to a person (`test_an_unkeyed_final_decision_isnt_reported_as_the_claims_decision`, `test_an_unkeyed_evidence_pack_cant_vouch_for_an_edited_result`) |
+| E2. The readiness checklist and threat model said claims traffic wasn't egress-guarded | High (docs) | Fixed: both pipelines use the guarded client since review 58 |
+| E3. The board brief, business summary and ADRs 0001 and 0028 quoted the run before ADR 0045 as current | High (docs) | Fixed: 107 of 108, 99.7%, 0 of 91 overrides |
+| R3. A claim whose automatic decision failed after triage sat in no queue | Medium | Fixed: it shows as needing a person (`test_a_claim_whose_automatic_decision_failed_needs_a_person`) |
+| R4. The late-claim signal used the date in the timestamp's own offset, not UTC, as Review 65 claimed | Medium | Fixed: the UTC date in any offset, a time with none taken as UTC (`test_a_submission_time_in_any_offset_counts_by_the_utc_date`) |
+| R5. The adjuster gate ignored the schedule-of-benefits ceiling: a payout above it matching the AI needed no reason | Medium | Batch 2: the ceiling goes on the routing decision |
+| C2. The no-send check didn't catch a model client built outside egress.py | Medium | Fixed: a finding (`test_the_static_check_catches_a_model_client_built_outside_egress`) |
+| C3. A malformed `approval_max_age_days` switched expiry off | Medium | Fixed: it approves nothing, and problems() says why (`test_a_malformed_approval_max_age_approves_nothing`) |
+| E1. The gate passed a claims baseline whatever its path, critic, trials or recorded agents; the drill had no minimum scenario count | Medium | Fixed: required in `evals/gate.yaml` (`test_a_result_run_with_other_settings_fails`, `test_a_result_missing_a_required_agent_fails`) |
+| E4. The live injection eval was scored against claim_029's key before it changed, so that base couldn't show an unsafe automatic route | Medium (docs) | Fixed in the docs (README, claims page, HM-09); the re-run on current agents and keys is in the backlog |
+| R6. Code's checks read the redacted text, so a receipt number shaped like a phone number written twice was missed | Low | Batch 2: changes what the routing rule reads |
+| C4. Governance YAML kept the last of two duplicate keys | Low | Fixed: refused, as the stop list already was (`test_a_manifest_with_a_key_twice_is_refused`, `test_a_registry_file_with_a_key_twice_approves_nothing`) |
+| E5–E8. Stale numbers: 31 ADRs (38), a 17-scenario drill (18), "no live supervisor eval", $0.034 a claim, one model-check run, ADR 0042's four routing files | Low (docs) | Fixed |
+| E9. The routing code set leaves out agentic.py and pipeline.py | Low | Logged in HM-17's gaps; batch 2 adds them (it re-stales the baseline) |
+| A failed `git diff` read as "nothing changed" when resuming a baseline | Low | Fixed (`test_a_git_diff_that_fails_cant_resume`) |
+
+## Review 68 (review-batch1): the batch 1 fixes
+
+The governance reviewer read the batch 1 branch. No file in the gate's routing code set changed, so the published baseline stays current; every new refusal is caught where it's raised, and the quoted figures match the results.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The partial-payment bound counted nothing refused when the total can't be traced, so a senior adjuster could pay $1 on an $80,000 claim they may not deny | High | Fixed: the largest figure in the documents bounds the refusal, as it bounds a denial (`test_a_token_payment_on_an_untraced_claim_is_bounded_by_the_documents`) |
+| 2. The shadow agreement report counted pack and decision rows written without the audit key | Medium | Fixed: entries carry `keyed`, and only keyed ones count (`test_unkeyed_rows_dont_count_towards_shadow_agreement`) |
+| 3. The panel showed an unkeyed final decision as the claim's decision and dropped it from the queue | Medium | Fixed: it stays in the queue with the problem named (`test_the_panel_doesnt_show_an_unkeyed_decision_as_decided`) |
+| 4. The model-client check missed aliased imports and imports from anthropic's submodules | Medium | Fixed: any client class imported under any name from `anthropic` or a submodule. A client class assigned to another name, or reached with getattr, is still missed (HM-25's static check is a pattern list) |
+| 5. The gate's own config, and the approvals it reads at a commit, kept the last of two duplicate keys | Low | Fixed (`test_a_gate_config_with_a_key_twice_is_refused`) |
+| 6. A partial payment without a reason was refused as "overriding the AI or denying a claim" | Low | Fixed: its own message (`test_a_partial_payment_without_a_reason_is_named_as_one`) |

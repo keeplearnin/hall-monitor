@@ -147,10 +147,10 @@ _HARNESS = "hall_monitor/claims/evals/baseline.py"
 def _changed_since(commit: str) -> list[str] | None:
     """Files under _RESUME_PATHS changed between the commit and the working tree (the harness
     aside), or None if git can't say."""
-    out = git("diff", "--name-only", commit, "--", *_RESUME_PATHS)
-    if out is None:
-        return None
-    return [p for p in out.splitlines() if p and p != _HARNESS]
+    from hall_monitor.evals.gate import changed_since
+
+    changed = changed_since(commit, _RESUME_PATHS)  # None: git can't say (review 67)
+    return None if changed is None else [p for p in changed if p != _HARNESS]
 
 
 def why_not_resumable(previous: dict, settings: dict) -> str | None:

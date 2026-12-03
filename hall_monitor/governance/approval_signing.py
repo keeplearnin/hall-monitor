@@ -49,9 +49,9 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from hall_monitor import strict_yaml
 from hall_monitor.governance import signing
 from hall_monitor.governance.deployment import (
     GENERATION_FLOOR_ENV,
@@ -244,7 +244,7 @@ def today() -> date:
 def read_yaml(path: Path) -> dict:
     """A YAML mapping, or {} for anything missing, unreadable or of the wrong shape."""
     try:
-        doc = yaml.safe_load(path.read_text())
+        doc = strict_yaml.load(path.read_text())
     except Exception:
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -267,7 +267,7 @@ def _parse(raw: bytes | None) -> dict:
     if raw is None:
         return {}
     try:
-        doc = yaml.safe_load(raw)
+        doc = strict_yaml.load(raw)
     except Exception:
         return {}
     return doc if isinstance(doc, dict) else {}
@@ -291,6 +291,11 @@ class _Context:
         self.people = self._root_signed_people(owners_doc)
         max_age = owners_doc.get("approval_max_age_days")
         self.max_age = max_age if type(max_age) is int and max_age >= 0 else None
+        # Set but not a whole number of 0 or more: a typo mustn't switch expiry off, so the
+        # owners file counts as unsigned (review 67).
+        self.max_age_malformed = "approval_max_age_days" in owners_doc and self.max_age is None
+        if self.max_age_malformed:
+            self.people = None
         self.budgets = _mapping(_parse(self.files.get(BUDGETS_FILE)).get("workflows"))
         self._claims_owner: str | None = None
         # True when choosing what someone should sign (unsigned_by): the claims owner is the one
@@ -529,7 +534,7 @@ def unsigned_reason(registry_dir: Path, kind: str, digest: str) -> str:
     refusal: the approvals file can't be read, it records another version, or the right people
     haven't signed it."""
     try:
-        approvals = yaml.safe_load((registry_dir / APPROVALS_FILE).read_text())
+        approvals = strict_yaml.load((registry_dir / APPROVALS_FILE).read_text())
     except Exception as exc:
         return f"can't be checked: {APPROVALS_FILE} can't be read ({type(exc).__name__})"
     if not isinstance(approvals, dict):
@@ -569,6 +574,11 @@ def problems(registry_dir: Path) -> list[str]:
         return [
             f"{OWNERS_FILE} generation {generation} is older than {floor}, the lowest trusted "
             "here, so nothing is approved"
+        ]
+    if ctx.max_age_malformed:
+        return [
+            f"{OWNERS_FILE}'s approval_max_age_days isn't a whole number of 0 or more, so "
+            "nothing is approved"
         ]
     if ctx.people is None:
         return [f"{OWNERS_FILE} isn't signed by the governance root, so nothing is approved"]

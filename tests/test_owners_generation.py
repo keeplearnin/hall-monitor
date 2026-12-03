@@ -197,3 +197,40 @@ def test_verify_reports_an_unwritable_mark(registry_dir, monkeypatch, tmp_path, 
     finally:
         blocked.chmod(0o700)
     assert "not recorded" in capsys.readouterr().out
+
+
+# --- Review 67 --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", ["0", 0.0, "0d", -1, True])
+def test_a_malformed_approval_max_age_approves_nothing(registry_dir, bad):
+    """A typo in approval_max_age_days mustn't switch expiry off: nothing is approved, and
+    problems() says why."""
+    owners = registry_dir / "owners.yaml"
+    doc = yaml.safe_load(owners.read_text())
+    doc["approval_max_age_days"] = bad
+    owners.write_text(yaml.safe_dump(doc))
+    sign_approvals(registry_dir)
+    assert rules.verified_approvals(registry_dir)["agents"] == {}
+    assert any("approval_max_age_days" in p for p in rules.problems(registry_dir))
+
+
+def test_a_registry_file_with_a_key_twice_approves_nothing(registry_dir):
+    """YAML keeps the last of two keys, so a second key added below a comment block would
+    mislead a reviewer of the diff: refused, as the stop list already is."""
+    owners = registry_dir / "owners.yaml"
+    owners.write_text(owners.read_text() + "\ngeneration: 1\n")
+    assert rules.verified_approvals(registry_dir)["agents"] == {}
+
+
+def test_a_manifest_with_a_key_twice_is_refused(tmp_path):
+    import shutil
+
+    from hall_monitor.registry import Registry, RegistryError
+
+    path = tmp_path / "registry"
+    shutil.copytree(TEST_REGISTRY_DIR, path)
+    manifest = next(p for p in sorted(path.glob("*.yaml")) if "allowed_tools" in p.read_text())
+    manifest.write_text(manifest.read_text() + "\nallowed_tools: [claims_history]\n")
+    with pytest.raises((RegistryError, ValueError)):
+        Registry.from_dir(path)

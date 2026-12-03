@@ -257,6 +257,8 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
     in_gateway = rel == GATEWAY_MODULE
     # Names this file binds to the os module, to egress.py and to fastmcp.
     os_names, egress_names, fastmcp_names = {"os"}, {"egress"}, {"fastmcp"}
+    # Names this file binds to the anthropic module, or to its Client and AsyncClient aliases.
+    anthropic_names = {"anthropic"}
 
     def flag(node: ast.AST, rule: str, detail: str) -> None:
         found.append(Finding(rel, getattr(node, "lineno", 0), rule, detail))
@@ -280,6 +282,8 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
                     egress_names.add(alias.asname)
                 if alias.name == "fastmcp":
                     fastmcp_names.add(alias.asname or "fastmcp")
+                if alias.name == "anthropic":
+                    anthropic_names.add(alias.asname or "anthropic")
         elif isinstance(node, ast.ImportFrom) and node.level > 0 and not in_egress:
             # Relative imports of egress.py, or of its internals, from inside the package.
             names = {alias.name for alias in node.names}
@@ -295,6 +299,13 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
                 for name in sorted(names):
                     if (node.module, name) in BANNED_FROM:
                         flag(node, "banned_import", f"{node.module}.{name}")
+            if node.module == "anthropic" or node.module.startswith("anthropic."):
+                # Any client class, or an alias of one, imported under any name (review 67).
+                anthropic_names |= {
+                    a.asname or a.name
+                    for a in node.names
+                    if a.name in MODEL_CLIENTS | {"Client", "AsyncClient"}
+                }
             if node.module == "importlib" and "import_module" in names:
                 flag(node, "dynamic_import", "import_module can load a sending module")
             if node.module == "os":
@@ -315,7 +326,7 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
             if _dotted(node.value).split(".")[0] in fastmcp_names:
                 flag(node, "remote_mcp", f"fastmcp's {node.attr} can reach a remote server")
         elif isinstance(node, ast.Call):
-            _check_call(node, flag, os_names)
+            _check_call(node, flag, os_names, in_egress, frozenset(anthropic_names))
     return found
 
 
@@ -329,9 +340,43 @@ def _dotted(node: ast.AST) -> str:
     return ""
 
 
-def _check_call(node: ast.Call, flag, os_names: set[str]) -> None:
+# The Anthropic SDK's client classes: built anywhere but egress.py, a client reads
+# ANTHROPIC_BASE_URL and skips the egress guard, its refusal log and the pinned telemetry setting
+# (review 67). Naming one in a type hint is fine; calling it is a finding.
+MODEL_CLIENTS = frozenset(
+    {
+        "Anthropic",
+        "AsyncAnthropic",
+        "AnthropicBedrock",
+        "AsyncAnthropicBedrock",
+        "AnthropicVertex",
+        "AsyncAnthropicVertex",
+    }
+)
+
+
+def _check_call(
+    node: ast.Call,
+    flag,
+    os_names: set[str],
+    in_egress: bool = False,
+    anthropic_names: frozenset[str] = frozenset({"anthropic"}),
+) -> None:
     func = node.func
     name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+    # anthropic.Client and anthropic.AsyncClient are aliases of the client classes.
+    anthropic_client = (
+        name in MODEL_CLIENTS
+        or (
+            name in ("Client", "AsyncClient")
+            and isinstance(func, ast.Attribute)
+            and _dotted(func.value) in anthropic_names
+        )
+        or (isinstance(func, ast.Name) and func.id in anthropic_names - {"anthropic"})
+    )
+    if anthropic_client and not in_egress:
+        flag(node, "model_client_outside_egress", f"{name}() is built only in {EGRESS_MODULE}")
+        return
     if name in ("__import__", "import_module"):
         flag(node, "dynamic_import", f"{name}() can load a sending module")
     elif name == "getattr" and len(node.args) >= 2:

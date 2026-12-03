@@ -28,6 +28,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from hall_monitor.strict_yaml import UniqueKeyLoader
+
 STOPS_FILENAME = "stops.yaml"
 STOP_ID_PATTERN = r"^stop-\d{4,}$"
 
@@ -40,18 +42,9 @@ HEADER = (
 )
 
 
-class _UniqueKeyLoader(yaml.SafeLoader):
-    """Refuses a mapping with a key twice: YAML would keep the last, and `stops: []` added at
-    the end of the file would hide every stop above it."""
-
-    def construct_mapping(self, node, deep=False):
-        keys = [self.construct_object(k, deep=deep) for k, _ in node.value]
-        duplicates = sorted({str(k) for k in keys if keys.count(k) > 1})
-        if duplicates:
-            raise yaml.constructor.ConstructorError(
-                None, None, f"duplicate key: {', '.join(duplicates)}", node.start_mark
-            )
-        return super().construct_mapping(node, deep=deep)
+# Refuses a mapping with a key twice: YAML would keep the last, and `stops: []` added at the end
+# of the file would hide every stop above it.
+_UniqueKeyLoader = UniqueKeyLoader
 
 
 def load_yaml(path: Path):

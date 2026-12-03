@@ -15,9 +15,9 @@ import json
 from pathlib import Path
 from typing import Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
+from hall_monitor import strict_yaml
 from hall_monitor.governance.approval_signing import unsigned_reason, verified_approvals
 from hall_monitor.registry import (
     BUDGETS_FILENAME,
@@ -98,7 +98,7 @@ class Budgets(BaseModel):
 
 
 def load_budgets(path: Path = DEFAULT_REGISTRY_DIR / BUDGETS_FILENAME) -> Budgets:
-    budgets = Budgets.model_validate(yaml.safe_load(path.read_text()))
+    budgets = Budgets.model_validate(strict_yaml.load(path.read_text()))
     budgets.check(frozenset(p["id"] for p in load_owners(path.parent / OWNERS_FILENAME)))
     return budgets
 

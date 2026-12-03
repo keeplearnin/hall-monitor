@@ -19,7 +19,16 @@ checks:
     required: true
     stale: fail
     code: routing
+    # How it must have been run (review 67): the agentic path with the critic, every claim three
+    # times, and every claims agent recorded, so a change to any of them makes it stale.
+    meta:
+      path: agentic
+      critic: true
+      claims: 36
+      trials: 3
+    agents: [claims_supervisor, intake, coverage_check, risk_fraud, critic, recommendation]
     min:
+      runs: 108
       extraction_accuracy: 0.97
       coverage_reasoning_accuracy: 0.95
       route_accuracy: 0.95
@@ -94,6 +103,8 @@ checks:
     required: true
     code: routing
     mode: scripted-drill
+    min:
+      scenarios: 18  # a drill with fewer scenarios than published can't pass on "0 failed"
     max:
       failed: 0
 

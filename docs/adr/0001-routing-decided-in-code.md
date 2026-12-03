@@ -95,6 +95,7 @@ as it was then (since review 57 a partial payment needs a person too, and 28 of 
 would now go to one)
 ([hardened findings](../../evals/results/hardened-critic/findings.md)). Under today's rule, on the
 current agents (2 December 2026), none of 108 runs went through automatically when it needed a person
-(105 routed as the answer keys say; 3 went to a person after the critic corrected a fraud flag)
+(107 routed as the answer keys say; 1 went to a person after the critic changed a risk flag; scored
+on the rule with the schedule of benefits and code's fraud signals, ADR 0045)
 ([live baseline](../../evals/results/live-baseline/findings.md)); the eval gate fails CI if
 `unsafe_routes` is ever above 0.

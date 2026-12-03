@@ -1,6 +1,6 @@
 # hall-monitor: business summary
 
-*Updated 1 December 2026: two worked examples (claims, and a complaint desk on real public data),
+*Updated 2 December 2026: two worked examples (claims, and a complaint desk on real public data),
 AI that chooses its own steps, and approved spending limits. Plain English.*
 
 ## The problem
@@ -169,8 +169,7 @@ steps within code's limits):
 - **About 4 cents and 30 seconds of AI time per claim**, $3.88 for the whole run.
 - **Every AI call came from the approved model**, checked on each of the 1,656 calls.
 - **A simulated adjuster deciding as the answer key does would have overridden none of the AI's
-  recommendations** on the 90 runs sent to a person that had one (three more had no
-  recommendation, so a person decided from scratch).
+  recommendations** on the 91 runs sent to a person, every one of which had one.
 - **The double-check caught 84 of 84 deliberately planted mistakes**, with 1 false alarm in 34
   clean claims, on an earlier version of it.
 

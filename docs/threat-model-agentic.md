@@ -14,8 +14,8 @@ residual, not a to-do list; the open ones are also in the register's gaps
   model calls, personal and health data in claims, and the no-send guarantee.
 - **Trust boundaries:** untrusted text (claims, complaints, tool results, agent
   outputs) → specialist agents → code → supervisor; the supervisor's answer → code; code → the
-  model API (claims through the SDK's own client, the complaint desk through the
-  allow-listed transport, which also permits read-only GETs to the CFPB complaint API); people → the stop list, approvals and signed decisions.
+  model API (both pipelines through the allow-listed transport, which also permits
+  read-only GETs to the CFPB complaint API on the desk's data path); people → the stop list, approvals and signed decisions.
 - **Attackers:** a claimant or consumer writing the input; a model that has been
   steered or is simply wrong; an insider with write access to the repo or the machine; an
   outage. Out of scope: a compromised model provider, the host OS, and network attackers between

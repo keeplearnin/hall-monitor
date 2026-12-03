@@ -34,6 +34,7 @@ from types import ModuleType
 import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from hall_monitor import strict_yaml
 from hall_monitor.budgets import load_budgets
 from hall_monitor.claims.agents import (
     coverage_check,
@@ -287,7 +288,7 @@ def _resume(stop_id: str, person: str, key: Ed25519PrivateKey, at: str) -> dict[
 def _manifests():
     for file in sorted(DEFAULT_REGISTRY_DIR.glob("*.yaml")):
         if file.name not in NON_MANIFEST_FILES:
-            yield AgentManifest.model_validate(yaml.safe_load(file.read_text()))
+            yield AgentManifest.model_validate(strict_yaml.load(file.read_text()))
 
 
 def _check_generation_raised(owners_doc: dict, approvals: dict) -> None:

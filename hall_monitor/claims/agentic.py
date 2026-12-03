@@ -83,6 +83,7 @@ from hall_monitor.claims.pipeline import (
     _policy_numbers_in,
     _problems,
     _Run,
+    utc_date,
 )
 from hall_monitor.claims.routing import (
     STEPS_MISSING,
@@ -548,7 +549,7 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             policy=state.policy,
             claim_text=source_text(ctx.claim),
             documents_text=documents_text(ctx.claim),
-            submitted_on=ctx.claim.submitted_at.date(),
+            submitted_on=utc_date(ctx.claim.submitted_at),
         )
         if reasons:
             routing = routing.model_copy(
