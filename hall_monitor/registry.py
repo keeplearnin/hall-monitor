@@ -19,6 +19,7 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from hall_monitor import strict_yaml
 from hall_monitor.kill_switch import STOPS_FILENAME, load_stops
 from hall_monitor.no_send import tool_problems
 
@@ -209,7 +210,7 @@ def load_approvals(path: Path = DEFAULT_REGISTRY_DIR / APPROVALS_FILENAME) -> di
 
 def load_owners(path: Path = DEFAULT_REGISTRY_DIR / OWNERS_FILENAME) -> list[dict]:
     """The people who may own an agent. An owner is a person, never a team."""
-    return yaml.safe_load(path.read_text())["owners"]
+    return strict_yaml.load(path.read_text())["owners"]
 
 
 class Registry:
@@ -269,7 +270,13 @@ class Registry:
         for file in sorted(path.glob("*.yaml")):
             if file.name in NON_MANIFEST_FILES:
                 continue
-            manifest = AgentManifest.model_validate(yaml.safe_load(file.read_text()))
+            try:
+                raw = strict_yaml.load(file.read_text())
+            except yaml.YAMLError as exc:  # a key twice, or not YAML: refused (review 67)
+                raise ValueError(
+                    f"{file.name}: not a valid manifest ({type(exc).__name__})"
+                ) from exc
+            manifest = AgentManifest.model_validate(raw)
             if manifest.id != file.stem:
                 raise ValueError(f"{file.name}: id {manifest.id!r} must match the file name")
             manifests.append(manifest)

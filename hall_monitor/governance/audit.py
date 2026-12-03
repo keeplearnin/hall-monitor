@@ -369,23 +369,55 @@ class AuditLog:
     def has(self, claim_id: str, event: str) -> bool:
         return self._first(claim_id, event) is not None
 
+    def _rows(self, claim_id: str, event: str, limit: int) -> list[tuple]:
+        """(seq, payload, entry_hash, entry_mac) of a claim's entries of one kind, in order."""
+        mac = "entry_mac" if self._has_mac_column() else "NULL"
+        return self._db.execute(
+            f"SELECT seq, payload, entry_hash, {mac} FROM audit_log WHERE claim_id = ?"
+            " AND event = ? ORDER BY seq LIMIT ?",
+            (claim_id, event, limit),
+        ).fetchall()
+
     @_locked
     def final_decision(self, claim_id: str) -> dict | None:
-        """The final decision the log recorded for a claim (there is at most one)."""
-        row = self._first(claim_id, "final_decision")
-        return json.loads(row[1]) if row else None
+        """The final decision the log recorded for a claim (there is at most one), only if it
+        was written with this log's key. Raises EvidenceChanged if the claim's final-decision
+        entry wasn't: a row written into the file without the key can't make a claim read as
+        decided (review 67)."""
+        rows = self._rows(claim_id, "final_decision", 1)
+        if not rows:
+            return None
+        seq, payload, digest, mac = rows[0]
+        if not self._authentic(seq, digest, mac):
+            raise EvidenceChanged(
+                f"the final decision recorded for {claim_id} wasn't written with the audit key"
+            )
+        return json.loads(payload)
 
     def _evidence_entry(self, claim_id: str) -> tuple[int, str] | None:
-        rows = self._db.execute(
-            "SELECT seq, payload FROM audit_log WHERE claim_id = ? AND event = 'evidence_pack'"
-            " ORDER BY seq LIMIT 2",
-            (claim_id,),
-        ).fetchall()
+        rows = self._rows(claim_id, "evidence_pack", 2)
         if len(rows) > 1:
             # Triage records at most one pack per claim (the append is once-only), so a second
             # was appended by something else: trust neither.
             raise EvidenceChanged(f"more than one evidence pack is recorded for {claim_id}")
-        return rows[0] if rows else None
+        if not rows:
+            return None
+        seq, payload, digest, mac = rows[0]
+        # Only an entry written with the key vouches for the pack, and for the result and
+        # claim it records (review 67), as only a keyed submission does (review 58).
+        if not self._authentic(seq, digest, mac):
+            raise EvidenceChanged(
+                f"the evidence pack recorded for {claim_id} wasn't written with the audit key"
+            )
+        return seq, payload
+
+    @_locked
+    def evidence_payload(self, claim_id: str) -> dict | None:
+        """The keyed evidence-pack entry's payload (the rollout mode, the hashes), or None.
+        Raises EvidenceChanged as evidence_hash does."""
+        row = self._evidence_entry(claim_id)
+        payload = json.loads(row[1]) if row else None
+        return payload if isinstance(payload, dict) else None
 
     @_locked
     def evidence_hash(self, claim_id: str, *, strict: bool = True) -> str | None:
@@ -452,12 +484,15 @@ class AuditLog:
         pack = self._evidence_entry(claim_id)
         if pack is not None and (recorded := json.loads(pack[1]).get("result_sha256")):
             return recorded
+        mac = "entry_mac" if self._has_mac_column() else "NULL"
         row = self._db.execute(
-            "SELECT payload FROM audit_log WHERE claim_id = ? AND event = 'triage_result'"
-            " AND seq < ? ORDER BY seq DESC LIMIT 1",
+            f"SELECT seq, payload, entry_hash, {mac} FROM audit_log WHERE claim_id = ?"
+            " AND event = 'triage_result' AND seq < ? ORDER BY seq DESC LIMIT 1",
             (claim_id, pack[0] if pack else 2**63 - 1),
         ).fetchone()
-        return json.loads(row[0]).get("result_sha256") if row else None
+        if row is None or not self._authentic(row[0], row[2], row[3]):
+            return None
+        return json.loads(row[1]).get("result_sha256")
 
     @_locked
     def documents_recorded(self, documents_hmac: str, except_claim: str) -> bool:

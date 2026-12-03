@@ -346,3 +346,26 @@ def test_paying_a_claim_code_flagged_for_fraud_needs_a_senior_adjuster():
     result = result.model_copy(update={"routing": flagged})
     with pytest.raises(DecisionRejected, match="senior adjuster"):
         _decide(result, "adj-101", NextStep.PAY, 100.0)
+
+
+# --- Review 67: a partial payment is a partial denial -----------------------------------------
+
+
+def test_a_token_payment_on_a_claim_above_your_authority_needs_a_senior_adjuster():
+    """Paying $1 of claim_003's 6,480 refuses 6,479: a junior adjuster who may not deny it
+    outright may not refuse it this way either."""
+    result = _triaged("claim_003")
+    with pytest.raises(DecisionRejected, match="senior adjuster"):
+        _decide(result, "adj-101", NextStep.PAY, 1.0)
+    _decide(result, "adj-201", NextStep.PAY, 1.0)  # the senior adjuster may
+
+
+def test_a_partial_payment_within_your_authority_stands():
+    result = _triaged("claim_014")  # 640 claimed, the policy pays 540
+    _decide(result, "adj-101", NextStep.PAY, 540.0)
+
+
+def test_a_partial_payment_needs_a_reason():
+    result = _triaged("claim_014")
+    with pytest.raises(DecisionRejected, match="reason"):
+        _decide(result, "adj-101", NextStep.PAY, 540.0, reason="ok")

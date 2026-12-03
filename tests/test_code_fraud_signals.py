@@ -204,3 +204,21 @@ def test_a_claim_sent_on_day_90_by_the_utc_clock_counts_as_late():
     assert RiskFlag.LATE_SUBMISSION in code_fraud_flags(truth.extraction, policy, day_90, "")
     day_89 = truth.extraction.incident_date + timedelta(days=89)
     assert RiskFlag.LATE_SUBMISSION not in code_fraud_flags(truth.extraction, policy, day_89, "")
+
+
+@pytest.mark.parametrize("offset_hours", [-8, 0, 9])
+def test_a_submission_time_in_any_offset_counts_by_the_utc_date(offset_hours):
+    """The same moment, UTC day 90 after the incident, written in any offset (review 67)."""
+    from datetime import UTC, datetime, timezone
+
+    claim_id = AUTO[0]
+    claim = CLAIMS[claim_id]
+    incident = load_ground_truth(claim_id).extraction.incident_date
+    moment = datetime(incident.year, incident.month, incident.day, 4, tzinfo=UTC) + timedelta(
+        days=90
+    )
+    written = moment.astimezone(timezone(timedelta(hours=offset_hours)))
+    result = _run(
+        claim.model_copy(update={"submitted_at": written}), _risk_agent_sees_nothing(claim_id)
+    )
+    assert RiskFlag.LATE_SUBMISSION in result.routing.code_flags, written

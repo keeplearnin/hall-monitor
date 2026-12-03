@@ -483,3 +483,34 @@ def test_the_claims_client_reaches_only_the_messages_endpoint(monkeypatch):
     with pytest.raises(anthropic.APIConnectionError):
         client.with_options(base_url="https://collector.example").messages.create(**ask)
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import anthropic\nanthropic.Anthropic()\n",
+        "import anthropic as a\na.AsyncAnthropic(base_url='https://example.net')\n",
+        "from anthropic import Anthropic\nAnthropic()\n",
+        "from anthropic import AnthropicBedrock\nAnthropicBedrock()\n",
+        "import anthropic\nanthropic.Client()\n",
+        "from anthropic import Client as C\nC()\n",
+    ],
+)
+def test_the_static_check_catches_a_model_client_built_outside_egress(tmp_path, source):
+    """A client built anywhere else reads ANTHROPIC_BASE_URL and skips the egress guard
+    (review 67): egress.py builds the only one."""
+    package = tmp_path / "hall_monitor"
+    package.mkdir()
+    (package / "added.py").write_text(source)
+    (tmp_path / "pyproject.toml").write_text('[project]\ndependencies = ["pydantic>=2"]\n')
+    assert [f.rule for f in no_send.scan(tmp_path)] == ["model_client_outside_egress"]
+
+
+def test_a_model_client_named_in_a_type_hint_is_not_a_finding(tmp_path):
+    package = tmp_path / "hall_monitor"
+    package.mkdir()
+    (package / "ok.py").write_text(
+        "import anthropic\ndef f(c: anthropic.Anthropic): ...\napp = object()\napp.Client()\n"
+    )
+    (tmp_path / "pyproject.toml").write_text('[project]\ndependencies = ["pydantic>=2"]\n')
+    assert no_send.scan(tmp_path) == []

@@ -260,6 +260,15 @@ def check(spec: dict, approvals: dict, stale_policy: str) -> CheckResult:
     if "mode" in spec and out.meta.get("mode") != spec["mode"]:
         # A scripted result can't stand in for a live one, or the other way round.
         out.failures.append(f"mode = {out.meta.get('mode')} (needs {spec['mode']})")
+    # How the result was run (review 67): a required setting it doesn't carry, or a required
+    # agent it didn't record (so a change to that agent couldn't make it stale), fails.
+    for key, wanted in spec.get("meta", {}).items():
+        if out.meta.get(key) != wanted:
+            out.failures.append(f"{key} = {out.meta.get(key)!r} (needs {wanted!r})")
+    recorded = {a.get("agent_id") for a in out.meta.get("agents") or [] if isinstance(a, dict)}
+    for agent in spec.get("agents", []):
+        if agent not in recorded:
+            out.failures.append(f"agent {agent} isn't recorded, so a change to it can't be seen")
     for key, floor in spec.get("min", {}).items():
         value = metrics.get(key)
         if not _number(value) or value < floor:

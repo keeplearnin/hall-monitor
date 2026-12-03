@@ -17,6 +17,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 import anthropic
@@ -136,6 +137,14 @@ class _Run:
 
     def critic_changed(self) -> list[str]:
         return sorted({f"{r.stage.value}.{f}" for r in self.history for f in r.changed_fields})
+
+
+def utc_date(moment: datetime) -> date:
+    """The UTC date of a submission time, whatever offset it was written in (a time with no
+    offset is taken as UTC): the late-claim signal counts days by it (review 67)."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).date()
 
 
 def _cost(run: _Run) -> float:
@@ -543,7 +552,7 @@ def _triage(
         policy=policy,
         claim_text=source_text(claim),
         documents_text=documents_text(claim),
-        submitted_on=claim.submitted_at.date(),
+        submitted_on=utc_date(claim.submitted_at),
     )
     return TriageResult(
         claim_id=claim.claim_id,

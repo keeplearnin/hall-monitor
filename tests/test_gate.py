@@ -247,3 +247,38 @@ def test_a_routing_file_added_since_the_scored_commit_makes_the_check_stale(tmp_
     ok, [result] = run_gate(_tied(tmp_path, agents=[], commit=scored, extra={"code": "routing"}))
     assert result.state == "stale", result.failures
     assert any("routing" in n for n in result.notes)
+
+
+# --- Review 67: the gate checks how a result was run --------------------------------------------
+
+
+def test_a_result_run_with_other_settings_fails(tmp_path):
+    """A required `meta:` value the result doesn't carry (another path, the critic off)."""
+    config = _tied(tmp_path, extra={"meta": {"path": "agentic", "critic": True}})
+    results = tmp_path / "results.json"
+    data = json.loads(results.read_text())
+    data["meta"] |= {"path": "fixed", "critic": False}
+    results.write_text(json.dumps(data))
+    ok, [result] = run_gate(config)
+    assert not ok and any("path" in f for f in result.failures)
+    assert any("critic" in f for f in result.failures)
+
+
+def test_a_result_missing_a_required_agent_fails(tmp_path):
+    """A baseline that recorded only some agents can't go stale when the others change."""
+    agents = [a for a in _current_agents() if a["agent_id"] == "intake"]
+    config = _tied(tmp_path, agents=agents, extra={"agents": ["intake", "critic"]})
+    ok, [result] = run_gate(config)
+    assert not ok and any("critic" in f for f in result.failures)
+
+
+def test_the_published_claims_baseline_and_drill_carry_their_run_requirements():
+    from hall_monitor.evals.gate import ROOT
+
+    spec = yaml.safe_load((ROOT / "evals/gate.yaml").read_text())
+    by_name = {c["name"]: c for c in spec["checks"]}
+    baseline = by_name["Pipeline baseline (36 claims, agentic path)"]
+    assert baseline["meta"] == {"path": "agentic", "critic": True, "claims": 36, "trials": 3}
+    assert {"claims_supervisor", "critic"} <= set(baseline["agents"])
+    assert baseline["min"]["runs"] == 108
+    assert by_name["Day-one drill, scripted"]["min"]["scenarios"] >= 18

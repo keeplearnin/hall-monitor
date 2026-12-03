@@ -268,11 +268,13 @@ def _signed_as_sent(claim_id: str, decision: AdjusterDecision) -> bool:
 def _logged_mode(audit: AuditLog, claim_id: str) -> str:
     """The rollout mode the log recorded when the claim was triaged. A log written before the
     setting existed recorded none, and those claims ran in auto."""
-    for entry in audit.entries(claim_id):
-        if entry["event"] == "evidence_pack":
-            payload = entry["payload"] if isinstance(entry["payload"], dict) else {}
-            return payload.get("rollout_mode", RolloutMode.AUTO.value)
-    return RolloutMode.SHADOW.value  # nothing recorded: the most cautious
+    try:
+        payload = audit.evidence_payload(claim_id)
+    except EvidenceChanged:  # not written with the key: the most cautious (review 67)
+        return RolloutMode.SHADOW.value
+    if payload is None:
+        return RolloutMode.SHADOW.value  # nothing recorded: the most cautious
+    return payload.get("rollout_mode", RolloutMode.AUTO.value)
 
 
 def _already_decided(claim_id: str) -> str:
@@ -391,7 +393,10 @@ class ClaimWorkflow:
 
     def decide(self, claim_id: str, decision: AdjusterDecision) -> dict:
         """Resume a claim waiting for an adjuster. Returns its status."""
-        logged = self.audit.final_decision(claim_id)
+        try:
+            logged = self.audit.final_decision(claim_id)
+        except EvidenceChanged as exc:  # a person checks the log first (review 67)
+            raise ValueError(f"{exc}; a person must check the audit log") from exc
         if logged is not None:
             # The log, not the checkpoint, says whether it was decided: a checkpoints file
             # restored from a backup must not let a claim be decided, and paid, again. The same
@@ -413,7 +418,10 @@ class ClaimWorkflow:
         if not values:
             return {"claim_id": claim_id, "state": "unknown"}
         # The log, not the checkpoint, says whether and how a claim was decided.
-        logged_final = self.audit.final_decision(claim_id)
+        try:
+            logged_final = self.audit.final_decision(claim_id)
+        except EvidenceChanged as exc:
+            return {"claim_id": claim_id, "state": "needs_a_person", "problem": str(exc)}
         if logged_final is not None:
             checkpoint_final = values.get("final")
             if checkpoint_final is not None and self._matches(checkpoint_final, logged_final):
@@ -464,6 +472,15 @@ class ClaimWorkflow:
                 if (stored or values["evidence"]).get("blind")
                 else values["result"]["routing"]["reasons"],
                 "previous_decision_rejected": values.get("rejected"),
+            }
+        if "result" in values and "auto" in snapshot.next:
+            # Triage routed the claim to the automatic step, which failed before recording a
+            # decision (a crash, a failed audit write, a state the log doesn't match): it can't
+            # be resumed or restarted, so a person must decide it (review 67).
+            return {
+                "claim_id": claim_id,
+                "state": "needs_a_person",
+                "problem": "the automatic decision wasn't recorded; a person must decide it",
             }
         if "result" not in values and self.audit.has(claim_id, "evidence_pack"):
             # Triage finished and was logged, but the checkpoint never got the result (a crash

@@ -95,7 +95,12 @@ def test_payout_above_authority_needs_a_senior_adjuster(db):
 
 def test_paying_a_flagged_claim_needs_a_senior_adjuster(db):
     _submit(db, "claim_006")  # pay 100, duplicate receipt flagged
-    pay = {"next_step": NextStep.PAY, "payout_usd": 100.0}
+    # A partial payment (100 of 173.40) is a partial denial and needs a reason (review 67).
+    pay = {
+        "next_step": NextStep.PAY,
+        "payout_usd": 100.0,
+        "reason": "One day of delay; the second toiletries receipt is a copy of the first.",
+    }
     status = _decide(db, "claim_006", adjuster_id="adj-101", **pay)
     assert "senior adjuster" in status["previous_decision_rejected"]
     assert _decide(db, "claim_006", adjuster_id="adj-201", **pay)["state"] == "decided"
@@ -1137,3 +1142,71 @@ def test_a_claims_egress_refusal_is_in_the_audit_log_once(tmp_path, monkeypatch)
         )
     refusals = [e for e in log.entries() if e["event"] == "egress_refused"]
     assert len(refusals) == 1 and refusals[0]["payload"]["host"] == "collector.example"
+
+
+# --- Review 67: only keyed audit entries vouch for a claim's state ------------------------------
+
+
+def _append_unkeyed(db, claim_id, event, payload):
+    """A row appended straight into the audit file, correctly chained, without the audit key."""
+    import sqlite3
+    from datetime import UTC, datetime
+
+    from hall_monitor.governance.audit import canonical, entry_hash
+
+    raw = sqlite3.connect(db.with_name("audit.sqlite"), isolation_level=None)
+    seq, prev = raw.execute("SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC").fetchone()
+    at = datetime.now(UTC).isoformat(timespec="microseconds")
+    body = canonical(payload)
+    digest = entry_hash(seq + 1, at, claim_id, event, "pipeline", body, prev)
+    raw.execute(
+        "INSERT INTO audit_log (seq, recorded_at, claim_id, event, actor, payload, prev_hash,"
+        " entry_hash) VALUES (?,?,?,?,?,?,?,?)",
+        (seq + 1, at, claim_id, event, "pipeline", body, prev, digest),
+    )
+    raw.close()
+
+
+def test_an_unkeyed_final_decision_isnt_reported_as_the_claims_decision(db):
+    _submit(db, "claim_004")
+    forged = {"decided_by": "adjuster:adj-201", "next_step": "pay", "payout_usd": 99999.0}
+    _append_unkeyed(db, "claim_004", "final_decision", forged | {"signature": "AAAA"})
+    with _open(db) as workflow:
+        status = workflow.status("claim_004")
+    assert status["state"] == "needs_a_person"
+    assert "audit key" in status["problem"]
+
+
+def test_an_unkeyed_evidence_pack_cant_vouch_for_an_edited_result(db):
+    """The forged-pack scenario, reduced: an evidence-pack row without the key, recorded for a
+    claim, must not be read as the pack triage recorded."""
+    from hall_monitor.governance.audit import AuditLog, EvidenceChanged
+
+    _submit(db, "claim_004")
+    audit = AuditLog(db.with_name("audit.sqlite"))
+    real = audit.evidence_hash("claim_004")
+    assert real
+    # A claim whose only pack row is unkeyed: written into the file for another claim ID.
+    _append_unkeyed(db, "claim_x", "evidence_pack", {"evidence_sha256": real})
+    with pytest.raises(EvidenceChanged, match="audit key"):
+        audit.evidence_hash("claim_x")
+    with pytest.raises(EvidenceChanged, match="audit key"):
+        audit.result_hash("claim_x")
+
+
+def test_a_claim_whose_automatic_decision_failed_needs_a_person(db, monkeypatch):
+    """The auto node failed after triage was saved (a killed process, a failed audit write):
+    the claim must show up for a person, not sit in no queue (review 67)."""
+    import hall_monitor.claims.workflow as wf
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("the audit write failed")
+
+    monkeypatch.setattr(wf, "final_auto", boom)
+    with pytest.raises(RuntimeError):
+        _submit(db, "claim_001")
+    monkeypatch.undo()
+    with _open(db) as workflow:
+        status = workflow.status("claim_001")
+    assert status["state"] == "needs_a_person"
+    assert "automatic decision" in status["problem"]

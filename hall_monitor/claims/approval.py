@@ -18,6 +18,7 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from hall_monitor import strict_yaml
 from hall_monitor.claims.amounts import usd_figures
 from hall_monitor.claims.models import ClaimSubmission, NextStep, RiskLevel, Route, TriageResult
 from hall_monitor.claims.routing import claimed_total_traced
@@ -49,7 +50,7 @@ def load_adjusters(path: Path = ADJUSTERS_FILE) -> dict[str, Adjuster]:
     limit would let any payout pass), or an ID is listed twice (the later entry could otherwise
     change someone's authority)."""
     try:
-        entries = yaml.safe_load(path.read_text())["adjusters"]
+        entries = strict_yaml.load(path.read_text())["adjusters"]
         adjusters = [Adjuster.model_validate(a) for a in entries]
     except yaml.YAMLError:
         raise ValueError(f"{path.name} isn't valid YAML") from None
@@ -303,6 +304,15 @@ def validate_decision(
                 f"payout exceeds {adjuster.id}'s authority of "
                 f"{adjuster.authority_limit_usd:,.0f}; a senior adjuster must decide"
             )
+        # Paying less than was claimed refuses the rest: a partial denial, held to the same
+        # authority as a denial (review 67), so a token payment can't refuse what the adjuster
+        # couldn't deny outright.
+        refused = claimed - decision.payout_usd if claimed is not None else 0.0
+        if refused > adjuster.authority_limit_usd + 0.005:
+            raise DecisionRejected(
+                f"refusing {refused:,.2f} of the {claimed:,.2f} claimed exceeds {adjuster.id}'s "
+                f"authority of {adjuster.authority_limit_usd:,.0f}; a senior adjuster must decide"
+            )
         if result.risk is None and not senior:
             # Stopped before the fraud check (or before intake): nothing bounds or vets this
             # payment except the person, so it needs the senior authority.
@@ -320,7 +330,14 @@ def validate_decision(
                 )
     elif decision.payout_usd != 0:
         raise DecisionRejected(f"{decision.next_step.value} can't carry a payout")
-    needs_reason = blind or changes_ai(decision, result) or decision.next_step is NextStep.DENY
+    partial = (
+        decision.next_step is NextStep.PAY
+        and claimed is not None
+        and decision.payout_usd + 0.005 < claimed
+    )
+    needs_reason = (
+        blind or changes_ai(decision, result) or decision.next_step is NextStep.DENY or partial
+    )
     if needs_reason and len(decision.reason.strip()) < MIN_REASON_LENGTH:
         if blind:
             raise DecisionRejected(

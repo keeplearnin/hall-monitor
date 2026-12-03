@@ -309,6 +309,8 @@ _REJECTIONS = (
     r"a payment needs a payout above 0",
     rf"payout exceeds the {_N} claimed",
     rf"payout exceeds [\w-]+'s authority of {_N}; a senior adjuster must decide",
+    rf"refusing {_N} of the {_N} claimed exceeds [\w-]+'s authority of {_N}; a senior adjuster "
+    r"must decide",
     r"paying a claim the AI never assessed for fraud needs a senior adjuster",
     r"paying a claim with a fraud flag or above-low risk needs a senior adjuster",
     r"[a-z_]+ can't carry a payout",

@@ -27,9 +27,9 @@ import json
 from enum import StrEnum
 from pathlib import Path
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from hall_monitor import strict_yaml
 from hall_monitor.governance.approval_signing import verified_approvals
 from hall_monitor.governance.deployment import in_deployment
 from hall_monitor.registry import DEFAULT_REGISTRY_DIR, ROLLOUT_FILENAME, SHADOW_AGREEMENT_FILENAME
@@ -118,7 +118,7 @@ class ShadowAgreement(BaseModel):
 
 
 def load_shadow_agreement(path: Path) -> ShadowAgreement:
-    return ShadowAgreement.model_validate(yaml.safe_load(path.read_text()))
+    return ShadowAgreement.model_validate(strict_yaml.load(path.read_text()))
 
 
 def auto_refused(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> str | None:
@@ -141,7 +141,7 @@ def auto_refused(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> str | None:
 
 
 def load_rollout(path: Path = DEFAULT_REGISTRY_DIR / ROLLOUT_FILENAME) -> Rollout:
-    return Rollout.model_validate(yaml.safe_load(path.read_text()))
+    return Rollout.model_validate(strict_yaml.load(path.read_text()))
 
 
 def approved_mode(registry_dir: Path = DEFAULT_REGISTRY_DIR) -> RolloutMode:

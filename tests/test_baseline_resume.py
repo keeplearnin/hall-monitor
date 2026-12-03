@@ -4,6 +4,8 @@ errored or never ran are re-run, and only when nothing that decides a result has
 
 import json
 
+import pytest
+
 from hall_monitor.claims.evals import baseline
 from hall_monitor.evals.meta import git
 from hall_monitor.registry import load_approvals
@@ -40,6 +42,20 @@ def _previous(**meta):
         },
     ]
     return {"meta": base | meta, "summary": {}, "runs": runs}
+
+
+REAL_GIT = {
+    "test_a_run_before_the_routing_code_changed_cant_resume",
+    "test_a_git_diff_that_fails_cant_resume",
+}
+
+
+@pytest.fixture(autouse=True)
+def _unchanged_tree(request, monkeypatch):
+    """Whether the code changed since a commit depends on the working tree; tests not about
+    that see an unchanged one."""
+    if request.node.originalname not in REAL_GIT:
+        monkeypatch.setattr(baseline, "_changed_since", lambda commit: [])
 
 
 SETTINGS = {"trials": 3, "critic": True, "model_routing": False, "path": "agentic"}
@@ -166,3 +182,18 @@ def test_resume_merges_kept_and_rerun_runs_into_one_summary(tmp_path, monkeypatc
     assert merged["summary"]["errors"] == 0 and merged["summary"]["runs"] == len(claims)
     assert merged["meta"]["resumed"]["runs_rerun"] == 1
     assert list(out.glob("transcripts.*.json"))  # the earlier sitting's file, kept
+
+
+def test_a_git_diff_that_fails_cant_resume(monkeypatch):
+    """A failed `git diff` prints nothing; that must read as "can't say", not "unchanged"."""
+    import subprocess
+
+    real = subprocess.run
+
+    def failing(args, *a, **k):
+        if args[:2] == ["git", "diff"]:
+            return subprocess.CompletedProcess(args, 128, "", "fatal")
+        return real(args, *a, **k)
+
+    monkeypatch.setattr(subprocess, "run", failing)
+    assert "changed since" in baseline.why_not_resumable(_previous(), SETTINGS)
