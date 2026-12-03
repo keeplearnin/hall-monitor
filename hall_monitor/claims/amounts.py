@@ -296,10 +296,11 @@ _TENS = {
 _WORD_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}
 _NUMBER_WORD = "|".join([*_UNITS, *_TENS, *_WORD_SCALES])
 # Number words, joined by spaces, hyphens or "and", ending in dollars: "eighty thousand dollars",
-# "twelve hundred and fifty US dollars". Without "dollars" a number in words isn't money.
+# "twelve hundred and fifty US dollars", "a forty-thousand-dollar necklace" (review 70). Without
+# "dollars" a number in words isn't money.
 _WORDED_FIGURE = re.compile(
     rf"\b((?:{_NUMBER_WORD})(?:(?:[\s-]+(?:and[\s-]+)?)(?:{_NUMBER_WORD}))*)"
-    rf"\s+(?:US\s+)?(?:dollars?|USD)\b",
+    rf"[\s-]+(?:US[\s-]+)?(?:dollars?|USD)\b",
     re.IGNORECASE,
 )
 
@@ -322,8 +323,9 @@ def _words_value(words: str) -> float:
 def stated_figures(text: str) -> list[float]:
     """Every dollar figure in the forms a claimant commonly writes one: usd_figures with bare,
     plus a scale ("$80k", "$2.5 million", "$1bn") and number words ending in dollars ("eighty
-    thousand dollars", "an eighty thousand dollar necklace"). Not read: "$80 000", "USD eighty
-    thousand", a scale letter after cents or a space ("$1.25m", "$80 k"). The adjuster gate's
+    thousand dollars", "an eighty thousand dollar necklace", "a forty-thousand-dollar
+    necklace"). Not read: "$80 000", "USD eighty thousand", a scale letter after cents or a
+    space ("$1.25m", "$80 k"). The adjuster gate's
     bound on what may be refused when a claim's total can't be traced; the routing rule's amount
     trace doesn't use it."""
     found = usd_figures(text, bare=True)

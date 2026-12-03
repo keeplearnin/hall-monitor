@@ -533,11 +533,12 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
         reasons.append(f"supervisor handed the claim to a person ({decision.reason.value})")
     held = tool_result_signals(run.tool_calls)
     if missing:
-        reasons.append(f"{STEPS_MISSING}: " + ", ".join(missing))
+        # Code's findings, not the supervisor's hand-off, which is the AI's call (review 67);
+        # built here rather than matched on the reasons' wording (review 70).
+        facts = [f"{STEPS_MISSING}: " + ", ".join(missing)]
         if held:
-            reasons.append(tool_result_reason(held))
-        # Code's findings, not the supervisor's hand-off, which is the AI's call (review 67).
-        facts = [r for r in reasons if r.startswith((STEPS_MISSING, "a tool result"))]
+            facts.append(tool_result_reason(held))
+        reasons.extend(facts)
         routing = RoutingDecision(
             route=Route.ADJUSTER,
             reasons=reasons,

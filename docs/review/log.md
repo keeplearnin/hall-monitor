@@ -2101,7 +2101,7 @@ Batch 2 fixed the review 67 findings that change the routing code the claims bas
 | #13. The duplicate-documents check was scored on no published path | A day-one drill scenario runs a refiled claim through the workflow on its default agentic path: it waits for a person, and a junior adjuster's payment is refused (`test_the_drill_fails_when_duplicate_documents_are_not_flagged`). The claims baseline passes no audit log, so its route figures still don't include it |
 | #14. The bound on denying an untraced claim missed "$80k" and "eighty thousand dollars" | Fixed: `amounts.stated_figures` reads scales and number words ending in dollars, for the adjuster gate only (`test_a_denial_is_bounded_by_figures_written_with_a_suffix_or_in_words`) |
 | #15. The critic disputed prior-claim flags it couldn't check | The critic reads `claims_history` (manifest 0.6.0, prompt critic-v4; `test_the_critic_reads_the_claims_history_it_checks_flags_against`) |
-| #16. The coverage agent cited clauses it checked as well as those that decide (49% precision) | The prompt lists what to leave out: a limit the claim is under, a condition met, an exclusion that doesn't apply, a deadline kept, a definition only used to read another clause (manifest 0.9.0, prompt coverage-check-v5). The fix states the answer keys' convention, which the same author wrote. Its live run (3 December, $3.95) cut extra clauses from 192 to 13 but left out deciding ones, so coverage reasoning fell to 93.5%, below the gate's 95% ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)). coverage-check-v6 (manifest 0.10.0) also names a definition whose value was applied, a failed condition and a missed deadline; it hasn't been run live, so the claims baseline is stale and the gate fails until it is |
+| #16. The coverage agent cited clauses it checked as well as those that decide (49% precision) | The prompt lists what to leave out: a limit the claim is under, a condition met, an exclusion that doesn't apply, a deadline kept, a definition only used to read another clause (manifest 0.9.0, prompt coverage-check-v5). The fix states the answer keys' convention, which the same author wrote. Its live run (3 December, $3.95) cut extra clauses from 192 to 13 but left out deciding ones, so coverage reasoning fell to 93.5%, below the gate's 95% ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)). coverage-check-v6 (manifest 0.10.0) also names a definition whose value was applied, a failed condition and a missed deadline, with that run's three misses as its examples, so a pass on the same claims would be scored on cases it was written from; it hasn't been run live, so the claims baseline is stale and the gate fails until it is |
 
 ## Review 69 (review-batch2): the batch 2 fixes
 
@@ -2117,3 +2117,19 @@ The governance reviewer read the branch before the paid re-run, so no fix would 
 | 6. A claim in another currency got a ceiling mixing its currency with USD limits | Low | Fixed: no ceiling (`test_a_claim_in_another_currency_has_no_usd_ceiling`) |
 | 7. A claim the agentic supervisor ended with steps missing carried no ceiling | Low | Fixed (`test_a_claim_with_steps_missing_still_carries_the_ceiling`) |
 | 8. (re-check) "two billion dollars" wasn't read | Low | Fixed (`test_more_scales_and_forms_are_read`) |
+
+## Review 70 (review-batch2): the branch without its live re-run
+
+The live re-run on coverage-check-v6 was not paid for, so the last passing claims baseline (before batch 2) was put back as the published one; the gate reports it stale and fails, with thresholds unchanged. The governance reviewer read the whole branch after that. It confirmed the v6 version bump and approvals, that every published result is tied to a clean commit, and that the gate fails as intended. It found seven problems and one lower-priority note; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The README still called the 2 December row and the examples-table result the current agents, and named coverage-check-v4 and critic-v3 as today's prompts | High | Fixed: the agents of 2 December, before batch 2; v6 and critic-v4 named |
+| 2. The claims page's status box said live accuracy was on the current agents | High | Fixed |
+| 3. HM-12's gaps said the baseline is on the current agents, and HM-17's didn't say the gate fails today | High | Fixed, in both gaps |
+| 4. The board brief, regulatory mapping and ADR 0001 said the 108-run result was on the current AI steps | High | Fixed: the steps of 2 December, two of them and the routing changed since |
+| 5. The docs said coverage-check-v6 fixes the misses, though it hasn't been run, and didn't say its examples are the v5 run's three misses | Medium | Fixed: "written from that run's three misses to fix them", and the tuning disclosed in the v5 findings and review 67 batch 2 #16 |
+| 6. The panel's eval-view test also fails while the baseline is stale, and no doc said so | Medium | Recorded in HM-20's gaps; the test passes again on a passing run |
+| 7. "a forty-thousand-dollar necklace" read as no figure, so the bound on denying an untraced claim was 0 | Low | Fixed: hyphens before "dollar" are read (`test_a_hyphenated_figure_in_words_bounds_a_denial`) |
+| Note. The agentic path picked code's findings out of its reasons by matching message text | Low | Fixed: the findings are built directly |
+

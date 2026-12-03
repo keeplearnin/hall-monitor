@@ -10,7 +10,9 @@ override rate is in [override.json](override.json). It cost 3.95 USD.
 
 **It failed the eval gate.** Coverage-reasoning accuracy was 93.5%, below the 95% minimum: the
 new coverage prompt cut the clauses the agent cites but also some the answer key counts as
-deciding. coverage-check-v6 (0.10.0) changes the prompt to fix it and hasn't been run live yet; this
+deciding. coverage-check-v6 (0.10.0) changes the prompt to fix it and hasn't been run live yet; its new
+examples are this run's three misses, so a pass on the same 36 claims would be scored on cases
+the prompt was written from; this
 run is kept as the evidence for that change and isn't the published baseline.
 
 ## Results

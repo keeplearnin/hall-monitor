@@ -88,8 +88,8 @@ commit now makes that result stale; before, the gate reported its commit as miss
 - **Not yet scored live.** The published claims baseline is the run before this amendment, so it
   is stale and the eval gate fails. A run on 3 December routed 108 of 108 right but failed the
   gate on coverage reasoning, through the coverage prompt that ran with it
-  ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)); the fixed prompt,
-  coverage-check-v6, hasn't been run. As below, this doesn't merge before a passing run.
+  ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)); coverage-check-v6,
+  written from that run's three misses to fix them, hasn't been run. As below, this doesn't merge before a passing run.
 
 ## What stays with the agents
 

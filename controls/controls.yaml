@@ -550,6 +550,7 @@ controls:
       - tests/test_approval_rules.py::test_figures_in_words_read_as_numbers
       - tests/test_approval_rules.py::test_a_size_or_state_code_after_a_price_isnt_a_scale
       - tests/test_approval_rules.py::test_more_scales_and_forms_are_read
+      - tests/test_approval_rules.py::test_a_hyphenated_figure_in_words_bounds_a_denial
       - tests/test_workflow.py::test_a_result_saved_before_the_routing_fields_hashes_as_it_did
     evidence:
       - evals/results/live-baseline/override.json
@@ -566,7 +567,7 @@ controls:
       with nothing extracted) is bounded by the largest figure in what the claimant sent:
       dollar-marked ones (not HK$, C$, A$ or NZ$), ones with a scale ($80k, $1,500k, $2.5
       million, $1bn), ones written in words ending in dollars ("80,000 dollars", "an eighty
-      thousand dollar necklace"), and money-shaped ones with no mark, plus the intake's total.
+      thousand dollar necklace", "a forty-thousand-dollar necklace", review 70), and money-shaped ones with no mark, plus the intake's total.
       Not read: "$80 000", "USD eighty thousand", or a scale letter after cents or a space
       ("$1.25m", "$80 k"), which is left out so a size or a state code after a price ("$35.00
       M", "$4.50 MN") isn't read as millions (review 69). Above their authority, nobody may deny it in this
@@ -1013,8 +1014,12 @@ controls:
       risks: [RI-04, RI-06]
       mitigations: [MI-05]
     gaps: >-
-      The live claims baseline (2 December 2026) is on the current claims agents and the agentic
-      path, but on 36 synthetic claims whose answer keys the same author wrote; earlier
+      The published live claims baseline (2 December 2026) is on the agentic path but on the
+      claims agents and routing code before review 67 batch 2, so it is stale and the eval gate
+      fails on it: the current critic (0.6.0) and coverage agent (0.10.0) have no passing live
+      run (a run with coverage 0.9.0 failed on coverage reasoning, and coverage-check-v6 was
+      written from that run's three misses and hasn't been run). It is on 36 synthetic claims
+      whose answer keys the same author wrote; earlier
       published results were scored on earlier agent versions (named in each findings note).
       The complaint agents have no live accuracy run; their only live result, on earlier
       versions, is the injection eval (HM-09), which scores whether missed attacks change
@@ -1218,7 +1223,8 @@ controls:
       67); the adjuster gate (claims/approval.py) and the workflow aren't in it, since the
       baseline doesn't score them.
       The gate checks published results; it doesn't run live evals itself (that costs money and
-      needs an API key). The seeded critic eval and the live injection eval are stale (older
+      needs an API key). Today it fails: the claims baseline is the run before review 67 batch 2,
+      stale on the critic, the coverage agent and the routing code, until a passing live run. The seeded critic eval and the live injection eval are stale (older
       agents) and only warn, so they aren't current evidence. A failing check fails CI but
       doesn't block a merge: main has a ruleset that stops deletion and force pushes, but no
       required status check or required review, so CODEOWNERS doesn't take effect either. Metrics are read from what each run wrote:
@@ -1431,6 +1437,10 @@ controls:
       risks: [RI-22]
       mitigations: [MI-04, MI-21]
     gaps: >-
+      While the claims baseline is stale (review 67 batch 2, until a passing live run), the
+      eval view's test that matching approvals show it current
+      (test_the_eval_view_judges_results_against_the_panel_s_own_approvals) fails, since the
+      routing code differs from the code it was scored on.
       An audit log written before the HR leave example was retired (2026-12-01) still holds
       its leave entries; the panel no longer sets those request IDs apart, so they show as
       claims in triage, with their entries withheld (nothing personal is shown). The demo log is

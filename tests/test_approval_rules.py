@@ -475,6 +475,31 @@ def test_figures_in_words_read_as_numbers():
     assert stated_figures("one of the bags; two thousand miles away") == []
 
 
+def test_a_hyphenated_figure_in_words_bounds_a_denial():
+    """Review 70: "a forty-thousand-dollar necklace" read as nothing, so the bound on denying an
+    untraced claim was 0 and a senior adjuster could deny it above their authority."""
+    from hall_monitor.claims.amounts import stated_figures
+
+    assert 40_000 in stated_figures("a forty-thousand-dollar necklace")
+    assert 10_000 in stated_figures("a ten-thousand-US-dollar watch")
+    decision = signed_decision(
+        "claim_016",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0.0,
+        reason=REASON,
+        evidence_sha256=PACK,
+    )
+    with pytest.raises(DecisionRejected, match="authority"):
+        validate_decision(
+            decision,
+            _untraced(total=20_000.0),
+            PACK,
+            ADJUSTERS,
+            claim_text="I lost a forty-thousand-dollar necklace.",
+        )
+
+
 @pytest.mark.parametrize(
     "text",
     ["Polo shirt $35.00 M\nJeans $60.00 L", "Sales tax $4.50 MN", "Gift card $12.99 K"],
