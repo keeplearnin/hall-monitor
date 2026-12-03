@@ -138,19 +138,40 @@ def publish(out: Path, meta: dict, summary: dict, runs: list[dict]) -> dict:
     return published
 
 
+# What a resumed run must not have changed since the earlier sitting: the code, the claims
+# and answer keys, and the registry. The harness itself may (it is what adds --resume).
+_RESUME_PATHS = ("hall_monitor", "data", "registry")
+_HARNESS = "hall_monitor/claims/evals/baseline.py"
+
+
+def _changed_since(commit: str) -> list[str] | None:
+    """Files under _RESUME_PATHS changed between the commit and the working tree (the harness
+    aside), or None if git can't say."""
+    out = git("diff", "--name-only", commit, "--", *_RESUME_PATHS)
+    if out is None:
+        return None
+    return [p for p in out.splitlines() if p and p != _HARNESS]
+
+
 def why_not_resumable(previous: dict, settings: dict) -> str | None:
-    """Why an earlier run can't be resumed, or None: it must be from a clean tree, scored on
-    the routing code there is now (ADR 0042), on the agents approved now, with the same
-    settings, so the merged result is one system's."""
-    from hall_monitor.evals.gate import CODE, code_digest
+    """Why an earlier run can't be resumed, or None: it must be from a clean tree at a commit
+    on this branch, with nothing under hall_monitor/, data/ or registry/ changed since (the
+    scoring, the pipeline, the routing code, the answer keys), on the agents approved now and
+    with the same settings, so the merged result is one system's (review 66)."""
+    from hall_monitor.evals.gate import _a_commit_on_this_branch
     from hall_monitor.registry import load_approvals
 
     meta = previous.get("meta") or {}
+    if not meta:
+        return "there is no earlier run to resume in this folder"
     if meta.get("git_dirty") or not meta.get("git_commit"):
         return "the earlier run had uncommitted changes or names no commit"
-    then = code_digest(CODE["routing"], meta["git_commit"])
-    if then is None or then != code_digest(CODE["routing"]):
-        return "the routing code has changed since the earlier run"
+    if not _a_commit_on_this_branch(str(meta["git_commit"])):
+        return "the earlier run's commit isn't on this branch"
+    changed = _changed_since(meta["git_commit"])
+    if changed is None or changed:
+        listed = ", ".join((changed or ["git couldn't compare"])[:3])
+        return f"the code, data or registry has changed since the earlier run ({listed})"
     approved = load_approvals()
     for agent in meta.get("agents") or []:
         entry = approved.get(agent.get("agent_id")) or {}
@@ -166,8 +187,21 @@ def why_not_resumable(previous: dict, settings: dict) -> str | None:
 
 def resume_plan(previous: dict, jobs: list[tuple[str, int]]) -> tuple[list[dict], list]:
     """(runs kept, jobs to run): an earlier run that finished is kept; one that errored, or a
-    job it never ran, runs again."""
-    kept = [r for r in previous.get("runs", []) if not r["score"].get("error")]
+    job it never ran, runs again. ValueError on a run that isn't one of the jobs, a job run
+    twice, or a finished run with no result: such a file isn't one sitting's."""
+    wanted = set(jobs)
+    keys = [(r["score"]["claim_id"], r["score"]["trial"]) for r in previous.get("runs", [])]
+    if len(keys) != len(set(keys)):
+        raise ValueError("the earlier run has a claim and trial more than once")
+    if not set(keys) <= wanted:
+        raise ValueError("the earlier run has runs that aren't this run's jobs")
+    kept = []
+    for run in previous.get("runs", []):
+        if run["score"].get("error"):
+            continue
+        if run.get("result") is None:
+            raise ValueError("the earlier run has a finished run with no result")
+        kept.append(run)
     done = {(r["score"]["claim_id"], r["score"]["trial"]) for r in kept}
     return kept, [job for job in jobs if job not in done]
 
@@ -355,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     settings = {
+        "claims": len(list(iter_claims())),
         "trials": args.trials,
         "critic": not args.no_critic,
         "model_routing": args.model_routing,
@@ -363,11 +398,22 @@ def main(argv: list[str] | None = None) -> int:
     previous = None
     if args.resume:
         source = args.out / TRANSCRIPTS
-        previous = json.loads(source.read_text()) if source.exists() else {}
+        text = source.read_text() if source.exists() else ""
+        previous = json.loads(text) if text else {}
         why = why_not_resumable(previous, settings)
+        published = args.out / "results.json"
+        recorded = (
+            ((json.loads(published.read_text()).get("meta") or {}).get("transcripts") or {})
+            if published.exists()
+            else {}
+        ).get("sha256")
+        if why is None and recorded != hashlib.sha256(text.encode()).hexdigest():
+            why = "its transcripts don't match the hash results.json records"
         if why:
             print(f"can't resume: {why}", file=sys.stderr)
             return 2
+        # The earlier sitting's transcripts are overwritten below: keep them under their hash.
+        (args.out / f"transcripts.{recorded[:12]}.json").write_text(text)
 
     load_dotenv()
     claims = list(iter_claims())
@@ -392,7 +438,11 @@ def main(argv: list[str] | None = None) -> int:
     kept: list[dict] = []
     if previous is not None:
         by_id = {c.claim_id: c for c in claims}
-        kept, todo = resume_plan(previous, [(c.claim_id, t) for c, t in jobs])
+        try:
+            kept, todo = resume_plan(previous, [(c.claim_id, t) for c, t in jobs])
+        except ValueError as exc:
+            print(f"can't resume: {exc}", file=sys.stderr)
+            return 2
         jobs = [(by_id[cid], t) for cid, t in todo]
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         outcomes = list(pool.map(lambda job: run_one(*job, context), jobs))

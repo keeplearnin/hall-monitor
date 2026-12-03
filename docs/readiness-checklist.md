@@ -14,7 +14,7 @@ records the skeptical review of this page.
 
 1. **Live accuracy evidence: claims only, on synthetic claims.** The claims agents have a live
    baseline on their current versions (2026-12-02: 36 synthetic claims x 3 on the agentic path,
-   105 of 108 routes right and none unsafe, 99.6% extraction). The desk supervisor and the complaint triage
+   re-scored on the ADR 0045 routing rule: 107 of 108 routes right and none unsafe, 99.7% extraction). The desk supervisor and the complaint triage
    agent have never had a live accuracy run, and nothing has been scored on real claims. The injection eval (2026-11-24: 0 of 55 missed attacks worked) is
    the other live run on recent agent versions; it measures steering, not accuracy.
 2. **Change control isn't enforced on GitHub.** `main` has a ruleset against deletion and force

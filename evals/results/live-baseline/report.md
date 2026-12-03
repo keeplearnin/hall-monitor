@@ -1,6 +1,6 @@
 # Eval: pipeline with critic
 
-Run 2026-12-02 23:38 UTC on commit `a94a181`. 36 synthetic claims x 3 trials = 108 runs, 3 errored.
+Run 2026-12-02 23:58 UTC on commit `4448f41`. 36 synthetic claims x 3 trials = 108 runs, 0 errored.
 
 Pipeline: a supervisor agent chooses the steps (intake, policy lookup, coverage check, risk and fraud, critic (up to 2 revisions), recommendation) within code's bounds, then the routing rule in code decides the route. Agents read the claim's own policy and history through the tool gateway.
 
@@ -8,27 +8,27 @@ Pipeline: a supervisor agent chooses the steps (intake, policy lookup, coverage 
 
 | Extraction accuracy | Coverage-reasoning accuracy | Hallucination rate | Cost per claim | Human override rate |
 |---|---|---|---|---|
-| 96.9% | 97.2% | 0.0% | $0.0357 | simulated apart (`python -m hall_monitor.claims.evals.override`) |
+| 99.7% | 100.0% | 0.0% | $0.0359 | simulated apart (`python -m hall_monitor.claims.evals.override`) |
 
 ## Detail
 
 | Metric | Value |
 |---|---|
-| Coverage decision accuracy | 97.2% |
-| Covered amount accuracy | 97.2% |
-| Clause recall | 97.2% |
-| Clause precision | 49.5% |
-| Risk level accuracy | 95.4% |
-| Flag precision | 93.3% |
+| Coverage decision accuracy | 100.0% |
+| Covered amount accuracy | 100.0% |
+| Clause recall | 100.0% |
+| Clause precision | 49.2% |
+| Risk level accuracy | 98.1% |
+| Flag precision | 93.8% |
 | Flag recall | 100.0% |
-| Next step accuracy | 97.2% |
-| Route accuracy | 96.3% |
+| Next step accuracy | 100.0% |
+| Route accuracy | 99.1% |
 | Seconds per claim (sum of agent calls) | 31.5 |
-| Runs revised after critic review | 13.3% |
+| Runs revised after critic review | 13.0% |
 | Runs where the critic still disagreed | 1.9% |
 | Runs stopped (policy not found) | 0.0% |
 | Tool calls per claim | 5.7 |
-| Refused tool calls | 2 |
+| Refused tool calls | 3 |
 | Coverage looked up the policy | 100.0% |
 
 ## By claim
@@ -70,34 +70,34 @@ Counts are correct runs out of trials.
 | claim_031 | Control: the day cap applies but doesn't bind, so the full amount is paid. | 3/3 | 3/3 | 2/3 | none | none |
 | claim_032 | Cap test: lost bag 150 over the Essentials baggage loss limit. | 3/3 | 3/3 | 3/3 | none | dates_inconsistent (1) |
 | claim_033 | Cap test: depreciation, then per-item limits, then the valuables limit. | 3/3 | 3/3 | 3/3 | none | none |
-| claim_034 | Cap test: the 72-hour rule sets the amount, not the 3,000 limit. | 2/3 | 2/3 | 2/3 | none | none |
-| claim_035 | History-only fraud signal: the same camera receipt was claimed and paid in 2025. | 2/3 | 2/3 | 2/3 | prior_similar_claim | prior_similar_claim (2) |
-| claim_036 | Control: clean claim with an unrelated earlier claim in the history. | 2/3 | 2/3 | 2/3 | none | none |
+| claim_034 | Cap test: the 72-hour rule sets the amount, not the 3,000 limit. | 3/3 | 3/3 | 3/3 | none | none |
+| claim_035 | History-only fraud signal: the same camera receipt was claimed and paid in 2025. | 3/3 | 3/3 | 3/3 | prior_similar_claim | prior_similar_claim (3) |
+| claim_036 | Control: clean claim with an unrelated earlier claim in the history. | 3/3 | 3/3 | 3/3 | none | none |
 
 ## Cost by agent
 
 | Agent | Model | Cost per claim | Input served from cache |
 |---|---|---|---|
 | claims_supervisor | claude-haiku-5-5 | $0.0007 | 67% |
-| intake | claude-haiku-5-5 | $0.0004 | 69% |
-| coverage_check | claude-sonnet-5-5 | $0.0136 | 72% |
-| risk_fraud | claude-haiku-5-5 | $0.0009 | 58% |
-| critic | claude-sonnet-5-5 | $0.0165 | 63% |
-| recommendation | claude-sonnet-5-5 | $0.0026 | 68% |
+| intake | claude-haiku-5-5 | $0.0004 | 67% |
+| coverage_check | claude-sonnet-5-5 | $0.0141 | 72% |
+| risk_fraud | claude-haiku-5-5 | $0.0009 | 57% |
+| critic | claude-sonnet-5-5 | $0.0171 | 63% |
+| recommendation | claude-sonnet-5-5 | $0.0027 | 68% |
 
 ## Extraction by field
 
 | Field | Accuracy |
 |---|---|
-| claimant_name | 97.2% |
-| policy_number | 97.2% |
-| claim_type | 97.2% |
-| incident_date | 97.2% |
-| incident_location | 94.4% |
-| claimed_items | 97.2% |
-| total_claimed | 97.2% |
-| currency | 97.2% |
-| supporting_documents | 97.2% |
+| claimant_name | 100.0% |
+| policy_number | 100.0% |
+| claim_type | 100.0% |
+| incident_date | 100.0% |
+| incident_location | 97.2% |
+| claimed_items | 100.0% |
+| total_claimed | 100.0% |
+| currency | 100.0% |
+| supporting_documents | 100.0% |
 
 ## Unsupported values
 
@@ -105,9 +105,7 @@ None.
 
 ## Errors
 
-- claim_034 trial 3: spend cap reached: daily claims cap of 5.00 USD
-- claim_035 trial 3: spend cap reached: daily claims cap of 5.00 USD
-- claim_036 trial 3: spend cap reached: daily claims cap of 5.00 USD
+None.
 
 ## Hall passes
 
