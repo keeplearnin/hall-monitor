@@ -535,8 +535,11 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
         reasons.append(f"{STEPS_MISSING}: " + ", ".join(missing))
         if held:
             reasons.append(tool_result_reason(held))
-        routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons)
+        # Code's findings, not the supervisor's hand-off, which is the AI's call (review 67).
+        facts = [r for r in reasons if r.startswith((STEPS_MISSING, "a tool result"))]
+        routing = RoutingDecision(route=Route.ADJUSTER, reasons=reasons, code_findings=facts)
     else:
+        sent = run.sent or ctx.claim  # code's checks read the claim as sent (review 67)
         routing = route_claim(
             run.extraction,
             state.coverage,
@@ -547,9 +550,9 @@ def _result(ctx: _Context, state: _State, decision: SupervisorDecision) -> Triag
             injection_signals=ctx.injection_signals,
             tool_result_signals=held,
             policy=state.policy,
-            claim_text=source_text(ctx.claim),
-            documents_text=documents_text(ctx.claim),
-            submitted_on=utc_date(ctx.claim.submitted_at),
+            claim_text=source_text(sent),
+            documents_text=documents_text(sent),
+            submitted_on=utc_date(sent.submitted_at),
         )
         if reasons:
             routing = routing.model_copy(

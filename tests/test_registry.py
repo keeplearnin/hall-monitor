@@ -176,3 +176,12 @@ def test_the_untrusted_claim_notice_has_no_braces():
     from hall_monitor.claims.agents.rendering import UNTRUSTED_CLAIM_NOTICE
 
     assert "{" not in UNTRUSTED_CLAIM_NOTICE and "}" not in UNTRUSTED_CLAIM_NOTICE
+
+
+def test_the_critic_reads_the_claims_history_it_checks_flags_against(registry):
+    """In the live baseline the critic disputed a correct prior-claim flag it couldn't check
+    (backlog #15): it now reads the history, read-only, as the risk agent does."""
+    from hall_monitor.claims.agents.critic import SYSTEM_PROMPT
+
+    registry.check_tool("critic", "claims_history")
+    assert "claims_history" in SYSTEM_PROMPT

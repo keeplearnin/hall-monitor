@@ -40,8 +40,12 @@ CONFIG = ROOT / "evals" / "gate.yaml"
 CODE = {
     # routing.py also reads the claimant-name match and the claim models' helpers (review 62),
     # and the document checker, the schedule of benefits and code's fraud signals (ADR 0045).
+    # Both pipelines decide what the rule reads (the claim as sent, the submission date) and
+    # route a claim themselves when it stops or a step is missing (review 67).
     "routing": (
         "hall_monitor/claims/routing.py",
+        "hall_monitor/claims/pipeline.py",
+        "hall_monitor/claims/agentic.py",
         "hall_monitor/claims/documents.py",
         "hall_monitor/claims/benefits.py",
         "hall_monitor/claims/fraud_signals.py",

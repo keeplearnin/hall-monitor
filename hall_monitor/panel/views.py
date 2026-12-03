@@ -506,6 +506,10 @@ def shown_payload(event: str, payload: object) -> dict:
             shown["routing_reasons"] = _reasons(payload.get("routing_reasons") or [])
             shown["stopped_reason"] = shown_stop(payload.get("stopped_reason"))
             hidden -= sum(k in payload for k in ("routing_reasons", "stopped_reason"))
+            if "code_findings" in payload:
+                # Shown through the same templates as the reasons (review 67).
+                shown["code_findings"] = _reasons(payload["code_findings"])
+                hidden -= 1
         case "decision_rejected":
             shown["rejected_because"] = _template(payload.get("rejected_because"), _REJECTION_RE)
             hidden -= "rejected_because" in payload
@@ -611,8 +615,10 @@ def _cases(entries: list[dict]) -> dict[str, dict]:
                 case["covered_amount"] = _number(standing.get("covered_amount"))
             else:
                 # The reasons, and where the rule would have sent it, spell out the AI's answer
-                # (review 53): shown once the claim is decided.
+                # (review 53): shown once the claim is decided. What code's own checks found
+                # isn't the AI's answer, and the adjuster needs it (review 67).
                 case["rule_route"] = None
+                case["routing_reasons"] = standing.get("code_findings") or []
             case["stopped_reason"] = standing["stopped_reason"]
         if case["decided_by"]:
             case["state"] = "decided"
@@ -658,7 +664,9 @@ def cases(src: Sources) -> list[dict]:
 ROLLOUT_MODES = ("shadow", "assist", "auto")
 # For a blind claim, what the AI-derived entries keep: hashes, costs and counts only.
 BLIND_EVENTS = ("triage_result", "revision", "evidence_pack", "supervisor_step", "critic_review")
-BLIND_SAFE = frozenset({"result_sha256", "evidence_sha256", "rollout_mode", "cost_usd", "models"})
+BLIND_SAFE = frozenset(
+    {"result_sha256", "evidence_sha256", "rollout_mode", "cost_usd", "models", "code_findings"}
+)
 
 
 def _blind(case: dict) -> bool:

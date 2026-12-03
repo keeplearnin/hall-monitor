@@ -267,6 +267,14 @@ class RoutingDecision(BaseModel):
     # Fraud signals code found itself (fraud_signals.py), kept as codes so the senior-adjuster
     # rule reads them as it reads the risk agent's flags, not from reason text (review 65).
     code_flags: list[RiskFlag] = Field(default_factory=list)
+    # The reasons code's own checks found, not the agents' conclusions: a blind evidence pack
+    # (shadow mode) keeps these, so the adjuster still sees a duplicate, a claimant who isn't
+    # the insured or a limit the claim is over (review 67).
+    code_findings: list[str] = Field(default_factory=list)
+    # The most the schedule of benefits pays on this claim (benefits.payable_ceiling), when code
+    # could compute it; the adjuster gate holds a payment above it to a senior adjuster with a
+    # reason (review 67).
+    payable_ceiling_usd: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class RevisionRecord(BaseModel):

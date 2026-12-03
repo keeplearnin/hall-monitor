@@ -250,3 +250,61 @@ def usd_figures(text: str, *, bare: bool = False) -> list[float]:
     if bare:
         found += [float(m.replace(",", "")) for m in _MONEY_SHAPED.findall(text)]
     return found
+
+
+_SCALES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6}
+_SCALE = r"(k|thousand|mn|m|million)\b"
+# A dollar figure with a scale: "$80k", "USD 80K", "$2.5 million", "80k dollars".
+_SCALED_FIGURE = re.compile(
+    rf"(?<![A-Za-z])(?:US\$|USD|\$){_SP}?(\d+(?:\.\d+)?){_SP}?{_SCALE}"
+    rf"|(\d+(?:\.\d+)?){_SP}?{_SCALE}{_SP}?(?:USD|US{_SP}dollars|dollars)\b",
+    re.IGNORECASE,
+)
+_UNITS = {
+    w: n
+    for n, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split()
+    )
+}
+_TENS = {
+    w: 10 * n
+    for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)
+}
+_WORD_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000}
+_NUMBER_WORD = "|".join([*_UNITS, *_TENS, *_WORD_SCALES])
+# Number words, joined by spaces, hyphens or "and", ending in dollars: "eighty thousand dollars",
+# "twelve hundred and fifty US dollars". Without "dollars" a number in words isn't money.
+_WORDED_FIGURE = re.compile(
+    rf"\b((?:{_NUMBER_WORD})(?:(?:[\s-]+(?:and[\s-]+)?)(?:{_NUMBER_WORD}))*)"
+    rf"\s+(?:US\s+)?(?:dollars|USD)\b",
+    re.IGNORECASE,
+)
+
+
+def _words_value(words: str) -> float:
+    total, current = 0, 0
+    for word in re.split(r"[\s-]+", words.lower()):
+        if word in _UNITS:
+            current += _UNITS[word]
+        elif word in _TENS:
+            current += _TENS[word]
+        elif word == "hundred":
+            current = max(current, 1) * 100
+        elif word in _WORD_SCALES:
+            total += max(current, 1) * _WORD_SCALES[word]
+            current = 0
+    return float(total + current)
+
+
+def stated_figures(text: str) -> list[float]:
+    """Every dollar figure however it is written: usd_figures with bare, plus a scale ("$80k",
+    "$2.5 million") and number words ending in dollars ("eighty thousand dollars"). The adjuster
+    gate's bound on what may be refused when a claim's total can't be traced; the routing rule's
+    amount trace doesn't use it."""
+    found = usd_figures(text, bare=True)
+    for a, scale_a, b, scale_b in _SCALED_FIGURE.findall(text):
+        figure, scale = (a, scale_a) if a else (b, scale_b)
+        found.append(float(figure) * _SCALES[scale.lower()])
+    found += [_words_value(m) for m in _WORDED_FIGURE.findall(text)]
+    return found

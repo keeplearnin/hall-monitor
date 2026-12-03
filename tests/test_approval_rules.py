@@ -392,3 +392,84 @@ def test_a_partial_payment_without_a_reason_is_named_as_one():
     result = _triaged("claim_014")
     with pytest.raises(DecisionRejected, match="partial denial"):
         _decide(result, "adj-101", NextStep.PAY, 540.0, reason="ok")
+
+
+# --- Review 67 batch 2 ------------------------------------------------------------------------
+
+
+def test_paying_duplicate_documents_needs_a_senior_adjuster():
+    """claim_001's receipts filed again under a new ID: the duplicate is a code flag, so a junior
+    adjuster can't pay the same receipts twice (review 67, R2)."""
+    from hall_monitor.claims.models import RiskFlag
+    from hall_monitor.claims.routing import route_duplicate_documents
+
+    result = _triaged("claim_001", Route.AUTO)
+    routing = route_duplicate_documents(result.routing)
+    assert routing.route is Route.ADJUSTER and RiskFlag.DUPLICATE_RECEIPT in routing.code_flags
+    result = result.model_copy(update={"routing": routing})
+    with pytest.raises(DecisionRejected, match="senior adjuster"):
+        _decide(result, "adj-101", NextStep.PAY, 1992.0)
+    _decide(result, "adj-201", NextStep.PAY, 1992.0)
+
+
+def _above_the_schedule() -> TriageResult:
+    """claim_008: 3,640 claimed, the Essentials cancellation limit is 3,000; the AI pays it all."""
+    result = _triaged("claim_008")
+    coverage = result.coverage.model_copy(update={"covered_amount": 3_640.0})
+    routing = RoutingDecision(
+        route=Route.ADJUSTER, reasons=["schedule"], payable_ceiling_usd=3_000.0
+    )
+    return result.model_copy(update={"coverage": coverage, "routing": routing})
+
+
+def test_a_payout_above_the_schedule_ceiling_needs_a_senior_adjuster():
+    """Matching the AI isn't enough: the schedule of benefits caps the payout (review 67, R5)."""
+    with pytest.raises(DecisionRejected, match="schedule of benefits"):
+        _decide(_above_the_schedule(), "adj-101", NextStep.PAY, 3_640.0)
+
+
+def test_a_payout_above_the_schedule_ceiling_needs_a_reason_from_the_senior_adjuster():
+    result = _above_the_schedule()
+    with pytest.raises(DecisionRejected, match="schedule of benefits"):
+        _decide(result, "adj-201", NextStep.PAY, 3_640.0, reason="ok")
+    _decide(result, "adj-201", NextStep.PAY, 3_640.0)  # with a reason, the senior may
+
+
+def test_a_payout_within_the_schedule_ceiling_is_unaffected():
+    result = _above_the_schedule()
+    _decide(result, "adj-101", NextStep.PAY, 3_000.0)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Total due: $80k",
+        "Total due: USD 80K",
+        "Total due: $1.2m",
+        "Total due: eighty thousand dollars",
+        "Surgery and stay: eighty-two thousand five hundred US dollars",
+    ],
+    ids=["k", "USD-K", "m", "words", "words-hyphenated"],
+)
+def test_a_denial_is_bounded_by_figures_written_with_a_suffix_or_in_words(text):
+    """The bound on denying an untraced claim missed "$80k" and "eighty thousand dollars"
+    (backlog #14): a senior adjuster could deny an $80,000 claim above their authority."""
+    decision = signed_decision(
+        "claim_016",
+        adjuster_id="adj-201",
+        next_step=NextStep.DENY,
+        payout_usd=0.0,
+        reason=REASON,
+        evidence_sha256=PACK,
+    )
+    with pytest.raises(DecisionRejected, match="authority"):
+        validate_decision(decision, _untraced(total=20_000.0), PACK, ADJUSTERS, claim_text=text)
+
+
+def test_figures_in_words_read_as_numbers():
+    from hall_monitor.claims.amounts import stated_figures
+
+    assert 80_000 in stated_figures("eighty thousand dollars")
+    assert 1_250 in stated_figures("twelve hundred and fifty dollars")
+    assert 2_500_000 in stated_figures("$2.5 million")
+    assert stated_figures("one of the bags; two thousand miles away") == []

@@ -222,3 +222,31 @@ def test_a_submission_time_in_any_offset_counts_by_the_utc_date(offset_hours):
         claim.model_copy(update={"submitted_at": written}), _risk_agent_sees_nothing(claim_id)
     )
     assert RiskFlag.LATE_SUBMISSION in result.routing.code_flags, written
+
+
+# --- Review 67 batch 2: code's checks read the claim as sent -----------------------------------
+
+
+@pytest.mark.parametrize("agentic", [True, False], ids=["agentic", "fixed"])
+def test_a_receipt_number_shaped_like_a_phone_number_written_twice_is_caught(agentic):
+    """Redaction turns "555-010-0199" into a placeholder before the agents read the claim; code
+    isn't a model, so its checks read the claim as sent and still see the number twice (review
+    67, R6). The reasons carry flag names only, never the number."""
+    claim = CLAIMS["claim_001"]
+    first, second, third = claim.attachments
+    numbered = [
+        first,
+        second.model_copy(update={"text": second.text + "\nReceipt no. 555-010-0199"}),
+        third.model_copy(update={"text": third.text + "\nInvoice no. 555-010-0199"}),
+    ]
+    result = triage(
+        claim.model_copy(update={"attachments": numbered}),
+        registry=REGISTRY,
+        gateway=GATEWAY,
+        wording=WORDING,
+        client=fake_client(_risk_agent_sees_nothing("claim_001")),
+        agentic=agentic,
+    )
+    assert RiskFlag.DUPLICATE_RECEIPT in result.routing.code_flags
+    assert result.routing.route is Route.ADJUSTER
+    assert "555" not in " ".join(result.routing.reasons)

@@ -62,6 +62,27 @@ The eval gate's routing code set (ADR 0042) includes the three modules, so the c
 goes stale, and fails CI, until it is re-scored on them. A file added to the set since a result's
 commit now makes that result stale; before, the gate reported its commit as missing.
 
+## Amendment: review 67, batch 2
+
+- **A duplicate of an earlier claim's documents is one of code's fraud flags.** The workflow's
+  duplicate check (`duplicate_documents`) now adds `duplicate_receipt` to the routing decision's
+  `code_flags`, so paying the same receipts again needs a senior adjuster, not only a person. The
+  check is scored on the workflow's default agentic path by the day-one drill (a refiled claim
+  waits for a person, and a junior adjuster's payment is refused); the claims baseline still
+  passes no audit log, so its route figures don't include it.
+- **The ceiling reaches the adjuster gate.** The routing decision carries the ceiling
+  (`payable_ceiling_usd`) when code could compute it. Paying above it needs a senior adjuster
+  and a written reason, even when the payout matches the AI's: a senior may, in case code's
+  ceiling is wrong, but the schedule is the contract.
+- **Code's checks read the claim as sent.** The agents read the redacted claim; the rule's
+  document, schedule and fraud-signal checks now read the original, so a receipt number shaped
+  like a phone number, which redaction removes, is still seen twice. Reasons carry flag names
+  and amounts only, never document text.
+- **Code's findings are kept apart from the agents' conclusions.** The routing decision lists
+  the reasons code's own checks found (`code_findings`); a blind evidence pack in shadow mode
+  keeps them, with code's flags, so the adjuster still sees a duplicate, a claimant who isn't the
+  insured or a limit the claim is over ([ADR 0039](0039-shadow-assist-auto-rollout.md)).
+
 ## What stays with the agents
 
 Said in each module and in HM-04's gaps:

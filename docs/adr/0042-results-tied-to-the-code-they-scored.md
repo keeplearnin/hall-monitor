@@ -35,7 +35,9 @@ empty promise.
   `gate.CODE["routing"]`: `claims/routing.py`, `claims/amounts.py`, `names.py` (the
   claimant-name match) and `claims/models.py` (the helpers routing reads), and since
   [ADR 0045](0045-limits-and-fraud-signals-in-code.md) `claims/documents.py`,
-  `claims/benefits.py` and `claims/fraud_signals.py`, at the result's commit and now; if they differ,
+  `claims/benefits.py` and `claims/fraud_signals.py`, and since review 67 the two pipelines,
+  `claims/pipeline.py` and `claims/agentic.py`, which decide what the rule reads and route a
+  claim themselves when it stops or a step is missing, at the result's commit and now; if they differ,
   the result is stale, as it is when an agent changes. The claims baseline, the live injection
   eval, the adversarial and fairness evals, and the scripted agentic and day-one results are
   marked.

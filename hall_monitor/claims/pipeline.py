@@ -112,6 +112,9 @@ class _Run:
     on_event: EventSink | None = None
     extraction: IntakeExtraction | None = None
     revisions: int = 0
+    # The claim as sent, before redaction: the agents read the redacted claim, but code's checks
+    # aren't a model, and a receipt number shaped like a phone number is evidence (review 67).
+    sent: ClaimSubmission | None = None
 
     def __post_init__(self) -> None:
         self.calls: list[AgentCall] = _Recorded("agent_call", self.on_event)
@@ -299,7 +302,7 @@ def _triage_with_stop(
 ) -> TriageResult:
     client = client or default_client()
     gateway = gateway or claims_gateway(registry)
-    run = _Run(on_event)
+    run = _Run(on_event, sent=claim)
     # Code checks before any model sees the claim: text aimed at the AI is flagged (and routes
     # the claim to a person), and identifiers no agent needs are removed.
     original = claim
@@ -550,9 +553,9 @@ def _triage(
         injection_signals=injection_signals,
         tool_result_signals=tool_result_signals(run.tool_calls),
         policy=policy,
-        claim_text=source_text(claim),
-        documents_text=documents_text(claim),
-        submitted_on=utc_date(claim.submitted_at),
+        claim_text=source_text(run.sent or claim),
+        documents_text=documents_text(run.sent or claim),
+        submitted_on=utc_date((run.sent or claim).submitted_at),
     )
     return TriageResult(
         claim_id=claim.claim_id,

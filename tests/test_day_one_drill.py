@@ -11,7 +11,8 @@ from hall_monitor.registry import load_approvals
 from tests.fakes import TEST_REGISTRY_DIR
 
 PUBLISHED = json.loads((day_one_drill.RESULTS_DIR / "results.json").read_text())
-DAY_ONE_WITHOUT_EVIDENCE = {"HM-01", "HM-03", "HM-06", "HM-08", "HM-10"}
+# HM-04 for the duplicate-documents check, which no other scored run reached (review 67).
+DAY_ONE_WITHOUT_EVIDENCE = {"HM-01", "HM-03", "HM-04", "HM-06", "HM-08", "HM-10"}
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +20,7 @@ def fresh():
     return day_one_drill.run()
 
 
-def test_every_scenario_passes_and_covers_the_five_controls(fresh):
+def test_every_scenario_passes_and_covers_the_day_one_controls(fresh):
     assert fresh["summary"]["failed"] == 0
     assert set(fresh["summary"]["by_control"]) == DAY_ONE_WITHOUT_EVIDENCE
 
@@ -166,3 +167,12 @@ def test_the_drill_fails_when_entry_macs_are_not_checked(monkeypatch):
 
     monkeypatch.setattr(audit.AuditLog, "_check_macs", lambda self, problems: None)
     assert "HM-06" in _failed(day_one_drill.run())
+
+
+def test_the_drill_fails_when_duplicate_documents_are_not_flagged(monkeypatch):
+    """The duplicate check, scored on the workflow and its default agentic path (backlog #13):
+    switched off, the drill must fail."""
+    from hall_monitor.claims import pipeline
+
+    monkeypatch.setattr(pipeline, "route_duplicate_documents", lambda routing: routing)
+    assert "HM-04" in _failed(day_one_drill.run())

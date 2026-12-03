@@ -296,7 +296,9 @@ def test_a_blind_pack_and_panel_hold_no_ai_conclusion(db, claim_id):
     status = _submit(db, claim_id)
     assert "routing_reasons" not in status["evidence"] and not status.get("routing_reasons")
     src, case = _panel_case(db, claim_id)
-    assert case["routing_reasons"] == [] and case["rule_route"] is None
+    # Only what code's own checks found, never the agents' conclusions (review 67).
+    assert case["routing_reasons"] == status["evidence"].get("code_findings", [])
+    assert case["rule_route"] is None
     queued = next(c for c in views.review_queue(src) if c["claim_id"] == claim_id)
     trace = views.case_trace(src, claim_id)
     for shown in (case, queued):
@@ -397,3 +399,51 @@ def test_unkeyed_rows_dont_count_towards_shadow_agreement(tmp_path):
         _append_unkeyed(db, f"claim_f{i}", "final_decision", final)
     report = agreement(AuditLog(tmp_path / "audit.sqlite"))
     assert report["shadow"]["triaged"] == 0 and report["shadow"]["decided"] == 0, report
+
+
+# --- Review 67 batch 2: the blind pack keeps what code found -----------------------------------
+
+
+def test_a_blind_pack_keeps_the_facts_code_found(db):
+    """Blind hides the AI's answer, not code's checks: an adjuster deciding a refiled claim in
+    shadow must see that its receipts were filed before (review 67, R2)."""
+    from hall_monitor.claims.routing import DUPLICATE_DOCUMENTS
+
+    _submit(db, "claim_001")
+    refiled = CLAIMS["claim_001"].model_copy(update={"claim_id": "claim_001b"})
+    with _open(db, "claim_001") as workflow:
+        status = workflow.submit(refiled)
+    assert status["evidence"]["blind"] is True
+    assert DUPLICATE_DOCUMENTS in status["evidence"]["code_findings"]
+    assert "duplicate_receipt" in status["evidence"]["code_flags"]
+    assert not AI_JUDGEMENT & set(status["evidence"])
+    seen = str(status["evidence"]["code_findings"]).lower()
+    assert not [word for word in LEAKS if word in seen]
+    _, case = _panel_case(db, "claim_001b")
+    assert DUPLICATE_DOCUMENTS in case["routing_reasons"] and case["rule_route"] is None
+
+
+def test_a_full_pack_has_no_code_findings_key():
+    """The full pack already shows every reason; packs built before this field hash the same."""
+    from hall_monitor.claims.approval import build_evidence_pack
+    from hall_monitor.claims.models import (
+        CoverageAssessment,
+        Recommendation,
+        RiskAssessment,
+        Route,
+        RoutingDecision,
+        TriageResult,
+    )
+
+    truth = load_ground_truth("claim_001")
+    result = TriageResult(
+        claim_id="claim_001",
+        extraction=truth.extraction,
+        coverage=CoverageAssessment(**truth.coverage.model_dump()),
+        risk=RiskAssessment(**truth.risk.model_dump(), reasoning=""),
+        recommendation=Recommendation(next_step=truth.next_step, reasons=[]),
+        routing=RoutingDecision(route=Route.AUTO, reasons=[]),
+        agent_calls=[],
+    )
+    pack = build_evidence_pack(result, CLAIMS["claim_001"])
+    assert "code_findings" not in pack and "code_flags" not in pack
