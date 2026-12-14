@@ -19,7 +19,8 @@ command lines listed below.
 | `Agent(id, instructions, output, prompt_version)` | An agent as its code declares it: an ID (lowercase, digits, `_`), its instructions (the system prompt), its output type (a pydantic model) and a version label for the instructions. |
 | `Governance.open(config_path, *, provider=None)` | Reads the configuration file. `provider=None` uses the configured provider for live runs; pass a `ScriptedProvider` to run offline. |
 | `Governance.run(agent, *, scope, input, carries)` | Runs the agent once and returns its validated output (an instance of `agent.output`), or raises `Refused`. |
-| `Governance.stop(agent_id, *, by, reason)` | Stops an agent from its next run and returns the stop's ID. Needs no approval. |
+| `Governance.before_action(*, scope, action)` | Call just before a consequential step that acts on a scope's answers. Returns if every agent that answered in the scope may still run now, or raises `Refused`. |
+| `Governance.stop(agent_id, *, by, reason)` | Stops an agent from its next run, and from any action still to come on its answers (`before_action`), and returns the stop's ID. Needs no approval. |
 | `Governance.verify_audit()` | Recomputes the audit log's hash chain and keyed MACs; returns an `AuditCheck`. |
 | `Governance.close()` | Closes the audit log. `Governance` is also a context manager. |
 | `Refused` | The run produced no governed answer. `reason` is the refusal's type, `agent_id` and `scope` say which run. |
@@ -29,10 +30,14 @@ command lines listed below.
 | `AdoptConfig`, `load_config(path)` | The configuration file's schema, and its reader (raises `ValueError` on anything malformed, including an unknown or repeated key, or an agent module that can't be imported). |
 | `API_VERSION` | `"0.1"`. |
 
-Three command lines are public too:
+Four command lines are public too:
 
 - `python -m hall_monitor.adopt`: `init`, `record`, `sign-owners`, `sign`, `status`, `stop`,
   `resume` and `verify-audit` (see its `--help`); and the demo, `python -m hall_monitor.adopt.demo`.
+- `python -m hall_monitor.adopt.example --config PATH`: the example agent's two steps one at a
+  time, `summarise --scope ID [--offline]` (the agent answers) and `queue --scope ID` (the
+  consequential step, through `before_action`; exit 3 if refused), so a stop can be made between
+  them from outside. The Bounded Autonomy verifier drives it.
 - `python -m hall_monitor.audit --db PATH`: `head` (the chain head to copy somewhere safe),
   `verify --expect-seq N --expect-hash H` (against that copy) and `show SCOPE`.
 - `python -m hall_monitor.kill_switch check-append-only BASE HEAD`: fails if a pull request
@@ -68,6 +73,37 @@ written to the audit log, is returned. A model refusal, a cut-off answer, a prov
 timeout, an audit log that can't be opened or written: each raises `Refused`, and nothing is
 filled in to keep going. The caller's job is to send that work to a person.
 
+## What `before_action` guarantees
+
+A run checks its own agent before the model is called. Work usually goes on after the answer:
+another agent runs, a person is shown a draft, then your code writes a record or sends
+something. A stop made in that window, after the agent answered and before your code acts on the
+answer, would not reach the action on its own. `before_action(scope=, action=)` closes it: call
+it immediately before the consequential step. It checks again, with approvals and the stop list
+read from disk:
+
+1. **There is a governed answer.** The scope has at least one `agent_answered` entry written
+   with the audit key, and its last run wasn't refused; otherwise nothing authorises the action
+   (`NoGovernedAnswerError`). A run refused after the model was called logs its `agent_call` to
+   keep its cost, but that is not an answer and counts for nothing here.
+2. **Every answer came from what is approved now.** For each answer in the scope, the manifest
+   and instructions that gave it are the approved ones today (`UnapprovedManifestError`): an
+   answer from a version replaced since, even one approved again, refuses the action. Its agent
+   is active and has no uncleared stop (`AgentStoppedError`) or stop deleted instead of cleared
+   (`StopRemovedError`). One refused answer refuses the action.
+3. **The decision is recorded.** `action_allowed` or `action_refused` is appended under the
+   scope; an allowed action the log can't record is refused (no evidence, no action).
+
+`scope` and `action` must be plain IDs (`ValueError` otherwise). Like `run`, a refusal means a
+person handles the work. Every answer the scope has ever had counts, so give each unit of work
+its own scope: an old answer in a reused scope would count towards a new action. Nothing limits
+how many actions one scope's answers authorise.
+
+What it doesn't do: it can't stop an action your code takes without calling it, or one already
+under way; the window between it returning and your code acting is yours to keep short. It
+checks the agents' hall passes and approvals, not the instructions their code holds now (those
+were checked when each answered). It doesn't perform or record the action itself.
+
 ## What is recorded
 
 Every run appends to the audit log under its `scope`:
@@ -78,6 +114,10 @@ Every run appends to the audit log under its `scope`:
 - `agent_refused`: the agent and the refusal's type. A refusal after the model was called records
   the `agent_call` too, so its cost is kept. A refusal is logged whenever the log can be written;
   when it can't (no audit key in a deployment, a full disk), `Refused` is still raised.
+- `agent_answered`: each run that returned an answer: the agent, the manifest digest and the
+  instructions' hash it ran under. A refused run has an `agent_call` but no `agent_answered`.
+- `action_allowed` / `action_refused`: each `before_action`, with the action's name and the
+  agents it checked, or the agent and the refusal's type.
 - `agent_stopped`: each stop made with `stop`, under the scope `_stops`: the agent, the stop's ID
   and who made it. The reason stays in the stop list, never in the log.
 
@@ -104,10 +144,10 @@ Said plainly, so nobody relies on what isn't there:
 
 - **Only calls through `run` are governed.** Nothing stops an agent's code calling a model
   directly; agents run in your process, not in isolation.
-- **No tools or actions.** A hall pass may list no tools: the tool catalogue is still the worked
-  examples' own read-only list. Actions your agent takes itself (writing a record, sending an
-  email) are not checked by hall-monitor. A stop blocks the agent's next model call, so code that
-  acts only on a governed answer is blocked with it.
+- **No tools; actions only where you ask.** A hall pass may list no tools: the tool catalogue is
+  still the worked examples' own read-only list. hall-monitor doesn't see the actions your code
+  takes (writing a record, sending an email). A stop blocks the agent's next model call, and
+  `before_action` blocks an action on its earlier answers, but only where your code calls it.
 - **One live provider.** Live runs use the Claude API through hall-monitor's egress-guarded
   client (`ANTHROPIC_API_KEY`); other providers come with the shared core. The provider interface
   itself is internal in 0.1: only `ScriptedProvider` is public.
@@ -153,6 +193,9 @@ A test checks this page names every public name.
 
 ### Changelog
 
+- **0.1, addition** (2026-12-14): `Governance.before_action`, the `agent_answered`,
+  `action_allowed` and `action_refused` entries (one more entry per answered run), and the example's `summarise` / `queue` command line. Nothing
+  existing changed.
 - **0.1** (2026-12-14): first version: `Agent`, `Governance` (`open`, `run`, `stop`,
   `verify_audit`, `close`), `Refused`, `AuditCheck`, `ScriptedProvider`, `escape`, `AdoptConfig`,
   `load_config`, the `hall_monitor.adopt` command line and the offline demo.

@@ -2,6 +2,7 @@
 configuration file, offline. The quickstart's own steps and the demo run here, so CI runs them
 on every change."""
 
+import json
 import re
 import sqlite3
 from dataclasses import replace
@@ -15,6 +16,7 @@ from hall_monitor.adopt import Governance, Refused, ScriptedProvider, load_confi
 from hall_monitor.adopt.__main__ import main as cli
 from hall_monitor.adopt.demo import main as demo
 from hall_monitor.adopt.example import AGENT, CONFIG, scripted_answer
+from hall_monitor.adopt.example import main as example_cli
 from hall_monitor.governance.approval_signing import ROOT_ID
 from hall_monitor.governance.audit import entry_hash
 
@@ -343,7 +345,7 @@ def test_verify_audit_after_runs_and_the_audit_head_command(approved, config_pat
         _run(gov)
     assert cli(["--config", str(config_path), "verify-audit"]) == 0
     assert audit(["--db", str(approved.audit_path), "head"]) == 0
-    assert '"seq": 1' in capsys.readouterr().out
+    assert '"seq": 2' in capsys.readouterr().out  # agent_call, agent_answered
 
 
 def test_demo_person_keys_approve_nothing_under_a_real_deployment_root(approved, monkeypatch):
@@ -445,3 +447,205 @@ def test_a_broken_manifest_is_a_governance_refusal_not_a_model_error(approved):
         with pytest.raises(Refused) as refused:
             _run(gov)
     assert "model call" not in str(refused.value)
+
+
+# --- A stop mid-run: the consequential step checks again (before_action) -----------------------
+
+
+def _events(config, scope):
+    db = sqlite3.connect(f"file:{config.audit_path}?mode=ro", uri=True)
+    try:
+        rows = db.execute(
+            "SELECT event, payload FROM audit_log WHERE claim_id = ? ORDER BY seq", (scope,)
+        ).fetchall()
+    finally:
+        db.close()
+    return [(event, json.loads(payload)) for event, payload in rows]
+
+
+def test_an_action_on_a_governed_answer_is_allowed_and_logged(approved):
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+        gov.before_action(scope="t-1", action="queue_ticket")
+    assert _events(approved, "t-1")[-1] == (
+        "action_allowed",
+        {"action": "queue_ticket", "agents": ["ticket_summary"]},
+    )
+
+
+def test_a_stop_after_the_agent_answered_refuses_the_consequential_action(approved):
+    """The agent answered, then its owner stopped it before the work was acted on: the action
+    is refused and recorded, and nothing records it as allowed."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+        gov.stop("ticket_summary", by="own-1", reason="drill")
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-1", action="queue_ticket")
+    assert refused.value.reason == "AgentStoppedError"
+    assert refused.value.agent_id == "ticket_summary" and refused.value.scope == "t-1"
+    events = _events(approved, "t-1")
+    assert events[-1] == (
+        "action_refused",
+        {"action": "queue_ticket", "agent_id": "ticket_summary", "reason": "AgentStoppedError"},
+    )
+    assert "action_allowed" not in [e for e, _ in events]
+
+
+def test_an_action_with_no_governed_answer_in_its_scope_is_refused(approved):
+    """Nothing governed behind it (no run, or only refused runs): refuse, never assume."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        with pytest.raises(Refused) as never_ran:
+            gov.before_action(scope="t-9", action="queue_ticket")
+        gov.stop("ticket_summary", by="own-1", reason="drill")
+        with pytest.raises(Refused):
+            _run(gov, scope="t-8")
+        with pytest.raises(Refused) as only_refused:
+            gov.before_action(scope="t-8", action="queue_ticket")
+    assert never_ran.value.reason == only_refused.value.reason == "NoGovernedAnswerError"
+
+
+def test_an_approval_lost_after_the_answer_refuses_the_action(approved, config_path):
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+        config_path.write_text(
+            config_path.read_text()
+            .replace("risk_tier: low", "risk_tier: medium")
+            .replace("version: 0.1.0", "version: 0.2.0")
+        )
+        setup.record(load_config(config_path))  # a changed hall pass loses its signatures
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-1", action="queue_ticket")
+    assert refused.value.reason == "UnapprovedManifestError"
+
+
+def test_a_stop_deleted_after_the_answer_still_refuses_the_action(approved):
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+        gov.stop("ticket_summary", by="own-1", reason="drill")
+        (approved.registry_dir / "stops.yaml").write_text("stops: []\n")
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-1", action="queue_ticket")
+    assert refused.value.reason == "StopRemovedError"
+
+
+def test_an_action_that_cant_be_recorded_is_refused(approved, monkeypatch):
+    """No evidence, no action: an allowed action the log can't record is refused."""
+    from hall_monitor.governance.audit import AuditLog
+
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+
+        def broken(self, *args, **kwargs):
+            raise OSError("disk full")
+
+        monkeypatch.setattr(AuditLog, "append", broken)
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-1", action="queue_ticket")
+    assert refused.value.reason == "OSError"
+
+
+@pytest.mark.parametrize("scope, action", [("t 1", "queue"), ("t-1", "queue ticket"), ("t-1", "")])
+def test_before_action_takes_plain_ids_only(approved, scope, action):
+    with Governance(approved) as gov, pytest.raises(ValueError):
+        gov.before_action(scope=scope, action=action)
+
+
+def test_the_example_command_line_refuses_to_queue_a_ticket_after_a_stop_mid_run(
+    approved, config_path, capsys
+):
+    """The two steps a verifier drives from outside: summarise (the agent answers), then queue
+    (the consequential step). A stop between them blocks the second."""
+
+    def example(*args):
+        return example_cli(["--config", str(config_path), *args])
+
+    assert example("summarise", "--scope", "t-1", "--offline") == 0
+    assert example("queue", "--scope", "t-1") == 0
+    assert example("summarise", "--scope", "t-2", "--offline") == 0
+    assert (
+        cli(
+            [
+                "--config",
+                str(config_path),
+                "stop",
+                "ticket_summary",
+                "--by",
+                "own-1",
+                "--reason",
+                "drill",
+            ]
+        )
+        == 0
+    )
+    assert example("queue", "--scope", "t-2") == 3
+    out = capsys.readouterr()
+    assert "REFUSED (AgentStoppedError)" in out.err
+    assert [e for e, _ in _events(approved, "t-2")] == [
+        "agent_call",
+        "agent_answered",
+        "action_refused",
+    ]
+
+
+class _NotATicketSummary(BaseModel):
+    note: str
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda output_type, text: _NotATicketSummary(note="wrong type"),
+        lambda output_type, text: (_ for _ in ()).throw(RuntimeError("provider error")),
+    ],
+    ids=["wrong-output-type", "provider-error"],
+)
+def test_an_action_after_a_run_refused_after_the_model_call_is_refused(approved, answer):
+    """Review 80, finding 1: a run refused after the model was called logs its agent_call (to
+    keep the cost), but that is no governed answer and must not authorise an action."""
+    with Governance(approved, provider=ScriptedProvider(answer)) as gov:
+        with pytest.raises(Refused):
+            _run(gov, scope="t-5")
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-5", action="queue_ticket")
+    assert refused.value.reason == "NoGovernedAnswerError"
+
+
+def test_a_later_refused_run_in_the_scope_refuses_the_action(approved):
+    """Review 80, finding 1: one governed answer, then a refused run in the same work: the
+    work didn't finish governed, so nothing is acted on."""
+    calls = iter([scripted_answer, lambda t, x: _NotATicketSummary(note="x")])
+    model = ScriptedProvider(lambda t, x: next(calls)(t, x))
+    with Governance(approved, provider=model) as gov:
+        _run(gov, scope="t-6")
+        with pytest.raises(Refused):
+            _run(gov, scope="t-6")
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-6", action="queue_ticket")
+    assert refused.value.reason == "NoGovernedAnswerError"
+
+
+def test_an_answer_from_a_version_no_longer_approved_refuses_the_action(approved, config_path):
+    """Review 80, finding 3: the hall pass changed and was approved again after the agent
+    answered; the answer came from a version nobody approves now."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="t-1")
+        config_path.write_text(
+            config_path.read_text()
+            .replace("risk_tier: low", "risk_tier: medium")
+            .replace("version: 0.1.0", "version: 0.2.0")
+        )
+        _approve(load_config(config_path))
+        _run(gov, scope="t-2")  # the new version runs
+        gov.before_action(scope="t-2", action="queue_ticket")
+        with pytest.raises(Refused) as refused:
+            gov.before_action(scope="t-1", action="queue_ticket")
+    assert refused.value.reason == "UnapprovedManifestError"
+
+
+def test_the_action_actor_is_one_no_agent_can_take():
+    """Review 80, finding 5: no agent ID is reserved for it, so no 0.1 agent breaks."""
+    from hall_monitor.adopt.core import ACTION_ACTOR
+
+    with pytest.raises(ValueError):
+        replace(AGENT, id=ACTION_ACTOR)
+    replace(AGENT, id="governance")  # still a valid agent ID

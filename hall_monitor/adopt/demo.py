@@ -6,8 +6,9 @@
 It puts the example agent (hall_monitor/adopt/example.py) under governance with one
 configuration file and shows, in order: a run refused until the agent is approved; the owner's
 and a risk approver's signatures; changed instructions refused until approved again; a stop
-blocking the next run, with no model call made; the owner's signed restart; and an edited audit
-log caught by verification. The model is a ScriptedProvider with fixed answers, so this shows
+blocking the next run, with no model call made; the owner's signed restart; a stop made after
+the agent answered blocking the step that acts on the answer; and an edited audit log caught by
+verification. The model is a ScriptedProvider with fixed answers, so this shows
 the governance working, not the quality of any model. Exit code 0 means every scene came out as
 expected.
 """
@@ -106,7 +107,25 @@ class Demo:
         refused = self.attempt(gov, AGENT, "ticket-1005")
         self.expect("it runs again after the signed restart", refused is None)
 
-        self.scene("5. A tampered audit log is caught")
+        self.scene("5. A stop mid-run blocks the step that acts on the answer")
+        refused = self.attempt(gov, AGENT, "ticket-1006")
+        self.expect("the agent answers", refused is None)
+        stop_id = gov.stop("ticket_summary", by="own-1", reason="summaries look wrong")
+        self.say(f"   {stop_id}: own-1 stops ticket_summary before the ticket is queued")
+        try:
+            gov.before_action(scope="ticket-1006", action="queue_ticket")
+            self.say("   queue ticket-1006: queued")
+            reason = None
+        except Refused as exc:
+            self.say(f"   queue ticket-1006: REFUSED ({exc.reason}): a person must handle it")
+            reason = exc.reason
+        self.expect(
+            "the answer given before the stop isn't acted on", reason == "AgentStoppedError"
+        )
+        setup.resume(config, stop_id, "own-1", owner_key)
+        self.say(f"   own-1 signed the restart ({stop_id} cleared)")
+
+        self.scene("6. A tampered audit log is caught")
         check = gov.verify_audit()
         self.say(f"   verify: {'ok' if check.ok else 'TAMPERED'}, {check.entries} entries")
         self.expect("the untouched log verifies", check.ok)
