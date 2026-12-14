@@ -122,7 +122,8 @@ controls:
       deployment's own setting, is the part that holds across machines. And a
       change of an agent's owner needs the new owner and risk, not the old owner. Who may
       merge approvals.yaml still depends on repository settings: .github/CODEOWNERS names an
-      owner, but main has no branch protection yet. Approvals pin each system-prompt template (the untrusted-claim
+      owner, but main has no branch protection yet, and the ruleset planned for it (ADR 0047)
+      requires passing checks, not code-owner review (the single-maintainer exception, HM-17). Approvals pin each system-prompt template (the untrusted-claim
       notice included since review 6), but not the policy wording filled into it: an edit to
       the wording file changes what the coverage and critic agents are sent without a new
       approval. Nor do they pin the output
@@ -1269,7 +1270,7 @@ controls:
       bypass); applying it is a repository setting only the owner can change, and until then it
       is declared, not enforced. Governance exception (single maintainer): even applied, it
       requires no approving review, because the repository has one maintainer and GitHub
-      doesn't count an author's approval of their own pull request (decision D5). So one person
+      doesn't count an author's approval of their own pull request (decision D5, ADR 0047). So one person
       can still write and merge a change that passes CI, CODEOWNERS review isn't enforced, and
       the required checks are the only gate: status checks, not independent review. When a
       second maintainer joins, the ruleset should require one approving review, code-owner
@@ -1328,8 +1329,8 @@ controls:
     name: Kill switch
     tier: day_one
     purpose: >-
-      Any agent can be stopped at once without a deploy; restarting it needs a recorded approval,
-      held by review once branch protection is on.
+      Any agent can be stopped at once without a deploy; restarting it needs a recorded, signed
+      approval, which reaches main through required checks once the main ruleset is applied.
     what: >-
       An agent's owner can stop it by adding an entry to registry/stops.yaml (python -m
       hall_monitor.kill_switch stop), which changes no manifest or approval and has no code owner.
@@ -1406,8 +1407,9 @@ controls:
       automatic finish, just after routing, isn't checked again. Clearing a stop takes effect
       when the registry is next loaded. Append-only is checked only on pull requests. CODEOWNERS
       covers the code, the CI workflow and the approvals, so a pull request that deleted a stop
-      and disabled the check would need the owner's review, but only once branch protection is
-      on, and it isn't: until then a direct push to main, and always an edit on the host, could
+      and disabled the check would need the owner's review only under a ruleset requiring
+      code-owner review; the one planned for main (ADR 0047) requires passing checks but no
+      review while there is one maintainer, and none is applied yet: until then a direct push to main, and always an edit on the host, could
       delete a stop and restart the agent unreviewed. Stops are not written to the audit log as
       events; a stopped agent shows there only as the stopped claim's reason. The stop lock is a
       file lock (POSIX), so it serialises owners on one machine, not on a shared network store, and

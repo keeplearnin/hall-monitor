@@ -27,7 +27,9 @@ maintainer, and GitHub doesn't count an author's approval of their own pull requ
 - **Tests keep it honest** (`tests/test_rulesets.py`): the required checks must be exactly the
   jobs that run on every pull request, so adding or renaming a job fails until the ruleset
   follows, and no bypass is allowed.
-- **No approving review is required (decision D5).** With one maintainer a required review can
+- **No approving review is required.** The project owner decided this on 2026-12-14 (decision
+  D5 of the roadmap's infrastructure decisions: require status checks now, and record the
+  single-maintainer limit as a governance exception, not as independent review). With one maintainer a required review can
   only be met by a bypass, which would defeat the ruleset. This is recorded in HM-17's gaps as a
   governance exception: the required checks are the only gate, which is status checks, not
   independent review. When a second maintainer joins, the file should require one approving
@@ -44,9 +46,12 @@ maintainer, and GitHub doesn't count an author's approval of their own pull requ
 
 ## Consequences
 
-- Once applied, a failing check blocks the merge, so `main` needs to be green first (it is,
-  since review 71), and the weekly dependency scan can block every pull request until a new
-  advisory is fixed or accepted (ADR 0046).
+- Once applied, a failing check blocks the merge, so both required jobs should have passed on
+  `main` before it is applied: "Lint and tests" since review 71, and "Dependency scan and SBOM"
+  only once ADR 0046 is merged. Each pull request's own scan queries the live advisory database,
+  so a newly published advisory fails every open pull request's scan (strict mode re-runs it
+  after an update) until the dependency is fixed or the advisory accepted in a pull request,
+  whose own scan then passes (ADR 0046).
 - The existing "EDIT" ruleset (deletion and force pushes, all branches) stays; it overlaps on
   `main` and still protects other branches.
 - Limits: the tests check the file, not GitHub. Whether the ruleset is applied and unchanged is
