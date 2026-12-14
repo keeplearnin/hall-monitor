@@ -102,21 +102,23 @@ Exit gate (run by the verifier):
   of a second human reviewer is recorded as a governance exception.
 - Every pull request runs the supply-chain checks.
 - hall-monitor audit verification detects tampering.
+- The adoption quickstart passes in CI on the Phase 1 controls, and the adoption metric is measured.
 
-## Adoption track (first, right after the Phase 1 exit)
+## Adoption track (first, starting now)
 
 Work that others adopt is the strongest proof the architecture can offer. The roadmap proves the
 controls are trustworthy; this track shows someone else can use them in 15 minutes. It is built
-first: it starts as soon as the Phase 1 exit gate passes and runs in the first two weeks after it
-(11 to 24 January), ahead of the shared-core work in Phase 2.
+first: it starts now (mid-December), in parallel with finishing Phase 1, and the quickstart must
+pass on the Phase 1 controls before the Phase 1 exit gate. It comes ahead of the shared-core work
+in Phase 2.
 
 **Honest risk.** The quickstart is built on today's entry point, which is still claims-shaped: the
 governed run needs a claim identifier as its scope, and model calls go through a single provider
 client. When the shared core and `scope_id` land in Phase 2, the quickstart and the published
 interface are reworked onto them. CI runs the quickstart on every change, so the rework cannot be
 skipped silently, and the Phase 2 exit gate requires the quickstart to pass on the shared core.
-Building this first also leaves the Phase 2 core work less slack; if the core slips, Phase 3 is
-still not rushed to compensate.
+Building this first also leaves Phase 1 and the core work less slack; if either slips, the next
+phase is still not rushed to compensate.
 
 | Deliverable | Done when |
 |---|---|
@@ -129,7 +131,7 @@ still not rushed to compensate.
 model calls go through the governed path, with a stop and an audit verification demonstrated.
 Target: 15 minutes or less, with one configuration file to edit. It is timed by someone who has
 not worked on the code; until a second person is available, the maintainer times it on a clean
-machine and the result is reported as a self-timed measure. It is measured when the track ends
+machine and the result is reported as a self-timed measure. It is measured at the Phase 1 exit
 and again on the shared core at the Phase 2 exit, and it is part of the v0.2 release gate. A
 supporting measure is how many verifier challenges can run against an agent from outside the two
 repositories.
