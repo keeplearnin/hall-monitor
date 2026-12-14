@@ -2133,3 +2133,13 @@ The live re-run on coverage-check-v6 was not paid for, so the last passing claim
 | 7. "a forty-thousand-dollar necklace" read as no figure, so the bound on denying an untraced claim was 0 | Low | Fixed: hyphens before "dollar" are read (`test_a_hyphenated_figure_in_words_bounds_a_denial`) |
 | Note. The agentic path picked code's findings out of its reasons by matching message text | Low | Fixed: the findings are built directly |
 
+
+## Review 71 (governance hardening): fixes from the CIO-grade gap analysis
+
+A gap analysis of the controls themselves (authority, identity, approval, audit integrity, kill switch, separation of duties) ranked four P0 gaps, mostly outside the code: no required checks or reviews on main, demo keys only, audit key custody and anchoring, and vigilant-engine's unapproved releases. This branch fixes the three code gaps in this repository, test-first; the rest are planned.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| P0-3a. A deployment could write the audit log with its MAC key in a file beside the log, readable by anyone who can read the log | High | Fixed: with `HALL_MONITOR_DEPLOYMENT=1` the log opens for writing only with `HALL_MONITOR_AUDIT_KEY` of at least 32 characters, and the key file is never read (`test_a_deployment_refuses_an_audit_key_file_beside_the_log`) |
+| P1-5. A stop written after triage didn't stop the automatic decision, the one step where money moves with no person | High | Fixed: every agent that answered is checked again before the automatic route and inside the automatic step; a refusal sends the claim to a person (`test_a_stop_after_triage_keeps_the_claim_from_the_automatic_decision`, `test_the_automatic_step_checks_the_participants_again`) |
+| P1-6. Approvals didn't pin the output schema or tool definitions, so either could change what the model reads or returns without a new approval | Medium | Fixed: approvals record both per agent, and the run is refused before the model call on any difference (`tests/test_approved_interface.py`). approvals.yaml re-signed with the demo keys; no manifest or prompt changed, so no version bump. One test ran the risk agent with the coverage agent's schema; it now uses its own |
