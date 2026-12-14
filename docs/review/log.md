@@ -2221,3 +2221,16 @@ The governance reviewer read the ruleset commit. It validated `.github/rulesets/
 | 5. The ADR said the weekly scan could block pull requests; it runs on main. Each pull request's own scan is what a new advisory fails | Low | Fixed |
 | 6. The ADR said both required checks were green on main; the dependency scan isn't on main yet | Low | Fixed |
 | 7. The exception test asserted nothing once a review was required | Low | Fixed: the register's exception text and the code-owner and last-push settings follow the review count both ways |
+
+## Review 77 (2026-12-14): the roadmap rebuilt as five customer-first releases
+
+The project owner rebuilt `ROADMAP.md` customer-first, under the mission that another engineering team can adopt, verify and understand trustworthy agent governance in an afternoon. The three phases became five releases, each with a named adopter, the job they hire it for, what ships, a demo moment, the criteria it advances, honest limits and an exit check run by the verifier: R1 govern your first agent in 15 minutes (14 December to 10 January), R2 prove the controls work, R3 govern AI code changes, R4 bring your own model and agent framework, R5 enterprise-ready trust (v0.2, by 12 March). The eleven criteria, status labels, infrastructure decisions, guardrails and the "time to govern a new agent" metric (now in the v0.2 release gate) are kept. Plan only. The governance reviewer's findings on the draft, all fixed before the PR changed:
+
+| Finding | Severity | Status |
+|---|---|---|
+| 1. Said vigilant-engine's evidence log is unkeyed; it is keyed when a key is set and requires one in deployment mode (vigilant-engine ADR-0012) | High | Fixed in both `ROADMAP.md` copies and vigilant-engine's README |
+| 2. Listed the dependency scan and SBOM as R1 work; both are on main in both repositories | Medium | Fixed |
+| 3. Verifier table and exit checks disagreed (self-approval, manifest change, direct SDK call) | Medium | Fixed: self-approval and the vigilant-engine SDK check move to R3; R1's exit check covers the manifest change |
+| 4. The guardrails section appeared twice | Medium | Fixed |
+| 5. "Remaining hardening fixes 1 to 5" did not say what remains | Low | Fixed: merged items listed; the full rendered prompt binding and `main` protection remain |
+| 6. LangGraph runs the whole claims workflow, not only its approval gate | Low | Fixed |
