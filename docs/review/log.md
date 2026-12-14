@@ -2145,3 +2145,19 @@ The project owner decided stale published results should warn and never fail CI.
 | README, readiness checklist, claims page, runbook, HM-12/HM-17, ADRs 0013, 0042 and 0045 said the gate fails on a stale baseline | Updated |
 
 The governance reviewer read the branch and confirmed four findings, all fixed: ADR 0042's Consequences (High) and Decision bullet (Medium) still said a routing or prompt change with no new run fails CI, and named two stale results, not three; HM-17's purpose implied branch protection would block a merge on a changed agent, though stale only warns (Medium); and no test showed a stale result below its threshold still fails (Medium; `test_a_stale_result_below_its_threshold_still_fails`).
+
+## Review 72 (2026-12-14): the roadmap to 12 March 2027
+
+`ROADMAP.md` adds the plan from 14 December 2026 to 12 March 2027: eleven governance acceptance criteria (A1 to A11), an independent verifier that runs each phase's exit gate, one governance core shared with vigilant-engine, six infrastructure decisions, and guardrails (no paid model runs, no new example workloads). README's Roadmap section, the business summary's "What's next" and the complaint page point to it. Docs only; no code changed.
+
+The governance reviewer read the branch and confirmed seven findings, all fixed in the same change:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The roadmap said claims and complaints *are* test fixtures, not dependencies; the core imports claims and is keyed on `claim_id` today | High | Fixed: "will become"; the present dependency is stated |
+| 2. README called the numbered list "build history", though open items in it (live runs, the crew, a live attacker, policy as code, one supervisor loop) contradict the guardrails | Medium | Fixed: those items are named as deferred until after 12 March |
+| 3. The business summary's "What's next" and the complaint page still promised live runs and the crew | Medium | Fixed: both point to `ROADMAP.md` and list what is deferred |
+| 4. "Past live results … labelled with the agent versions they scored" was not true of the seeded critic eval, and didn't say the results are stale | Medium | Fixed: stale, from earlier versions; the critic eval records only its commit; no current live result before 12 March |
+| 5. A maximum approval age was planned as new, though it exists (optional, signer-dated) | Medium | Fixed: Phase 3 turns it on by default with trusted timestamps |
+| 6. "Demo keys rejected in deployment mode" was planned as new, though built (review 57) | Medium | Fixed: Phase 3 replaces demo keys with real ones; fix 1 extends the refusal to the audit key |
+| 7. "No LangGraph" misdescribed the stack; a vendor name in the import-boundary item; fix 3 could be met without the policy wording and rendering | Low | Fixed: "no wider use of LangGraph"; "issue-tracker integrations"; fix 3 covers the full prompt, and a verifier challenge edits prompt wording |
