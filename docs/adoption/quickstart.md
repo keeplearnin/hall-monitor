@@ -4,8 +4,13 @@ By the end, an agent of yours runs only with a signed approval, a stop blocks it
 every run is in an audit log you can verify. You install one package and write one
 configuration file. Nothing here calls a model until step 5, and step 5 can run offline too.
 
-Designed to take 15 minutes; not yet timed by someone outside the project. What this does and
-doesn't cover is on the [API page](api.md#not-covered-in-01).
+Designed to take 15 minutes of a person's time; that hasn't been measured yet. What has: this
+page's commands as of commit `baedcce` (PR 135, which adds `uv init --bare` and the
+`data_classes` step), run in order from an empty directory on a fresh machine, took 33 seconds
+including the install, on 14 December 2026. Skipped: step 5's live model call, step 1's pip
+alternative and step 6's CI check. That is command time from a scripted run, not a person
+reading and writing: see the [timing record](timing.md). What this does and doesn't cover is on the
+[API page](api.md#not-covered-in-01).
 
 **You need:** Python 3.12 or later, Linux or macOS (`stop` uses POSIX file locks, so it
 doesn't run on Windows yet), and [uv](https://docs.astral.sh/uv/) (or pip).
@@ -145,6 +150,7 @@ Offline, for your tests, with no key and no cost:
 
 ```python
 from hall_monitor.adopt import Governance, ScriptedProvider
+from my_agent import AGENT, TicketSummary
 
 model = ScriptedProvider(
     lambda output_type, text: TicketSummary(
@@ -207,6 +213,26 @@ log rewritten by someone who has the key. Keep `var/` out of version control.
 A run never starts a new log by itself: if `var/audit.sqlite` is deleted, every run is refused
 (`AuditLogMissingError`) until someone starts a new one on purpose with
 `python -m hall_monitor.adopt start-audit-log`, after checking the old head they copied.
+
+## 8. Have it checked from outside (optional, 2 minutes)
+
+The [verifier](https://github.com/keeplearnin/bounded-autonomy-verifier/blob/main/README.md#check-your-own-agent)
+is a separate repository that attacks your agent's controls and reports PASS, FAIL, ERROR or
+NOT_COVERED. From a clone of it:
+
+```bash
+uv sync --locked
+uv run python -m verifier.adopt --config ../my-service/hall-monitor.yaml \
+    --python ../my-service/.venv/bin/python
+```
+
+It changes the instructions after approval, signs with the owner alone, stops the agent, deletes
+the stop from `stops.yaml` and edits an audit entry, each on a throwaway copy with demo keys, and
+checks that each is refused or caught. It never reads or changes your `governance/`, audit log or
+keys, and it calls no model. It checks the controls around your agent as declared, not your
+deployment's keys or settings, and it can't see whether your service sends every model call
+through `run`: its [limits](https://github.com/keeplearnin/bounded-autonomy-verifier/blob/main/README.md#limits) say
+what a PASS does and doesn't show.
 
 ## Before you use it for real
 
