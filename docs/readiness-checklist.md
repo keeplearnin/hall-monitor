@@ -20,19 +20,20 @@ records the skeptical review of this page.
 2. **Change control isn't enforced on GitHub.** `main` has a ruleset against deletion and force
    pushes, but no required status check or review: CI and the eval gate run on every PR, but a
    failing check doesn't block a merge and CODEOWNERS isn't enforced, so one
-   person can change and approve. A repository setting only Hari can change.
+   person can change and approve. A repository setting only Hari can change; the ruleset to
+   apply is committed ([ADR 0047](adr/0047-rulesets-as-code.md)). Even applied, it requires
+   status checks, not an independent review: with one maintainer that is a recorded governance
+   exception.
 3. **Identity and key custody.** No sign-in on the panel or CLIs, and the decision-signing keys
    are public demo keys, so a demo signature proves nothing about who decided.
 4. **Operations around the controls:** no incident response or regulator notification, no backup
    and restore of the audit log and evidence packs, no retention or erasure periods.
 5. **No live monitoring:** drift, override rate and daily cost aren't tracked (override rate is
    simulated), and nothing schedules the regular checks.
-6. **No dependency vulnerability check in CI.** Versions are pinned (`uv.lock`, `--locked` in CI) and
-   Dependabot updates are configured (not yet seen running), but nothing fails a build on a known-vulnerable pin.
-7. **Fairness has no four-fifths or adverse-impact analysis.** The claims name-swap test has no
+6. **Fairness has no four-fifths or adverse-impact analysis.** The claims name-swap test has no
    published result and the complaint counterfactual is structural; neither has a
    group-level analysis.
-8. **The EU AI Act's organisational duties aren't covered**, for a firm whose use is in scope:
+7. **The EU AI Act's organisational duties aren't covered**, for a firm whose use is in scope:
    AI literacy and reviewer training, informing the people affected, a fundamental-rights impact
    assessment, a QMS.
 
@@ -51,7 +52,7 @@ records the skeptical review of this page.
 | 9 | Egress limits | **Partial** | `hall_monitor/egress.py` allow-list on both pipelines' model clients and the complaint data path, with the model base URL pinned in code; `python -m hall_monitor.no_send check` in CI fails on any other HTTP use (HM-25) | Langfuse's exporter isn't behind the guard: it is off unless `HALL_MONITOR_TRACING=1`, and only to a host pinned in code (ADR 0044); no network sandbox or firewall |
 | 10 | Secrets handling | **Partial** | Keys from the environment only; `.env` ignored, `.env.example` lists names; traces never capture inputs (HM-11) | No secret manager or rotation; the live-eval workflow expects its key in a `live-eval` environment limited to main, but whether the secret is set there is a repository setting the code can't show |
 | 11 | Dependency pinning | **Pass** | `uv.lock`; CI installs with `uv sync --locked` | — |
-| 12 | Dependency scanning | **Partial** | `.github/dependabot.yml`: weekly update pull requests for `uv.lock` and the Actions pins, each run through CI ([ADR 0037](adr/0037-safe-retries-and-a-pinned-ci.md)) | Not yet seen running; nothing fails CI on a known-vulnerable pin (no `pip-audit`); security alerts are a repository setting the code can't show; no SBOM |
+| 12 | Dependency scanning | **Partial** | `.github/workflows/supply-chain.yml` runs pip-audit on both lockfiles on every pull request, push to main and weekly, and fails on a known vulnerability that `controls/vulnerability-exceptions.yaml` doesn't accept with a reason for 90 days at most; each run keeps a CycloneDX SBOM (HM-17, [ADR 0046](adr/0046-dependency-scan-and-sbom.md), `tests/test_supply_chain_scan.py`) | Python packages and PyPI advisories only, no reachability analysis; four orjson advisories with no fixed release are accepted until 2027-01-13; the SBOM is unsigned and not attached to a release; not a required check until the `main` ruleset requires it. Dependabot (`.github/dependabot.yml`) proposes weekly upgrades for `uv.lock` and the Actions pins; not yet seen running |
 | 13 | Least-privilege tools | **Partial** | Gateway allow-lists and data-class checks on every call (HM-03); supervisors have no tools; delegation narrows (HM-29) | Allow-lists in one process, not isolation; `claims_history` matches by name, so a namesake's history (health data included) can reach the risk agent and, since review 67, the critic (HM-03 gap) |
 | 14 | Injection defences | **Partial** | Fencing and escaping, a detector that routes to a person (HM-09); supervisors never see case text (`test_claim_text_tool_results_and_agent_reasoning_never_reach_the_supervisor`); [red-team arena](../evals/results/redteam-scripted/report.md) (HM-30) | A pattern list: the arena's encodings (entities encoded twice, look-alike letters) are now caught, but other wording or encodings can get through; no live red team |
 | 15 | Threat model for the agentic loop | **Pass** | [threat model (STRIDE)](threat-model-agentic.md) | Single-process assumptions stated |
@@ -60,7 +61,7 @@ records the skeptical review of this page.
 | 18 | Who approved what | **Partial** | Approvals signed by the owner and a risk approver under a pinned governance root, and cleared stops by the owner (HM-01, ADR 0040); stops by owner ID; adjuster decisions signed and bound to evidence hashes (HM-05) | The signing keys are public demo keys (HM-01 and HM-05 gaps), so a demo signature proves nothing about who approved or decided; stop owner IDs aren't authenticated |
 | 19 | Reproducible eval tied to a commit | **Pass** | Every result records `git_commit`, `git_dirty` and the agents' digests; the scripted results are regenerated by a test or a single command | Live results need a paid run to reproduce |
 | 20 | Honest limits: a known-gaps list; nothing declared that isn't enforced | **Partial** | Register `gaps` and `not_covered` ([controls](controls.md)); this checklist; every review in the [review log](review/log.md) | Review 46's Medium and Low findings are on hold and only partly reflected in the register's gaps |
-| 21 | Changes can't merge without passing checks | **Gap** | — | No required status check or review on `main` (the repository owner's setting; a ruleset blocks only deletion and force pushes); CI is advisory |
+| 21 | Changes can't merge without passing checks | **Gap** | — | No required status check or review on `main` (the repository owner's setting; a ruleset blocks only deletion and force pushes); CI is advisory. The ruleset to apply is committed (`.github/rulesets/main.json`, [ADR 0047](adr/0047-rulesets-as-code.md)), not yet applied |
 
 ## CAIO: AI governance and model risk
 

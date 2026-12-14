@@ -73,7 +73,7 @@ the live eval holds the API key.
 - These are open:
   - the build backend is pinned but not hash-checked, and its own dependencies aren't pinned,
     so building the project runs unpinned code;
-  - the runner image isn't pinned, and no SBOM or provenance is published;
+  - the runner image isn't pinned, and no provenance is published (an SBOM is, since ADR 0046);
   - the action pins are updated by hand;
   - the live eval's API key still sits in a job with third-party actions, now pinned by commit;
   - the spend ledger still reserves again for a case retried after a crash, which is the
