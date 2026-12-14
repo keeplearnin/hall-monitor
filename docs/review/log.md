@@ -2194,3 +2194,7 @@ The governance reviewer then read the branch and found three problems; all are f
 | 1. The register said an approval withdrawn after triage stops the automatic decision, but the workflow's registry read its approvals only once, when loaded | High | Fixed: the check before the automatic decision reads the registry again from disk, and an unreadable one refuses (`test_an_approval_withdrawn_after_triage_keeps_the_claim_from_the_automatic_decision`) |
 | 2. The README's registry and kill-switch rows didn't mention the new checks | Low | Fixed |
 | 3. A signed but malformed interface entry crashed the registry load (refusing every agent) instead of refusing that agent | Low | Fixed (`test_a_malformed_interface_entry_refuses_only_that_agent`) |
+
+## Review 74 (2026-12-14): an adoption track on the roadmap
+
+The project owner added an adoption track to `ROADMAP.md`, beside Phase 2 and never ahead of it: a 15-minute quickstart that puts a sample agent under hall-monitor with one install and one configuration file (its commands run in CI from a clean checkout with a scripted model), the Phase 2 governance contract published as a small documented interface, the independent verifier as an adopter's first experience, and a three-minute offline demo with one write-up. Its metric is time to govern a new agent (target 15 minutes or less, self-timed by the maintainer until a second person can time it, and reported as such). Plan only: none of it is built, and no criterion, phase or guardrail changed.
