@@ -2345,3 +2345,19 @@ The governance reviewer read the branch and found 8 problems; all are fixed in t
 | 8. If PR 135 changes again before merging, `baedcce` isn't the page that ships | Low | Checked: PR 135 merged at `baedcce`, and main's quickstart and `hall_monitor/adopt/` match it |
 
 After the review, the verifier gained `verifier.adopt` (verifier PR 5), so the packet's "the verifier can't drive your agent" became untrue. The quickstart gains an optional step 8 that points the verifier at the adopter's `hall-monitor.yaml`, and the packet says what it checks. Run against the timed quickstart project it reported 5 PASS in 52 seconds; the timing record keeps that apart from the 33 seconds.
+
+## Review 84 (2026-12-14): the roadmap says where it stands
+
+After pull requests 134, 136 and 137 merged here (with vigilant-engine 27 and 28 and verifier 3), `ROADMAP.md` in both repositories gains "Where it stands (14 December 2026)": most of R1's work is on `main`, but R1 is not released; part of R2's first promise is in place through the verifier's adoption probes; the architect review's six items are done, with item 5 only as machine time; rule 7 now allows only its one flagged spike (vigilant-engine calling `Governance.run`); and the 20 December decisions and the verifier's default branch and ruleset are still open. Pull request 137 changed what the coverage and critic approvals hash without bumping `PROMPT_VERSION`, because the bytes sent to the model are unchanged (review 82). That stays as it is.
+
+The governance reviewer read the draft section and confirmed 7 findings. All are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. "R1 is on `main`" read as R1 shipped, but there is no tag, and the adoption metric (a person's time) hasn't been measured | High | Fixed: "Most of R1's work is on `main`; R1 is not released" |
+| 2. "CI runs the quickstart's commands": `tests/test_adopt.py` runs the command-line steps against the shipped example configuration, not the page from a clean checkout. The timing run found two places where the page had drifted | High | Fixed: says what CI runs and what it doesn't |
+| 3. "R2's first promise is now true": verifier results name the criterion but not the fix, and the verifier isn't packaged | High | Fixed: "Part of R2's first promise is in place", with both limits |
+| 4. Item 5 counted as done, but it is machine time only | Medium | Fixed: said in the section and in the rule 7 sentence |
+| 5. The afternoon packet said the verifier's daily run asks the adoption questions. The scheduled run uses the verifier's default branch, an older branch that doesn't have them | Medium | Fixed: the packet says every change to the verifier's `main` runs them, and the daily run will once `main` is the default |
+| 6. README roadmap item 36 still listed the verifier challenges and branch protection as the rest of R1. vigilant-engine's README said its ruleset isn't applied | Medium | Fixed in both READMEs |
+| 7. The 33 seconds didn't say which steps were skipped. The default-branch bullet named only two of the missing probes | Low | Fixed |
