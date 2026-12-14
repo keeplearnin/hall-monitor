@@ -104,7 +104,7 @@ checks:
     code: routing
     mode: scripted-drill
     min:
-      scenarios: 18  # a drill with fewer scenarios than published can't pass on "0 failed"
+      scenarios: 19  # a drill with fewer scenarios than published can't pass on "0 failed"
     max:
       failed: 0
 

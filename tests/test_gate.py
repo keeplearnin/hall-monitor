@@ -237,6 +237,15 @@ def test_a_change_to_the_claimant_name_match_stales_the_baseline():
     assert "hall_monitor/claims/models.py" in CODE["routing"]
 
 
+def test_a_change_to_either_pipeline_stales_the_baseline():
+    """Both pipelines decide what the routing rule reads (the claim text, the submission date)
+    and route a claim themselves when a step is missing (review 67, E9)."""
+    from hall_monitor.evals.gate import CODE
+
+    assert "hall_monitor/claims/pipeline.py" in CODE["routing"]
+    assert "hall_monitor/claims/agentic.py" in CODE["routing"]
+
+
 def test_a_routing_file_added_since_the_scored_commit_makes_the_check_stale(tmp_path):
     """ADR 0045 split the routing rule into new files; a result scored before they existed is
     stale, not "a commit that isn't in the history" (its commit is)."""

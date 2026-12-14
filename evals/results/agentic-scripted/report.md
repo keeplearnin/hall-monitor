@@ -1,6 +1,6 @@
 # Agentic path against the fixed path (offline, scripted)
 
-Run 2026-12-02 23:28 UTC at 1fa5239740bf, 36 synthetic claims. Specialists answer from the answer key; the supervisor is a scripted policy. No model was called, so this measures code's bounds, not a live supervisor's judgement.
+Run 2026-12-03 17:46 UTC at b15d9e2665e7, 36 synthetic claims. Specialists answer from the answer key; the supervisor is a scripted policy. No model was called, so this measures code's bounds, not a live supervisor's judgement.
 
 Fixed path: routes {'auto': 6, 'adjuster': 30}, 5.0 specialist calls and 0.0124 USD per claim (fake token counts).
 

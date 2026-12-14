@@ -25,7 +25,7 @@ def test_agents_are_offered_only_their_allowed_tools():
     assert names("intake") == []
     assert names("recommendation") == []
     assert names("coverage_check") == ["policy_lookup"]
-    assert names("critic") == ["policy_lookup"]
+    assert names("critic") == ["claims_history", "policy_lookup"]
     assert names("risk_fraud") == ["claims_history", "policy_lookup"]
 
 
