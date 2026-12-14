@@ -19,7 +19,7 @@ In place from the first pilot, shadow mode included: the controls that stop a ha
 | [HM-09](controls.md#hm-09) Prompt-injection defences | Text aimed at the AI is fenced as evidence, and what the detector catches goes to a person. | yes |
 | [HM-10](controls.md#hm-10) Identifier redaction and data minimisation | Identifiers no agent needs never reach a model, a log or a trace. | yes |
 | [HM-17](controls.md#hm-17) + [HM-12](controls.md#hm-12) CI checks and the eval gate | Published results are checked against their thresholds on every pull request, and a changed agent, prompt or routing code flags them stale (a warning; only a threshold or tie failure fails the check); blocking a merge on a failure needs branch protection, which isn't on yet. | older agent versions only |
-| [HM-19](controls.md#hm-19) Kill switch | Any agent can be stopped at once without a deploy; restarting it needs a recorded approval, held by review once branch protection is on. | yes |
+| [HM-19](controls.md#hm-19) Kill switch | Any agent can be stopped at once without a deploy; restarting it needs a recorded, signed approval, which reaches main through required checks once the main ruleset is applied. | yes |
 
 **Published evidence missing on day one:** none.
 

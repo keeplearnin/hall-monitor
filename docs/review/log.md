@@ -2194,3 +2194,30 @@ The governance reviewer then read the branch and found three problems; all are f
 | 1. The register said an approval withdrawn after triage stops the automatic decision, but the workflow's registry read its approvals only once, when loaded | High | Fixed: the check before the automatic decision reads the registry again from disk, and an unreadable one refuses (`test_an_approval_withdrawn_after_triage_keeps_the_claim_from_the_automatic_decision`) |
 | 2. The README's registry and kill-switch rows didn't mention the new checks | Low | Fixed |
 | 3. A signed but malformed interface entry crashed the registry load (refusing every agent) instead of refusing that agent | Low | Fixed (`test_a_malformed_interface_entry_refuses_only_that_agent`) |
+
+## Review 75 (2026-12-14): dependency scan and SBOM (ADR 0046)
+
+The governance reviewer read the branch that adds the dependency scan and SBOM, and ran the workflow's steps with CI's pinned uv (0.13.7): the SBOM export, the scanner's locked install and the scan all worked, and the real scan found the four orjson advisories, all accepted. It confirmed six findings; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The 90-day limit checked only `expires - added`, so a future `added` date accepted a vulnerability for over a year | High | Fixed: an exception running more than 90 days past the day of the scan fails (`test_an_exception_added_in_the_future_is_refused`) |
+| 2. ADR 0046 and the orjson exception relied on Dependabot, which isn't configured (PR #115 is open) | High | Fixed: both say it isn't configured |
+| 3. pip-audit silently drops a requirement whose environment marker is false on the runner, so Windows-only and emscripten packages were never checked | Medium | Fixed: markers are removed before the audit, and the scan fails if the report doesn't cover every exported package (`test_every_exported_package_is_audited`, `test_environment_markers_are_dropped_so_every_platform_s_packages_are_audited`) |
+| 4. The scanner project took the runner's Python, not the product's | Medium | Fixed: `tools/supply-chain/.python-version` matches the root's (`test_the_scanner_runs_on_the_product_s_python`) |
+| 5. A report with no dependency list counted as clean | Low | Fixed: it fails the scan (`test_a_report_without_dependencies_fails`) |
+| 6. Both lockfiles were written by a local uv older than CI's (revision 3, not 5) | Low | Fixed: regenerated with uv 0.13.7 |
+
+## Review 76 (2026-12-14): the ruleset for main as code (ADR 0047)
+
+The governance reviewer read the ruleset commit. It validated `.github/rulesets/main.json` against the GitHub REST API's ruleset schema (no errors), confirmed the required check names match the jobs GitHub reports today and that applying it wouldn't lock the owner out (no bypass, but an admin can still edit the ruleset). It confirmed seven findings; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The check-set test read only job names: a matrix, a `types` or `paths` filter, a `.yaml` workflow or a conditional job could make a required check never report, or let a job fail and merge, and the test still passed | Medium | Fixed: those shapes fail the test (`test_a_workflow_shape_that_changes_the_reported_checks_is_refused`, `test_the_check_set_reads_every_pull_request_job`) |
+| 2. HM-01, HM-19 (and so the first-deployment page) and the threat model said branch protection would bring review; the planned ruleset requires none | Medium | Fixed: they say it requires passing checks, not review, while there is one maintainer |
+| 3. The test's docstring said a verification suite compares the file with GitHub; none does yet | Low | Fixed: declared, not enforced, until a check compares them |
+| 4. "Decision D5" wasn't defined in the repository | Low | Fixed: ADR 0047 says who decided it and when |
+| 5. The ADR said the weekly scan could block pull requests; it runs on main. Each pull request's own scan is what a new advisory fails | Low | Fixed |
+| 6. The ADR said both required checks were green on main; the dependency scan isn't on main yet | Low | Fixed |
+| 7. The exception test asserted nothing once a review was required | Low | Fixed: the register's exception text and the code-owner and last-push settings follow the review count both ways |

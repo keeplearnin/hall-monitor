@@ -45,6 +45,8 @@ system is built the way it is, and each links to the code and the control it sup
 | [0043](0043-auto-needs-a-signed-shadow-bar.md) | In a deployment, claims run automatically only past a signed shadow bar | HM-39 |
 | [0044](0044-telemetry-is-a-named-outbound-path.md) | Telemetry is a named outbound path, off unless turned on, to a pinned host | HM-11 |
 | [0045](0045-limits-and-fraud-signals-in-code.md) | Code computes the payable ceiling and its own fraud signals; the document checker is frozen | HM-04 |
+| [0046](0046-dependency-scan-and-sbom.md) | Locked dependencies are scanned on every change and weekly, and each run publishes an SBOM | HM-17 |
+| [0047](0047-rulesets-as-code.md) | The ruleset main should have is kept in the repository and checked against the CI jobs | HM-17 |
 
 ## Retired
 
