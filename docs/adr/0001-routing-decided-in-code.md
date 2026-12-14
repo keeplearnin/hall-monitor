@@ -86,7 +86,8 @@ documents would pass it.
   wants small policy-term shortfalls handled automatically would need those terms computed in
   code first, so the shortfall is the policy's and not the model's.
 - Changing the threshold is a code change: CI runs the tests and the eval gate on it like any
-  other, but nothing blocks the merge until branch protection is on, and it isn't yet.
+  other; since 14 December 2026 `main`'s ruleset requires them to pass before a merge, though it
+  requires no approving review (one maintainer, ADR 0047).
 
 ## Evidence
 

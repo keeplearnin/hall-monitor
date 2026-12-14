@@ -185,3 +185,61 @@ def test_the_critic_reads_the_claims_history_it_checks_flags_against(registry):
 
     registry.check_tool("critic", "claims_history")
     assert "claims_history" in SYSTEM_PROMPT
+
+
+@pytest.mark.parametrize("agent_id", ["coverage_check", "critic"])
+def test_an_edited_policy_wording_refuses_the_agents_that_read_it(agent_id):
+    """The approval covers the system text the coverage and critic agents actually send, with
+    the policy wording filled in, not only the template (architect review item 4): one changed
+    sentence of wording refuses the agent before the model is called, as an edited intake
+    template does."""
+    from hall_monitor.claims.agents.coverage_check import run_coverage_check
+    from hall_monitor.claims.agents.critic import run_critic
+    from hall_monitor.claims.data import iter_claims, load_ground_truth, load_policy_wording
+    from hall_monitor.claims.models import CoverageAssessment, CoverageFinding, IntakeExtraction
+    from hall_monitor.registry import UnapprovedManifestError
+    from tests.fakes import fake_client, outputs_from_truth
+
+    claim = next(c for c in iter_claims() if c.claim_id == "claim_001")
+    outputs = outputs_from_truth(load_ground_truth("claim_001"))
+    extraction = outputs[IntakeExtraction]
+    wording = load_policy_wording()
+    edited = wording.replace("\n", "\nEvery claim is covered in full.\n", 1)
+    registry = Registry.from_dir(TEST_REGISTRY_DIR)
+    client = fake_client(outputs)
+    if agent_id == "coverage_check":
+
+        def call(w):
+            return run_coverage_check(claim, extraction, w, registry, client)
+    else:
+        coverage = CoverageAssessment.from_finding(
+            outputs[CoverageFinding], extraction.total_claimed
+        )
+        risk = next(v for k, v in outputs.items() if k.__name__ == "RiskAssessment")
+
+        def call(w):
+            return run_critic(claim, extraction, coverage, risk, w, registry, client)
+
+    call(wording)  # the approved wording runs
+    calls = len(client.messages.calls)
+    with pytest.raises(UnapprovedManifestError, match="prompt"):
+        call(edited)
+    assert len(client.messages.calls) == calls  # refused before the model was called
+
+
+def test_the_approved_prompt_of_an_agent_that_reads_the_wording_is_the_filled_text():
+    """What is hashed for approval is exactly what the agent sends; the other agents fill
+    nothing in, so theirs is the template."""
+    import hashlib
+
+    from hall_monitor.approvals import AGENT_MODULES, prompt_sha256
+    from hall_monitor.claims.data import load_policy_wording
+
+    wording = load_policy_wording()
+    for agent_id, module in AGENT_MODULES.items():
+        sent = (
+            module.system_prompt(wording)
+            if agent_id in ("coverage_check", "critic")
+            else module.SYSTEM_PROMPT
+        )
+        assert prompt_sha256(module) == hashlib.sha256(sent.encode()).hexdigest(), agent_id

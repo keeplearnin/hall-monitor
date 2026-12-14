@@ -18,8 +18,8 @@ In place from the first pilot, shadow mode included: the controls that stop a ha
 | [HM-08](controls.md#hm-08) Failures stop the claim and go to a person | Any failure stops the claim and sends it to a person; nothing invents a value to keep going. | yes |
 | [HM-09](controls.md#hm-09) Prompt-injection defences | Text aimed at the AI is fenced as evidence, and what the detector catches goes to a person. | yes |
 | [HM-10](controls.md#hm-10) Identifier redaction and data minimisation | Identifiers no agent needs never reach a model, a log or a trace. | yes |
-| [HM-17](controls.md#hm-17) + [HM-12](controls.md#hm-12) CI checks and the eval gate | Published results are checked against their thresholds on every pull request, and a changed agent, prompt or routing code flags them stale (a warning; only a threshold or tie failure fails the check); blocking a merge on a failure needs branch protection, which isn't on yet. | older agent versions only |
-| [HM-19](controls.md#hm-19) Kill switch | Any agent can be stopped at once without a deploy; restarting it needs a recorded, signed approval, which reaches main through required checks once the main ruleset is applied. | yes |
+| [HM-17](controls.md#hm-17) + [HM-12](controls.md#hm-12) CI checks and the eval gate | Published results are checked against their thresholds on every pull request, and a changed agent, prompt or routing code flags them stale (a warning; only a threshold or tie failure fails the check); since 14 December 2026 main's ruleset requires both CI jobs, so a failing check blocks the merge, though no review is required. | older agent versions only |
+| [HM-19](controls.md#hm-19) Kill switch | Any agent can be stopped at once without a deploy; restarting it needs a recorded, signed approval, which reaches main only through a pull request with the required checks (no review is required: one maintainer). | yes |
 
 **Published evidence missing on day one:** none.
 

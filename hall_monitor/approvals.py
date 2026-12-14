@@ -97,8 +97,14 @@ AGENT_MODULES: dict[str, ModuleType] = {m.AGENT_ID: m for m in CLAIMS_MODULES + 
 
 
 def prompt_sha256(module: ModuleType) -> str:
-    """Hash of the agent's system prompt template, before the policy wording is filled in."""
-    return hashlib.sha256(module.SYSTEM_PROMPT.encode()).hexdigest()
+    """Hash of the system text the agent sends. For an agent that fills the policy wording into
+    its template (coverage_check, critic: their system_prompt()), that is the filled text, so
+    the approval covers the wording too; for the others it is the template itself. How the
+    claim and earlier answers are rendered into the request (render_claim, render_feedback) is
+    still not covered (HM-01 gaps)."""
+    fill = getattr(module, "system_prompt", None)
+    text = fill() if fill is not None else module.SYSTEM_PROMPT
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _tool_definitions() -> dict[str, dict]:

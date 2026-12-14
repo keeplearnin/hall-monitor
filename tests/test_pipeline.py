@@ -819,3 +819,17 @@ def test_an_intake_that_leaves_out_an_item_goes_to_a_person():
     routing = _route(amount=first.amount, extraction=short)
     assert routing.route is Route.ADJUSTER
     assert any("amounts in the claim documents that aren't claimed" in r for r in routing.reasons)
+
+
+def test_an_edited_policy_wording_stops_the_claim_and_sends_it_to_a_person():
+    """Architect review item 4, end to end (both paths, by the module's fixture): with one
+    sentence of the policy wording changed, the coverage agent is refused its hall pass, and the
+    claim stops and goes to a person rather than falling back to anything else."""
+    claim = next(c for c in iter_claims() if c.claim_id == "claim_001")
+    edited = WORDING.replace("\n", "\nEvery claim is covered in full.\n", 1)
+    client = fake_client(outputs_from_truth(load_ground_truth(claim.claim_id)))
+    result = triage(claim, registry=REGISTRY, gateway=GATEWAY, wording=edited, client=client)
+    assert result.routing.route.value == "adjuster"
+    reason = result.stopped_reason or ""
+    assert "coverage_check" in reason and "not the approved" in reason, reason
+    assert "CoverageFinding" not in client.messages.formats()

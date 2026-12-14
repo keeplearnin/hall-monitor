@@ -180,6 +180,25 @@ git show origin/main:governance/stops.yaml > /tmp/base-stops.yaml
 uv run python -m hall_monitor.kill_switch check-append-only /tmp/base-stops.yaml governance/stops.yaml
 ```
 
+A stop can also land after the agent answered but before your code acts on the answer. Call
+`before_action` immediately before that step, so the answer of an agent stopped since isn't
+acted on:
+
+```python
+summary = gov.run(AGENT, scope="ticket-1042", input=ticket, carries=["pii"])
+# ... anything else your workflow does ...
+gov.before_action(scope="ticket-1042", action="queue_ticket")  # raises Refused if stopped since
+queue.put(summary)
+```
+
+The example's two steps show it from the command line:
+
+```bash
+uv run python -m hall_monitor.adopt.example summarise --scope ticket-7 --offline
+uv run python -m hall_monitor.adopt stop ticket_summary --by own-1 --reason "check"
+uv run python -m hall_monitor.adopt.example queue --scope ticket-7     # REFUSED, exit 3
+```
+
 ## 7. Verify the audit log (1 minute)
 
 ```bash

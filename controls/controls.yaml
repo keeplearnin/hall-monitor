@@ -34,8 +34,11 @@ controls:
     what: >-
       Every agent has a typed manifest naming its owner (a person listed in registry/owners.yaml,
       never a team), risk tier, status, model, tools and data classes. Unregistered, inactive or unapproved agents are refused at run time: the manifest
-      digest and the system-prompt template hash must match registry/approvals.yaml, and the
-      template hash is recorded on every call. So must what the model is offered besides its
+      digest and the hash of the system prompt as sent must match registry/approvals.yaml, and
+      that hash is recorded on every call. For the coverage and critic agents that is the prompt
+      with the policy wording filled in, so an edit to the wording file refuses them before the
+      model is called, as an edited template does (architect review item 4); run_agent hashes
+      the system text it sends and takes no separate template. So must what the model is offered besides its
       prompt: the hash of the output schema it fills and of each tool definition (name,
       description, input schema) on its allow-list, checked before the model is called (P1-6).
       CI fails on an unapproved change.
@@ -128,12 +131,18 @@ controls:
       mark is a file on one machine, raised only by the verify command; the pinned floor, the
       deployment's own setting, is the part that holds across machines. And a
       change of an agent's owner needs the new owner and risk, not the old owner. Who may
-      merge approvals.yaml still depends on repository settings: .github/CODEOWNERS names an
-      owner, but main has no branch protection yet, and the ruleset planned for it (ADR 0047)
-      requires passing checks, not code-owner review (the single-maintainer exception, HM-17). Approvals pin each system-prompt template (the untrusted-claim
-      notice included since review 6), but not the policy wording filled into it: an edit to
-      the wording file changes what the coverage and critic agents are sent without a new
-      approval. The output schema and tool definitions are pinned per agent, but only for the
+      merge approvals.yaml still depends on repository settings: since 14 December 2026 GitHub
+      enforces the committed ruleset on main (a pull request, the checks "Lint and tests" and
+      "Dependency scan and SBOM" on the latest code, no deletion or force push), but it requires
+      zero approving reviews, there is one maintainer, .github/CODEOWNERS still doesn't bind
+      (code-owner review isn't required), and the owner can edit the ruleset in GitHub (the
+      single-maintainer exception, HM-17). Approvals pin each system prompt as sent (the untrusted-claim
+      notice included since review 6, and the policy wording the coverage and critic agents are
+      given since architect review item 4); the approved hash is computed from the wording file
+      in the repository, so a deployment that loads its wording from elsewhere is refused until
+      that wording is approved. The wording is pinned as the agents' prompt, not as a document
+      of its own: the schedule of benefits in code (claims/benefits.py) is a copy of the
+      wording's table that a test keeps equal, not the approval. The output schema and tool definitions are pinned per agent, but only for the
       agents whose code this repository ships (AGENT_MODULES); the tool definitions recorded
       are the claims records server's, so an agent offered another server's tool is refused
       until its approval records it. The handoff tool's definition is code built from the
@@ -1157,8 +1166,8 @@ controls:
     purpose: >-
       Published results are checked against their thresholds on every pull request, and a
       changed agent, prompt or routing code flags them stale (a warning; only a threshold or
-      tie failure fails the check); blocking a merge on a failure needs branch protection,
-      which isn't on yet.
+      tie failure fails the check); since 14 December 2026 main's ruleset requires both CI
+      jobs, so a failing check blocks the merge, though no review is required.
     what: >-
       Every pull request runs lint, the offline tests, the approvals check, this register's
       checks, and the eval gate, which fails when a published score is below its threshold, or
@@ -1281,24 +1290,29 @@ controls:
       results are stale and none is current evidence: the claims baseline (the run before review
       67 batch 2, stale on the critic, the coverage agent and the routing code), the seeded
       critic eval and the live injection eval (older agents). A failing check fails CI but
-      doesn't block a merge: main has a ruleset that stops deletion and force pushes, but no
-      required status check or required review, so CODEOWNERS doesn't take effect either. The
-      ruleset main should have is committed (.github/rulesets/main.json, ADR 0047: a pull
-      request, both CI jobs as required checks on the latest code, merge commits only, no
-      bypass); applying it is a repository setting only the owner can change, and until then it
-      is declared, not enforced. Governance exception (single maintainer): even applied, it
-      requires no approving review, because the repository has one maintainer and GitHub
-      doesn't count an author's approval of their own pull request (decision D5, ADR 0047). So one person
-      can still write and merge a change that passes CI, CODEOWNERS review isn't enforced, and
-      the required checks are the only gate: status checks, not independent review. When a
+      blocks a merge only through main's ruleset. Since 14 December 2026 GitHub enforces the
+      committed ruleset on main (.github/rulesets/main.json, ADR 0047): a pull request, the
+      checks "Lint and tests" and "Dependency scan and SBOM" passing on the latest code, merge
+      commits only, and no deletion or force push, with no bypass actors; but it requires zero
+      approving reviews, there is one maintainer, CODEOWNERS still doesn't bind (code-owner
+      review isn't required), and the owner can edit or disable the ruleset in GitHub, which
+      GitHub's audit log records, not this repository. The tests here check the file, not
+      GitHub; the independent verifier checks daily that GitHub enforces the pull request, the
+      required checks the file names and the deletion and force-push blocks, not the rest of
+      the file, and that the approving-review count (0) and code-owner review (off) are the ones
+      it records, so requiring a review later is a deliberate change there too. Governance exception (single maintainer): decision D5, ADR 0047; GitHub
+      doesn't count an author's approval of their own pull request, so one person can still
+      write and merge a change that passes CI, and the required checks are the only gate:
+      status checks, not independent review. When a
       second maintainer joins, the ruleset should require one approving review, code-owner
       review and approval of the last push. Metrics are read from what each run wrote:
       the summary, and for unsafe routes each run's own route score, so a run is judged by the
       answer key as of its scoring; when today's key would send more of its automatic routes
       to a person, the gate says so in a note (review 57: 28 baseline runs). Only the routing
-      rule and amount trace are tied as code: a change to the agents' rendering of the claim,
-      the policy wording or the tool descriptions doesn't make a result stale (architect review
-      point 4). Tying needs the full git history (CI fetches it). The live-eval workflow runs only from main, but that guard
+      rule and amount trace are tied as code: a change to the agents' rendering of the claim or
+      the tool descriptions doesn't make a result stale (architect review point 4); a change to
+      the policy wording does, through the new prompt approval it needs (architect review item
+      4). Tying needs the full git history (CI fetches it). The live-eval workflow runs only from main, but that guard
       is in the workflow file, which a branch can edit in its own copy: the API key must be a
       secret of the live-eval environment limited to main, a repository setting this repo can't
       check. A results file edited consistently with its commit (its summary numbers, say)
@@ -1315,8 +1329,7 @@ controls:
       and the four orjson exceptions (no fixed release; expire 2027-01-13) rest on hall-monitor
       not importing orjson directly, not on a reachability analysis. The SBOM comes from uv's
       CycloneDX export, which uv marks as a preview feature; it isn't signed or attached to a
-      release, and is kept for 90 days as a workflow artifact. The scan job isn't a required
-      check until the ruleset requires it.
+      release, and is kept for 90 days as a workflow artifact.
 
   - id: HM-18
     name: Synthetic data and documented limits
@@ -1348,7 +1361,8 @@ controls:
     tier: day_one
     purpose: >-
       Any agent can be stopped at once without a deploy; restarting it needs a recorded, signed
-      approval, which reaches main through required checks once the main ruleset is applied.
+      approval, which reaches main only through a pull request with the required checks (no
+      review is required: one maintainer).
     what: >-
       An agent's owner can stop it by adding an entry to registry/stops.yaml (python -m
       hall_monitor.kill_switch stop), which changes no manifest or approval and has no code owner.
@@ -1363,7 +1377,12 @@ controls:
       approvals read again from disk: a stop, or an approval withdrawn, after triage sends the
       claim to a person instead (P1-5). The complaint desk does the same with an answer given before a stop:
       its agentic loop (its default) discards the answer of a triage agent stopped after it
-      answered (no draft, specialist review at high urgency). The stop list fails
+      answered (no draft, specialist review at high urgency). The adoption interface gives an
+      adopter the same check: Governance.before_action, called just before a step that acts on
+      a scope's answers, refuses it if the scope has no answer or its last run was refused, or if
+      any answer came from a version not approved now or an agent stopped since (or whose stop
+      was deleted), and records action_allowed or action_refused (ADR 0049);
+      it covers only steps where the adopter's code calls it. The stop list fails
       closed: if it is missing, unreadable or has a key twice, names an unknown agent or a person
       not in registry/owners.yaml, or approvals clear a stop it doesn't hold, every agent is
       refused. Restarting needs the stop cleared in registry/approvals.yaml, signed by the
@@ -1383,6 +1402,7 @@ controls:
       - hall_monitor/kill_switch.py::check_append_only
       - hall_monitor/registry.py::Registry
       - hall_monitor/agents/base.py::run_agent
+      - hall_monitor/adopt/core.py::Governance
       - registry/stops.yaml
       - registry/owners.yaml
       - .github/workflows/ci.yml
@@ -1416,6 +1436,9 @@ controls:
       - tests/test_kill_switch.py::test_the_drill_still_counts_a_call_whose_check_ran_after_the_stop
       - tests/test_agentic.py::test_a_stop_during_a_revision_round_halts_it_before_the_next_agent
       - tests/test_desk_agentic.py::test_a_triage_agent_stopped_after_it_answered_has_its_answer_discarded
+      - tests/test_adopt.py::test_a_stop_after_the_agent_answered_refuses_the_consequential_action
+      - tests/test_adopt.py::test_a_stop_deleted_after_the_answer_still_refuses_the_action
+      - tests/test_adopt.py::test_the_example_command_line_refuses_to_queue_a_ticket_after_a_stop_mid_run
     evidence:
       - evals/results/kill-switch-drill/results.json
     nist: [MANAGE 2.4, GOVERN 2.1]
@@ -1423,6 +1446,10 @@ controls:
       risks: [RI-14, RI-18]
       mitigations: []
     gaps: >-
+      The claims workflow's check before the automatic decision re-checks each agent's current
+      approval, not the manifest version that answered, so an answer from a version changed and
+      approved again since still counts there (the adoption interface's before_action checks the
+      version; review 80). before_action covers only steps where the adopter's code calls it.
       The stop list is a file beside the code: a stop reaches a running process only if that
       process reads the same file, so a deployment needs it in a store the owner can write to at
       once. Any listed owner can stop any agent, not only its own owner; that is deliberate,
@@ -1433,9 +1460,13 @@ controls:
       when the registry is next loaded. Append-only is checked only on pull requests. CODEOWNERS
       covers the code, the CI workflow and the approvals, so a pull request that deleted a stop
       and disabled the check would need the owner's review only under a ruleset requiring
-      code-owner review; the one planned for main (ADR 0047) requires passing checks but no
-      review while there is one maintainer, and none is applied yet: until then a direct push to main, and always an edit on the host, could
-      delete a stop and restart the agent unreviewed. Stops are not written to the audit log as
+      code-owner review. Since 14 December 2026 GitHub enforces main's ruleset (ADR 0047), so a
+      stop reaches main or leaves it only through a pull request with the checks "Lint and
+      tests" and "Dependency scan and SBOM" passing, with no direct push, deletion or force
+      push; but it requires zero approving reviews, there is one maintainer, CODEOWNERS still
+      doesn't bind, and the owner can edit the ruleset in GitHub, so one person could still merge
+      a pull request that deletes a stop and disables the check in the same change, and an edit
+      on the host always could. Stops are not written to the audit log as
       events; a stopped agent shows there only as the stopped claim's reason. The stop lock is a
       file lock (POSIX), so it serialises owners on one machine, not on a shared network store, and
       replacing the file needs write access to its directory. The offline drill
@@ -2778,6 +2809,9 @@ audit_events:
   agent_call: [HM-01, HM-02, HM-16]
   agent_refused: [HM-01, HM-08, HM-19]
   agent_stopped: [HM-19]
+  agent_answered: [HM-19, HM-06]
+  action_allowed: [HM-19, HM-06]
+  action_refused: [HM-19, HM-08]
   tool_call: [HM-03]
   boundary_request: [HM-38]
   critic_review: [HM-07]

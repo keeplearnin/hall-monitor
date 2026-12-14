@@ -19,8 +19,8 @@ evidence a reader can reproduce, including what went wrong.
 - Every pull request runs the eval gate (`evals.gate`, thresholds in
   [`evals/gate.yaml`](../../evals/gate.yaml)): accuracy, hallucination, unsafe routes and critic
   catch rate. Results scored on agent versions that are no longer approved are flagged as stale.
-  A failing gate fails CI; it blocks a merge only once branch protection requires the check,
-  and it isn't on yet.
+  A failing gate fails CI; since 14 December 2026 `main`'s ruleset requires the CI job that runs
+  it, so it blocks the merge ([ADR 0047](0047-rulesets-as-code.md); no review is required).
 - Controls are mapped to NIST AI RMF and FINOS AIGF in
   [`controls/controls.yaml`](../../controls/controls.yaml), and tests fail if a reference goes
   stale.

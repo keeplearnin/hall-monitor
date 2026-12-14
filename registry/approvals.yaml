@@ -56,30 +56,30 @@ agents:
   coverage_check:
     manifest_digest: 40153cb65205e7546b9d3c3a57a4f01305a17e3277a8bf0b908ed35a8744b6e2
     output_schema_sha256: 1c6b797709a20ad2bafeb47874c2ac5db5030224fa6edec96957744f9b1089ff
-    prompt_sha256: 835e079e7356d587d0703082bf57bb9086fe891b4fd21521876d206495e98b6c
+    prompt_sha256: 82d4bb8621c51a31e6870a027529691747d4914a6b408d6007246f244411f8e7
     prompt_version: coverage-check-v6
     signatures:
     - at: '2026-12-14'
       by: own-301
-      signature: WbEHu0KIOSbSvfqvOXcegVeUlazhiBhbVNWZsAYaxaSb3HcJR7jCGiBkVk8QVmBV21b4kY7/wRkl6cC1+OuKDA==
+      signature: /WWDKQWfiySnvJbIUqL6KgMcU/A/vGfWeOgUiy3TUD/HqfVYwD0l0xWVqoBs2zFGakFN3/RInJ5wSZPjMBLDDw==
     - at: '2026-12-14'
       by: risk-101
-      signature: R1pZbsRPjpNm0XywBVPW0gn0grOR8EMRxvQ8ZrJgfQq11p1KO3WqtpSeThWphl9wRcMn55fUhQ/QWvIPHBFHBw==
+      signature: Chjojj+Gj4sPnUJCRNiQWpSpIcrUS/+FDv5TG66qoTf6tqrMKfi83QIgg6nPIUCAfxJbQjcLZXHkb+La8QHEBw==
     tool_definitions:
       policy_lookup: 4d9268a4065c0a406900ff2b223b56ddb3e5f8faa294479a78d6e8344f4b23e8
     version: 0.10.0
   critic:
     manifest_digest: 47246efc15f1cfc30ed2888c7ea6b7850cf77b1bf4238fc47dae1d6ccc302cfa
     output_schema_sha256: c28e3438a4d1665ae679a3af245b9aca3f06b21c5e1505a7e1cb1fca7874defd
-    prompt_sha256: d2cec3e1ad206410ee6bc0279331ccb9c07537168f14f07a6c30faf4dc1c8446
+    prompt_sha256: 4ccf67bb4c5dcb227fde9f1c3b65797dbae43e689646d6d537a0c9e1a933f1be
     prompt_version: critic-v4
     signatures:
     - at: '2026-12-14'
       by: own-301
-      signature: +iLl9fyl8u2T8RkgpOoSwGwRQ0lKYvp0WIVeaddtNpQO1lvDL0edam8air/NCW7dW5vs53nSw63Gv8LmytRUCA==
+      signature: Kw4/VqAn2A6H8VoKwKU4r+sqEDcC37a/8RVHH5l7p7N8NzCqcoomHZJzthiM+lhIRIEfYDqDhL1Df1KX7uGyCw==
     - at: '2026-12-14'
       by: risk-101
-      signature: 6tiNShHbfpWzmtBoHt7oNgmbTrcMqm6NRq9TRFnmo2QP5hMf9A7I7wM6puWCnRJfe1gs8nap2F/bAHltxCSzCQ==
+      signature: br+L2IOBwtjGyQsL3RpOSWYoTSigjObYhP+14G6DyaKogYg/6xmySlJKG6W26p0ELR2Cr6NaejbEPsaZNf4lCQ==
     tool_definitions:
       claims_history: 1386c1a4941897fa877c93a2ddcc30e878e7cfb321c6c2f34e5248487b2934c3
       policy_lookup: 4d9268a4065c0a406900ff2b223b56ddb3e5f8faa294479a78d6e8344f4b23e8

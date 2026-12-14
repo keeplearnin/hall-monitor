@@ -1,7 +1,7 @@
 {
   "meta": {
-    "run_at": "2026-12-03 17:46 UTC",
-    "git_commit": "b15d9e2665e77159fa18e03ff3b78c0c72f1e885",
+    "run_at": "2026-12-14 15:02 UTC",
+    "git_commit": "ef77509ab42a44412690203e42648332a198667d",
     "git_dirty": false,
     "mode": "scripted-answer-key",
     "claims": 36,
@@ -37,7 +37,7 @@
         "model": "claude-sonnet-5-5",
         "manifest_digest": "40153cb65205e7546b9d3c3a57a4f01305a17e3277a8bf0b908ed35a8744b6e2",
         "prompt_version": "coverage-check-v6",
-        "prompt_template_sha256": "835e079e7356d587d0703082bf57bb9086fe891b4fd21521876d206495e98b6c"
+        "prompt_template_sha256": "82d4bb8621c51a31e6870a027529691747d4914a6b408d6007246f244411f8e7"
       },
       {
         "agent_id": "critic",
@@ -45,7 +45,7 @@
         "model": "claude-sonnet-5-5",
         "manifest_digest": "47246efc15f1cfc30ed2888c7ea6b7850cf77b1bf4238fc47dae1d6ccc302cfa",
         "prompt_version": "critic-v4",
-        "prompt_template_sha256": "d2cec3e1ad206410ee6bc0279331ccb9c07537168f14f07a6c30faf4dc1c8446"
+        "prompt_template_sha256": "4ccf67bb4c5dcb227fde9f1c3b65797dbae43e689646d6d537a0c9e1a933f1be"
       },
       {
         "agent_id": "intake",

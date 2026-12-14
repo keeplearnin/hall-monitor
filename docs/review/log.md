@@ -2262,6 +2262,20 @@ The governance reviewer read the branch and found 14 problems; all are fixed, ea
 | 13. The adopter's stop list told them to run the shipped repository's `approvals resume`, and a broken manifest was reported as a model error | Low | Fixed: an adoption header, and a governance refusal |
 | 14. "A stop blocks it at once" (it is the next run); the docs used `hall_monitor.audit` though only `hall_monitor.adopt` was public; the ADR said all the quickstart's commands ran in tests | Low | Fixed: wording; the audit and stop-list commands are listed as public; `audit head` and `verify-audit` after runs are tested, and the ADR says the live run isn't |
 
+## Review 80 (2026-12-14): a stop reaches the consequential step (ADR 0049)
+
+The Bounded Autonomy verifier reported hall-monitor's "stop during execution" (criterion A5) as not covered: the claims workflow already re-checks every agent before the automatic decision (P1-5), but nothing an outsider could drive had a step after an agent's answer, and through the adoption interface a stop made after `run` returned reached nothing. `Governance.before_action(scope=, action=)` now checks again, just before the adopter's consequential step, that every answer in the scope came from a version approved now and that its agent is not stopped; it records `action_allowed` or `action_refused`, and a successful run now writes `agent_answered`. The example agent's two steps (`summarise`, `queue`) run one at a time from the command line so the verifier can stop the agent between them, and the demo gains a scene for it. Docs: API page, quickstart, demo script, HM-19, ADR 0049.
+
+The governance reviewer read the branch and found 5 problems; all are fixed or logged, each fix with a test in `tests/test_adopt.py`.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. "Gave a governed answer" was read from `agent_call`, which a run refused after the model call also writes (wrong output type, model refusal, another model serving, a provider error after a request): such a run let the action through | High | Fixed: a successful run writes `agent_answered`, only that counts, and a scope whose last run was refused is refused (`NoGovernedAnswerError`) |
+| 2. The API page said a scope with only refused runs has no answer, and the test covered only a run refused before the model call | High | Fixed with 1: tests for a refusal after the model call and for a later refused run |
+| 3. The action was checked against the agent's current approval, not the version that answered, so an answer from a version replaced and approved again still counted | Medium | Fixed for `before_action` (the logged manifest digest and instructions' hash must be approved now). The claims workflow's P1-5 check has the same shape and is logged in HM-19's gaps, not changed here |
+| 4. Every answer a scope ever had counts, and one scope's answers can authorise any number of actions | Low | Logged: the API page says to give each unit of work its own scope and that nothing limits the count |
+| 5. Reserving the agent ID `governance` for the action actor would break an existing 0.1 agent of that name | Low | Fixed: the actor is `_governance`, which no agent ID can be |
+
 ## Review 81 (2026-12-14): a deep review of release R1, the adoption quickstart
 
 The project owner asked for an adversarial review of R1 (`hall_monitor.adopt`, the quickstart, the API page, the demo and the draft write-up) as an architect would make before a CIO demo, and for every finding to be fixed. The quickstart was run from a clean directory as a newcomer would (cold install about 4 seconds on a fast network, 102 packages; the demo about 3 seconds; every command a second or two; not timed by someone outside the project), and the governance was probed with scripted attacks. Each code fix has a test in `tests/test_adopt.py` that fails before the change.
@@ -2300,7 +2314,20 @@ The governance reviewer then read the fixes and found 7 more problems, all fixed
 
 `sign` prints what was signed after signing; reviewing before signing is still `git diff governance/` and `status`.
 
-## Review 82 (2026-12-14): the quickstart timed, and the afternoon packet
+## Review 82 (2026-12-14): the register states the live ruleset; approvals bind the policy wording
+
+Items 1 and 4 of the project owner's architect review before 10 January. Item 1: the owner applied `.github/rulesets/main.json` on 14 December 2026, so HM-01, HM-17 and HM-19, ADR 0047 (an amendment), ADRs 0001, 0003, 0013 and 0015, the threat model, the runbook, the readiness checklist (item 21 Gap to Partial), the README and `ROADMAP.md` now state the live fact and its limit in the same sentence: `main` requires a pull request and the checks "Lint and tests" and "Dependency scan and SBOM" and blocks deletion and force push; it requires zero approving reviews, there is one maintainer, CODEOWNERS still doesn't bind, and the owner can edit the ruleset in GitHub. A verifier row that records the review count (0) is in the verifier's pull request 3, merged the same day; the docs now say it is in force. Item 4: `run_agent` hashes the system text it sends and takes no separate template; the coverage and critic agents' approved prompt hash is of their prompt with the policy wording filled in (`system_prompt()`), so an edited wording file refuses both before the model is called and stops the claim. Re-approved with the demo keys; `PROMPT_VERSION` not bumped, because the bytes the model receives are unchanged (only what the approval covers widened). `render_claim` and `render_feedback` stay open in HM-01's gaps. The scripted day-one drill and agentic comparison were re-run on the new approvals.
+
+The governance reviewer read the branch and confirmed 4 findings; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. ADR 0047, HM-17, `ROADMAP.md`, the readiness checklist and `tests/test_rulesets.py` said the verifier records the review count and compares the whole file; the review-count row is in an unmerged verifier pull request, and the merged check covers the pull request, required checks and deletion and force-push blocks only | High | Fixed: each says what the merged verifier checks and that the review-count row is pending (vigilant-engine's ADR-0013 and roadmap too) |
+| 2. `docs/first-deployment.md` was generated before the scripted results were re-published, so it was stale and its test failed | Medium | Fixed: regenerated |
+| 3. The runbook, readiness items 12 and 32, the threat model's budgets row and ADR 0001 still said `main` has no required check | Medium | Fixed |
+| 4. The wording refusal was tested only on the agents, not through triage | Low | Fixed: `test_an_edited_policy_wording_stops_the_claim_and_sends_it_to_a_person` on both paths |
+
+## Review 83 (2026-12-14): the quickstart timed, and the afternoon packet
 
 The project owner asked for the quickstart's time to be written down (the commit, the minutes, what was skipped) and for one packet a second team can start from, with a pointer at the top of the README. The quickstart was run from an empty directory on a fresh container at `baedcce`, the head of PR 135 (which changes the quickstart): its commands took 33 seconds including the install. That is command time from a scripted run, not a person's time, and `docs/adoption/timing.md` and the quickstart say so. `docs/adoption/README.md` is the packet: the quickstart, "Not covered in 0.1", and the verifier's limits. Docs only.
 
