@@ -70,5 +70,7 @@ decision for a claim waiting for an adjuster, and it passed verification against
   inside a transaction, so a second can only have been written around it.
 - The MACs are only as good as the key's custody. With the default key file beside the log,
   whoever can write the file can read the key, so a deployment keeps it in a secrets manager
-  (`HALL_MONITOR_AUDIT_KEY`). Someone holding the key can still forge, which only an anchored
+  (`HALL_MONITOR_AUDIT_KEY`); since 2026-12-14 a deployment (`HALL_MONITOR_DEPLOYMENT=1`)
+  refuses to write the log without it, or with one under 32 characters, and never reads the
+  key file. Someone holding the key can still forge, which only an anchored
   head catches for a rewrite, and nothing catches for an append.

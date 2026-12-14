@@ -19,6 +19,8 @@ from hall_monitor.registry import Registry
 
 AGENT_ID = "risk_fraud"
 PROMPT_VERSION = "risk-fraud-v2"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = RiskAssessment
 
 SYSTEM_PROMPT = f"""\
 You are the risk and fraud step in a travel insurance claims process. You look for signs that \
@@ -76,7 +78,7 @@ def run_risk_fraud(
         client=client or default_client(),
         system=SYSTEM_PROMPT,
         content=content,
-        output_format=RiskAssessment,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim.claim_id,
         tools=tools,
