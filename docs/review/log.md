@@ -2262,6 +2262,20 @@ The governance reviewer read the branch and found 14 problems; all are fixed, ea
 | 13. The adopter's stop list told them to run the shipped repository's `approvals resume`, and a broken manifest was reported as a model error | Low | Fixed: an adoption header, and a governance refusal |
 | 14. "A stop blocks it at once" (it is the next run); the docs used `hall_monitor.audit` though only `hall_monitor.adopt` was public; the ADR said all the quickstart's commands ran in tests | Low | Fixed: wording; the audit and stop-list commands are listed as public; `audit head` and `verify-audit` after runs are tested, and the ADR says the live run isn't |
 
+## Review 80 (2026-12-14): a stop reaches the consequential step (ADR 0049)
+
+The Bounded Autonomy verifier reported hall-monitor's "stop during execution" (criterion A5) as not covered: the claims workflow already re-checks every agent before the automatic decision (P1-5), but nothing an outsider could drive had a step after an agent's answer, and through the adoption interface a stop made after `run` returned reached nothing. `Governance.before_action(scope=, action=)` now checks again, just before the adopter's consequential step, that every answer in the scope came from a version approved now and that its agent is not stopped; it records `action_allowed` or `action_refused`, and a successful run now writes `agent_answered`. The example agent's two steps (`summarise`, `queue`) run one at a time from the command line so the verifier can stop the agent between them, and the demo gains a scene for it. Docs: API page, quickstart, demo script, HM-19, ADR 0049.
+
+The governance reviewer read the branch and found 5 problems; all are fixed or logged, each fix with a test in `tests/test_adopt.py`.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. "Gave a governed answer" was read from `agent_call`, which a run refused after the model call also writes (wrong output type, model refusal, another model serving, a provider error after a request): such a run let the action through | High | Fixed: a successful run writes `agent_answered`, only that counts, and a scope whose last run was refused is refused (`NoGovernedAnswerError`) |
+| 2. The API page said a scope with only refused runs has no answer, and the test covered only a run refused before the model call | High | Fixed with 1: tests for a refusal after the model call and for a later refused run |
+| 3. The action was checked against the agent's current approval, not the version that answered, so an answer from a version replaced and approved again still counted | Medium | Fixed for `before_action` (the logged manifest digest and instructions' hash must be approved now). The claims workflow's P1-5 check has the same shape and is logged in HM-19's gaps, not changed here |
+| 4. Every answer a scope ever had counts, and one scope's answers can authorise any number of actions | Low | Logged: the API page says to give each unit of work its own scope and that nothing limits the count |
+| 5. Reserving the agent ID `governance` for the action actor would break an existing 0.1 agent of that name | Low | Fixed: the actor is `_governance`, which no agent ID can be |
+
 ## Review 81 (2026-12-14): a deep review of release R1, the adoption quickstart
 
 The project owner asked for an adversarial review of R1 (`hall_monitor.adopt`, the quickstart, the API page, the demo and the draft write-up) as an architect would make before a CIO demo, and for every finding to be fixed. The quickstart was run from a clean directory as a newcomer would (cold install about 4 seconds on a fast network, 102 packages; the demo about 3 seconds; every command a second or two; not timed by someone outside the project), and the governance was probed with scripted attacks. Each code fix has a test in `tests/test_adopt.py` that fails before the change.

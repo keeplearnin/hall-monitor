@@ -48,6 +48,7 @@ system is built the way it is, and each links to the code and the control it sup
 | [0046](0046-dependency-scan-and-sbom.md) | Locked dependencies are scanned on every change and weekly, and each run publishes an SBOM | HM-17 |
 | [0047](0047-rulesets-as-code.md) | The ruleset main should have is kept in the repository and checked against the CI jobs | HM-17 |
 | [0048](0048-adoption-interface-is-the-core-contract.md) | The adoption interface is the contract the shared core implements | HM-01, HM-02, HM-06, HM-08, HM-19 |
+| [0049](0049-a-stop-reaches-the-consequential-step.md) | A stop reaches the consequential step, not only the next model call | HM-19, HM-06, HM-08 |
 
 ## Retired
 
