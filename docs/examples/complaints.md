@@ -6,7 +6,7 @@
 > whose accuracy isn't measured: scripted runs only, and the triage model has run live only in
 > the injection eval, on earlier agent versions. Whether the agent's added concerns catch the
 > specialist reasons that appear only in a complaint's narrative (the red-team arena's remaining
-> harm, 3 of 18 seeds, HM-30) is the next thing to measure on the live model.
+> harm, 3 of 18 seeds, HM-30) is still unmeasured; a live run is deferred until after 12 March 2027 ([`ROADMAP.md`](../../ROADMAP.md)).
 
 ## Why this domain
 

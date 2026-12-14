@@ -33,6 +33,7 @@ evidence a reader can reproduce, including what went wrong.
   the work since (the policy-record and amount routing checks, the kill switch, the tax-ID and
   bank redaction) haven't had a scored live run yet. The published routing figures were scored
   under an older routing rule; the current one is stricter. After the next baseline,
-  `stale_results` switches to `fail`.
+  `stale_results` switches to `fail`. (Superseded: ADR 0042 made the claims baseline fail when
+  stale, and review 71 put it back to warn, for every check.)
 - The gate checks published results; it doesn't run the models in CI, which keeps CI free and
   deterministic. Live runs are a manual workflow.

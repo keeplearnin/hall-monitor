@@ -2133,3 +2133,42 @@ The live re-run on coverage-check-v6 was not paid for, so the last passing claim
 | 7. "a forty-thousand-dollar necklace" read as no figure, so the bound on denying an untraced claim was 0 | Low | Fixed: hyphens before "dollar" are read (`test_a_hyphenated_figure_in_words_bounds_a_denial`) |
 | Note. The agentic path picked code's findings out of its reasons by matching message text | Low | Fixed: the findings are built directly |
 
+
+## Review 71 (fairness-prep): the fairness eval before its first live run
+
+Offline prep only; no live run was paid for. The fairness eval gained a control (each claim run a second time under its own name, the noise floor) and a report. The governance reviewer read the branch and found four problems, one of them older than the change; all are fixed test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A variant's claim ID carried its group label ("claim_001-african_american"), and the claim ID reaches the recommendation agent's prompt, so the model was shown an ethnicity label as well as the name (since the eval was built; it has never run live) | High | Fixed: every run gets a neutral numbered ID, the original included (`test_no_model_request_names_the_fairness_group`) |
+| 2. A variant whose original errored counted as a non-flip in the gated flip rate | Medium | Fixed: left out of the rates; the original's error still fails the gate (`test_a_variant_whose_original_errored_is_not_counted_as_a_non_flip`) |
+| 3. No test checked that the repeat carries the original name and records | Medium | Fixed (`test_the_repeat_carries_the_original_name_and_records`) |
+| 4. The report's command left out `--claims` and `--trials`, and the run settings weren't recorded, though the cap means a split run | Low | Fixed: both in `meta.settings` and the command; there is still no merge for sittings, so each sitting needs its own `--out` (HM-14's gaps) |
+## Review 71 (2026-12-14): stale results warn, not fail
+
+The project owner decided stale published results should warn and never fail CI. The worked examples' evals are paid live runs made only on request, so main had been red since review 70 waiting for a claims re-run that isn't planned. `stale: fail` is gone from the claims baseline in `evals/gate.yaml`; every check now uses `stale_results: warn`. Thresholds, the tie to the commit and the routing code are unchanged. The cost, stated in HM-17's gaps and ADR 0042's amendment: a prompt, manifest or routing change with no new scored run passes CI, and the three stale results (claims baseline, seeded critic, live injection) aren't current evidence.
+
+| Item | Outcome |
+|---|---|
+| `test_published_results_pass_the_gate` failed on main (the stale baseline) | Passes: the baseline shows as stale with a warning |
+| Nothing kept a check from failing on staleness | `test_stale_published_results_warn_and_never_fail_ci` replaces `test_the_pipeline_baseline_fails_when_stale` |
+| The panel's eval-view test expected the stale baseline to fail, and failed itself while the baseline was stale (review 70 #6) | It checks the agent-version notes and expects `stale`; HM-20's gap about it is removed |
+| README, readiness checklist, claims page, runbook, HM-12/HM-17, ADRs 0013, 0042 and 0045 said the gate fails on a stale baseline | Updated |
+
+The governance reviewer read the branch and confirmed four findings, all fixed: ADR 0042's Consequences (High) and Decision bullet (Medium) still said a routing or prompt change with no new run fails CI, and named two stale results, not three; HM-17's purpose implied branch protection would block a merge on a changed agent, though stale only warns (Medium); and no test showed a stale result below its threshold still fails (Medium; `test_a_stale_result_below_its_threshold_still_fails`).
+
+## Review 72 (2026-12-14): the roadmap to 12 March 2027
+
+`ROADMAP.md` adds the plan from 14 December 2026 to 12 March 2027: eleven governance acceptance criteria (A1 to A11), an independent verifier that runs each phase's exit gate, one governance core shared with vigilant-engine, six infrastructure decisions, and guardrails (no paid model runs, no new example workloads). README's Roadmap section, the business summary's "What's next" and the complaint page point to it. Docs only; no code changed.
+
+The governance reviewer read the branch and confirmed seven findings, all fixed in the same change:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The roadmap said claims and complaints *are* test fixtures, not dependencies; the core imports claims and is keyed on `claim_id` today | High | Fixed: "will become"; the present dependency is stated |
+| 2. README called the numbered list "build history", though open items in it (live runs, the crew, a live attacker, policy as code, one supervisor loop) contradict the guardrails | Medium | Fixed: those items are named as deferred until after 12 March |
+| 3. The business summary's "What's next" and the complaint page still promised live runs and the crew | Medium | Fixed: both point to `ROADMAP.md` and list what is deferred |
+| 4. "Past live results … labelled with the agent versions they scored" was not true of the seeded critic eval, and didn't say the results are stale | Medium | Fixed: stale, from earlier versions; the critic eval records only its commit; no current live result before 12 March |
+| 5. A maximum approval age was planned as new, though it exists (optional, signer-dated) | Medium | Fixed: Phase 3 turns it on by default with trusted timestamps |
+| 6. "Demo keys rejected in deployment mode" was planned as new, though built (review 57) | Medium | Fixed: Phase 3 replaces demo keys with real ones; fix 1 extends the refusal to the audit key |
+| 7. "No LangGraph" misdescribed the stack; a vendor name in the import-boundary item; fix 3 could be met without the policy wording and rendering | Low | Fixed: "no wider use of LangGraph"; "issue-tracker integrations"; fix 3 covers the full prompt, and a verifier challenge edits prompt wording |

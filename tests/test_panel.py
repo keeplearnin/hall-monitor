@@ -277,9 +277,10 @@ def test_a_snapshot_saves_every_page_and_every_link_resolves(src, tmp_path):
 
 
 def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path, demo_data):
-    """Approvals that match what the baseline scored make it current for this panel; the same
-    approvals naming another version of one agent make it stale. The repository's approvals
-    find it current (the live baseline of 2 December 2026, run again after ADR 0041)."""
+    """Approvals that match what the baseline scored raise no agent-version note for this
+    panel; the same approvals naming another version of one agent make it stale, which warns
+    rather than fails (review 71). Routing code changed since the baseline can make it stale
+    either way, so the agent notes are checked, not only the state."""
     scored = views.evals(views.Sources())["checks"][0]["agents"]
     approvals = {
         a["agent_id"]: {
@@ -294,13 +295,19 @@ def test_the_eval_view_judges_results_against_the_panel_s_own_approvals(tmp_path
         registry = _registry_copy(demo_data, tmp_path / name)
         (registry / "approvals.yaml").write_text(yaml.safe_dump({"agents": agents}))
         sign_approvals(registry)
-        return views.evals(views.Sources(registry_dir=registry))["checks"][0]["state"]
+        return views.evals(views.Sources(registry_dir=registry))["checks"][0]
 
-    assert panel_state("same", approvals) == "pass"
+    same = panel_state("same", approvals)
+    assert same["state"] != "fail" and not _agent_notes(same)
     other = {**approvals, "intake": {**approvals["intake"], "manifest_digest": "0" * 64}}
-    # The pipeline baseline fails when stale (evals/gate.yaml), rather than warning.
-    assert panel_state("other", other) == "fail"
-    assert views.evals(views.Sources())["checks"][0]["state"] == "pass"
+    other = panel_state("other", other)
+    # A stale result warns rather than failing (evals/gate.yaml, review 71).
+    assert other["state"] == "stale" and "intake" in " ".join(_agent_notes(other))
+    assert views.evals(views.Sources())["checks"][0]["state"] in ("pass", "stale")
+
+
+def _agent_notes(check: dict) -> list[str]:
+    return [n for n in check["notes"] if "agent versions no longer approved" in n]
 
 
 # --- Review 7 findings -----------------------------------------------------------------------
