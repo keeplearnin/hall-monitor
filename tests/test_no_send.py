@@ -517,3 +517,20 @@ def test_a_model_client_named_in_a_type_hint_is_not_a_finding(tmp_path):
     )
     (tmp_path / "pyproject.toml").write_text('[project]\ndependencies = ["pydantic>=2"]\n')
     assert no_send.scan(tmp_path) == []
+
+
+def test_only_the_adoption_config_may_import_a_module_by_name_and_only_that(tmp_path):
+    """The adoption interface imports the adopter's own agent module, named in their
+    configuration (ADR 0048). That one file may make a dynamic import; nothing else may, and it
+    may still not import a sending library directly."""
+    package = tmp_path / "hall_monitor"
+    (package / "adopt").mkdir(parents=True)
+    source = "import importlib\nimportlib.import_module(name)\n"
+    (package / "adopt" / "config.py").write_text(source + "import smtplib\n")
+    (package / "other.py").write_text(source)
+    (tmp_path / "pyproject.toml").write_text('[project]\ndependencies = ["pydantic>=2"]\n')
+    found = sorted((f.path, f.rule) for f in no_send.scan(tmp_path))
+    assert found == [
+        ("hall_monitor/adopt/config.py", "banned_import"),
+        ("hall_monitor/other.py", "dynamic_import"),
+    ]

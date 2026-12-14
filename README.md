@@ -23,6 +23,12 @@ Those answers usually live in policy documents. hall-monitor puts them in code:
 
 The governance layer is the product. The worked examples are the proof that it works on real-shaped regulated workflows.
 
+## Adopt it for your own agent
+
+The goal is governance another engineering team can adopt, verify and understand in an afternoon. The [adoption quickstart](docs/adoption/quickstart.md) puts an existing agent under hall-monitor with one install and one configuration file: a signed approval from its owner and a risk approver, a stop that blocks its next run, and a tamper-evident log of every run. `uv run python -m hall_monitor.adopt.demo` shows all of it offline in about three minutes, with a scripted model and no API key ([demo](docs/adoption/demo.md)).
+
+The interface is small and pre-stable (API version 0.1; [reference](docs/adoption/api.md)), and it is the contract the Phase 2 shared core implements ([ADR 0048](docs/adr/0048-adoption-interface-is-the-core-contract.md)). Today it is a thin adapter over the worked examples' internals. It governs model calls made through it: no tools, spending caps or tracing for adopted agents yet, one live provider, demo keys in the quickstart, and not yet timed by someone outside the project. The reference lists every gap.
+
 ## Worked examples
 
 Two regulated-shaped workflows run on the same controls. Each has one page with the same headings: why the domain, what the agents do, what code decides, who decides, the data, results, how to run it and where the code lives.
@@ -194,6 +200,8 @@ The first current-agents row ran at commit `0120df8` on the manifests that pin t
 34. ~~Architect review, tier 2 routing: the payable ceiling for capped benefits computed in code, fraud signals code finds itself, and the routing rule split from a frozen document checker~~ (done; ADR 0045, review 65; the claims baseline re-scored on it)
 35. ~~Whole-repository review after tier 2, batch 1: partial payments held to the denial authority, only keyed audit entries trusted, a failed automatic decision sent to a person, the late-claim date in UTC, model clients outside egress caught, malformed or duplicated governance YAML refused, and the gate checking how the baseline was run~~ (done; review 67); batch 2 (duplicate documents as a code flag and the ceiling at the adjuster gate, review 69) built, with its live re-run outstanding: the first run failed the gate on coverage reasoning and the fixed coverage prompt hasn't been run
 
+36. Adoption track, started ahead of Phase 2: ~~a 15-minute quickstart, the adoption interface as the core's contract, and an offline three-minute demo~~ (done: [quickstart](docs/adoption/quickstart.md), [ADR 0048](docs/adr/0048-adoption-interface-is-the-core-contract.md); model calls only, demo keys, not yet timed by an outsider); the verifier as the first experience and a write-up next
+
 Daily progress notes are in [`docs/devlog/`](docs/devlog/).
 
 ## Stack
@@ -218,6 +226,7 @@ uv run python -m hall_monitor.evals.gate                   # check published res
 uv run python -m hall_monitor.panel serve                  # control panel at http://127.0.0.1:8765
 uv run python -m hall_monitor.panel demo                   # demo data offline, scripted model; no API calls
 uv run python -m hall_monitor.panel serve --demo           # the panel over the demo data
+uv run python -m hall_monitor.adopt.demo                   # adoption demo: your own agent under governance, offline
 ```
 
 Each example's page lists its own commands, with what the live ones cost: [claims](docs/examples/claims.md#run-it), [complaints](docs/examples/complaints.md#run-it).
@@ -231,6 +240,7 @@ hall-monitor/
 │   ├── claims/              # Claims example: agents/, evals/, pipeline, agentic loop, LangGraph workflow, routing rule, approval gate, claims tools and their gateway, claim screening, audit recorder, run and review CLIs
 │   ├── complaints/          # Complaint desk on CFPB data: CFPB tool, ingestion, store, snapshots, triage agent, routing, never-sent drafts, submission form
 │   ├── redteam/             # Red-team arena against the complaint desk
+│   ├── adopt/               # The adoption interface for outside agents: Agent, Governance, the CLI, an example agent and the offline demo
 │   ├── agents/              # base.py: run_agent, the one call path every example's agents use
 │   ├── tools/               # The tool gateway (allow-lists, data classes, recorded calls)
 │   ├── gateway/             # Cost, identifier redaction, injection detection
@@ -253,7 +263,7 @@ hall-monitor/
 ├── data/cfpb/snapshots/     # Pinned CFPB complaint snapshots (real, public, minimised; not synthetic)
 ├── controls/                # Controls register and the verified framework identifiers
 ├── evals/                   # gate.yaml thresholds; results/ holds published runs with findings
-├── docs/                    # examples/ (one page per worked example), controls.md (generated), one-pagers, board brief, ADRs, review package, devlog
+├── docs/                    # adoption/ (quickstart, API reference, demo), examples/ (one page per worked example), controls.md (generated), one-pagers, board brief, ADRs, review package, devlog
 ├── tests/                   # Offline tests; the Claude client is faked
 ├── var/                     # Runtime state: workflow checkpoints and audit log (git-ignored)
 └── .github/workflows/       # CI on every PR; a manual live-eval workflow

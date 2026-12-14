@@ -1569,7 +1569,10 @@ controls:
       clients outside egress.py or its internals imported elsewhere, HTTP write calls (named
       methods, a constant getattr of one, or request, stream or build_request with a method
       other than GET), mail calls, fastmcp's client and proxies anywhere but the gateway, dynamic imports, os functions
-      that run another program, and sending packages in pyproject.toml.
+      that run another program, and sending packages in pyproject.toml. One file may make a
+      dynamic import: the adoption interface's config.py, which imports the adopter's own agent
+      module named in their configuration (ADR 0048); the adopter's code is theirs and isn't
+      scanned, and that file is still held to every other rule.
       The static check also fails on a model client (Anthropic, AsyncAnthropic, the Bedrock and
       Vertex clients, anthropic.Client) built, or imported under any name and built, anywhere but
       egress.py (reviews 67 and 68); it is a pattern list, so a client class assigned to another
@@ -1590,6 +1593,7 @@ controls:
       - tests/test_no_send.py::test_the_static_check_catches_a_model_client_built_outside_egress
       - tests/test_workflow.py::test_a_claims_egress_refusal_is_in_the_audit_log_once
       - tests/test_no_send.py::test_an_environment_variable_cant_redirect_either_model_client
+      - tests/test_no_send.py::test_only_the_adoption_config_may_import_a_module_by_name_and_only_that
       - tests/test_no_send.py::test_the_claims_client_reaches_only_the_messages_endpoint
       - tests/test_no_send.py::test_a_get_to_the_cfpb_complaint_api_goes_through
       - tests/test_no_send.py::test_anything_else_is_refused_before_it_leaves_and_recorded
@@ -2772,6 +2776,7 @@ not_covered:
 audit_events:
   claim_submitted: [HM-09, HM-10]
   agent_call: [HM-01, HM-02, HM-16]
+  agent_refused: [HM-01, HM-08, HM-19]
   tool_call: [HM-03]
   boundary_request: [HM-38]
   critic_review: [HM-07]

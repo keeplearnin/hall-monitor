@@ -128,6 +128,13 @@ ALLOWED = {
     ): "runs `git show` locally to read a result's commit",
 }
 
+# The one file allowed a dynamic import, and why: the adoption interface imports the adopter's
+# own agent module, named in their configuration file (ADR 0048). What that module does is the
+# adopter's code, outside this check; hall-monitor's own modules are still scanned.
+DYNAMIC_IMPORT_ALLOWED = {
+    "hall_monitor/adopt/config.py": "imports the adopter's agent module named in their config",
+}
+
 # The one module allowed to make an MCP client, for its own in-process server.
 GATEWAY_MODULE = "hall_monitor/tools/gateway.py"
 # fastmcp names that reach another server: its client, its client transports and its proxies.
@@ -261,6 +268,8 @@ def _scan_file(file: Path, rel: str) -> list[Finding]:
     anthropic_names = {"anthropic"}
 
     def flag(node: ast.AST, rule: str, detail: str) -> None:
+        if rule == "dynamic_import" and rel in DYNAMIC_IMPORT_ALLOWED:
+            return
         found.append(Finding(rel, getattr(node, "lineno", 0), rule, detail))
 
     def check_module(node: ast.AST, module: str) -> None:
