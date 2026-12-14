@@ -59,7 +59,7 @@ The rule reads three code checks, each in its own module:
   same version, so the change arrives as a reviewed diff.
 
 The eval gate's routing code set (ADR 0042) includes the three modules, so the claims baseline
-goes stale, and fails CI, until it is re-scored on them. A file added to the set since a result's
+goes stale until it is re-scored on them (since review 71 that warns rather than failing CI). A file added to the set since a result's
 commit now makes that result stale; before, the gate reported its commit as missing.
 
 ## Amendment: review 67, batch 2
@@ -86,10 +86,10 @@ commit now makes that result stale; before, the gate reported its commit as miss
   keeps them, with code's flags, so the adjuster still sees a duplicate, a claimant who isn't the
   insured or a limit the claim is over ([ADR 0039](0039-shadow-assist-auto-rollout.md)).
 - **Not yet scored live.** The published claims baseline is the run before this amendment, so it
-  is stale and the eval gate fails. A run on 3 December routed 108 of 108 right but failed the
+  is stale and the eval gate warns on it (review 71; it failed before). A run on 3 December routed 108 of 108 right but failed the
   gate on coverage reasoning, through the coverage prompt that ran with it
   ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)); coverage-check-v6,
-  written from that run's three misses to fix them, hasn't been run. As below, this doesn't merge before a passing run.
+  written from that run's three misses to fix them, hasn't been run. It merged without a passing run (review 70).
 
 ## What stays with the agents
 

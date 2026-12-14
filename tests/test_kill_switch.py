@@ -858,7 +858,7 @@ def test_an_approval_withdrawn_after_triage_keeps_the_claim_from_the_automatic_d
     registry_dir, monkeypatch
 ):
     """The approvals are read again from disk before the automatic decision, not only the stop
-    list: an approval withdrawn after triage sends the claim to a person (review 71)."""
+    list: an approval withdrawn after triage sends the claim to a person (review 73)."""
     import hall_monitor.claims.workflow as workflow_module
     from hall_monitor.claims.workflow import open_workflow
 

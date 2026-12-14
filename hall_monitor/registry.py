@@ -215,7 +215,7 @@ def load_owners(path: Path = DEFAULT_REGISTRY_DIR / OWNERS_FILENAME) -> list[dic
 
 def _approved_interface(entry: dict) -> dict | None:
     """An approval's pinned output schema and tool definitions, or None when it pins none or is
-    malformed: that agent alone is then refused, not the whole registry (review 71)."""
+    malformed: that agent alone is then refused, not the whole registry (review 73)."""
     schema = entry.get("output_schema_sha256")
     tools = entry.get("tool_definitions", {})
     if not isinstance(schema, str) or not isinstance(tools, dict):

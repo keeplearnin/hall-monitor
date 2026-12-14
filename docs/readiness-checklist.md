@@ -8,7 +8,7 @@ and public data running on one machine; "pass" is about the controls, not about 
 deployment. Every claim here was checked against the code; the [review log](review/log.md)
 records the skeptical review of this page.
 
-**Count:** 13 pass, 20 partial, 11 gap (44 items).
+**Count:** 13 pass, 21 partial, 10 gap (44 items).
 
 ## Top gaps
 
@@ -27,8 +27,8 @@ records the skeptical review of this page.
    and restore of the audit log and evidence packs, no retention or erasure periods.
 5. **No live monitoring:** drift, override rate and daily cost aren't tracked (override rate is
    simulated), and nothing schedules the regular checks.
-6. **No dependency vulnerability scanning.** Versions are pinned (`uv.lock`, `--locked` in CI) but
-   nothing scans them.
+6. **No dependency vulnerability check in CI.** Versions are pinned (`uv.lock`, `--locked` in CI) and
+   Dependabot updates are configured (not yet seen running), but nothing fails a build on a known-vulnerable pin.
 7. **Fairness has no four-fifths or adverse-impact analysis.** The claims name-swap test has no
    published result and the complaint counterfactual is structural; neither has a
    group-level analysis.
@@ -51,7 +51,7 @@ records the skeptical review of this page.
 | 9 | Egress limits | **Partial** | `hall_monitor/egress.py` allow-list on both pipelines' model clients and the complaint data path, with the model base URL pinned in code; `python -m hall_monitor.no_send check` in CI fails on any other HTTP use (HM-25) | Langfuse's exporter isn't behind the guard: it is off unless `HALL_MONITOR_TRACING=1`, and only to a host pinned in code (ADR 0044); no network sandbox or firewall |
 | 10 | Secrets handling | **Partial** | Keys from the environment only; `.env` ignored, `.env.example` lists names; traces never capture inputs (HM-11) | No secret manager or rotation; the live-eval workflow expects its key in a `live-eval` environment limited to main, but whether the secret is set there is a repository setting the code can't show |
 | 11 | Dependency pinning | **Pass** | `uv.lock`; CI installs with `uv sync --locked` | — |
-| 12 | Dependency scanning | **Gap** | — | No `pip-audit`, Dependabot or SBOM |
+| 12 | Dependency scanning | **Partial** | `.github/dependabot.yml`: weekly update pull requests for `uv.lock` and the Actions pins, each run through CI ([ADR 0037](adr/0037-safe-retries-and-a-pinned-ci.md)) | Not yet seen running; nothing fails CI on a known-vulnerable pin (no `pip-audit`); security alerts are a repository setting the code can't show; no SBOM |
 | 13 | Least-privilege tools | **Partial** | Gateway allow-lists and data-class checks on every call (HM-03); supervisors have no tools; delegation narrows (HM-29) | Allow-lists in one process, not isolation; `claims_history` matches by name, so a namesake's history (health data included) can reach the risk agent and, since review 67, the critic (HM-03 gap) |
 | 14 | Injection defences | **Partial** | Fencing and escaping, a detector that routes to a person (HM-09); supervisors never see case text (`test_claim_text_tool_results_and_agent_reasoning_never_reach_the_supervisor`); [red-team arena](../evals/results/redteam-scripted/report.md) (HM-30) | A pattern list: the arena's encodings (entities encoded twice, look-alike letters) are now caught, but other wording or encodings can get through; no live red team |
 | 15 | Threat model for the agentic loop | **Pass** | [threat model (STRIDE)](threat-model-agentic.md) | Single-process assumptions stated |
@@ -76,7 +76,7 @@ records the skeptical review of this page.
 | 29 | Evidence it can't be bypassed (red-team results) | **Pass** | 27 scripted supervisor policies against the fixed paths (17 on claims, 10 on the desk): no claim through that the fixed path sent to a person, no complaint given less review ([results](../evals/results/agentic-scripted/report.md), gated); the agentic red-team tests; reviews 22, 23 and 25 found bypasses, all fixed and now covered by the eval | The boundaries are in code, so a live model meets the same checks; the 27 policies are a sample of hostile behaviour, not an exhaustive search, and the desk supervisor has no live accuracy run (the claims supervisor ran live in the claims baseline, its choices not scored on their own) |
 | 30 | Fairness (four-fifths, adverse impact) | **Gap** | Counterfactual tests exist: claims name swap (HM-14, no published result), complaints by state and ZIP (HM-28, structural) | No group-level selection-rate analysis anywhere |
 | 31 | Monitoring: drift and override rate | **Gap** | Override rate simulated from evals (`hall_monitor/claims/evals/override.py`) | No live monitoring or drift tracking |
-| 32 | Eval gate in CI blocks regressions | **Partial** | `python -m hall_monitor.evals.gate` in CI with thresholds ([`gate.yaml`](../evals/gate.yaml)) | Results are tied to their commit and the routing code, and the claims baseline fails when stale (ADR 0042); the seeded critic and live injection evals only warn, being on older agents; no required status check on `main`, so a failure doesn't block a merge |
+| 32 | Eval gate in CI blocks regressions | **Partial** | `python -m hall_monitor.evals.gate` in CI with thresholds ([`gate.yaml`](../evals/gate.yaml)) | Results are tied to their commit and the routing code (ADR 0042); stale results warn and don't fail CI (review 71), and the claims baseline, seeded critic and live injection evals are stale today, so they aren't current evidence; no required status check on `main`, so a failure doesn't block a merge |
 | 33 | Change control: approvals, versioning, re-approval on change | **Pass** | Hash-pinned approvals refused at run time until re-approved (HM-01, ADR 0003); prompt and manifest versions; tests fail on an unapproved change | The version bump is a review rule, not a test |
 | 34 | Separation of duties | **Partial** | Decisions need a person with the authority the rules name (HM-05); approvals need the owner and a separate risk approver (HM-01, ADR 0040); restarting a stopped agent is a reviewed approval | Demo keys, so anyone can sign as anyone here; no sign-in on the panel; CODEOWNERS not enforced |
 | 35 | Explainability: each case's trace shows what the agent did and why, in structured fields | **Partial** | `supervisor_step` entries (action, reason code, outcome, refusal, agents, cost) in the panel's case trace and the desk page; every routing reason is a code template | A supervisor's reason code is its own claim, logged, not verified; specialists' free-text reasoning is kept out of the log by design, so the "why" in the log is codes |
