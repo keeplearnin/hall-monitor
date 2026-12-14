@@ -1,7 +1,7 @@
 # The adoption interface: API version 0.1 (pre-stable)
 
 This page is the contract between hall-monitor and a team that adopts it. It is also the
-specification the shared core implements in roadmap release R4 ([ADR 0048](../adr/0048-adoption-interface-is-the-core-contract.md)):
+specification the shared core implements in roadmap week 3 (W3) ([ADR 0048](../adr/0048-adoption-interface-is-the-core-contract.md)):
 code written against the names below should not change when the core lands. Today a thin
 adapter (`hall_monitor/adopt/`) implements it over the existing internals.
 
@@ -164,7 +164,8 @@ Said plainly, so nobody relies on what isn't there:
   takes (writing a record, sending an email). A stop blocks the agent's next model call, and
   `before_action` blocks an action on its earlier answers, but only where your code calls it.
 - **One live provider.** Live runs use the Claude API through hall-monitor's egress-guarded
-  client (`ANTHROPIC_API_KEY`); other providers come with the shared core. The provider interface
+  client (`ANTHROPIC_API_KEY`); provider adapters come with the shared core (roadmap week 3), and a
+  second provider is a stretch goal there. The provider interface
   itself is internal in 0.1: only `ScriptedProvider` is public.
 - **No spending caps or tracing** for adopted agents: budgets (HM-34) and tracing (HM-11) are
   wired into the worked examples only. Token counts are in every `agent_call` entry.
@@ -195,16 +196,18 @@ Said plainly, so nobody relies on what isn't there:
 - **Not timed by an outsider yet.** The quickstart is designed for 15 minutes; nobody outside the
   project has timed it.
 
-## When the shared core lands (release R4)
+## When the shared core lands (roadmap week 3)
 
 These change underneath; the names above do not:
 
 - The run's scope is stored in the audit log's `claim_id` column today, and the core renames it
   `scope_id`. `verify_audit` and the log's entries keep their meaning.
 - Live runs go through provider adapters instead of one client; `provider` gains documented
-  values and the provider interface becomes public.
+  values and the provider interface becomes public. A second live provider is a stretch goal.
 - Tools come through a generic, approved catalogue, with the same allow-list and recording the
-  worked examples have; `Agent` gains an optional `tools` field.
+  worked examples have; `Agent` gains an optional `tools` field. The roadmap now plans governed
+  tool calls for adopted agents in week 1, ahead of the core; until they ship, `run` offers no
+  tools.
 - The governance directory may gain files; `record` writes them.
 
 ## Versioning

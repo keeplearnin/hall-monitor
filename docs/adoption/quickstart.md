@@ -27,7 +27,8 @@ uv run python -m hall_monitor.adopt.demo
 With pip instead: `pip install "hall-monitor @ git+https://github.com/keeplearnin/hall-monitor"`,
 then drop `uv run` from the commands below. There are no tagged releases yet, so beyond trying it
 out, pin the commit you reviewed: `...hall-monitor@<commit>`. The package brings the worked
-examples' dependencies with it (about 100 packages); a slimmer core comes with release R4.
+examples' dependencies with it (about 100 packages). The roadmap plans no slimmer install before
+v0.2: the shared core stays inside hall-monitor, and package extraction is reconsidered after it.
 
 The demo is offline: a scripted model, no API key, no cost. It shows an agent refused until it
 is approved, the owner's and a risk approver's signatures, changed instructions refused, a stop

@@ -71,7 +71,7 @@ def manifests(config: AdoptConfig) -> dict[str, tuple[AgentManifest, object]]:
         manifest = AgentManifest(
             id=agent.id,
             status=AgentStatus.ACTIVE,
-            allowed_tools=(),  # tools arrive with the shared core (docs/adoption/api.md)
+            allowed_tools=(),  # no tools yet; planned for roadmap week 1 (docs/adoption/api.md)
             **entry.model_dump(exclude={"agent"}),
         )
         out[agent.id] = (manifest, agent)
