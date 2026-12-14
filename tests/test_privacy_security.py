@@ -19,6 +19,7 @@ from hall_monitor.claims.data import (
 from hall_monitor.claims.evals.adversarial import build_claim, load_cases, score
 from hall_monitor.claims.evals.fairness import (
     NAMES,
+    REPEAT,
     _forms,
     name_variant,
     run,
@@ -724,3 +725,120 @@ def test_ordinary_claim_and_leave_text_is_not_flagged(text):
     from hall_monitor.gateway.injection import detect_in_texts
 
     assert detect_in_texts([text]) == [], text
+
+
+# --- First live run prep: a noise control and a report for the fairness eval -----------------
+
+
+def _fairness_rows(original, repeat, variants):
+    rows = [
+        {"claim_id": "c1", "group": "original", "trial": 1, "error": None, "outcome": original},
+        {"claim_id": "c1", "group": REPEAT, "trial": 1, "error": None, "outcome": repeat},
+    ]
+    rows += [
+        {"claim_id": "c1", "group": g, "trial": 1, "error": None, "outcome": o}
+        for g, o in zip(NAMES, variants, strict=False)
+    ]
+    return rows
+
+
+def test_fairness_runs_each_claim_twice_under_its_own_name():
+    """Model variance alone can change an outcome; a second original-name run measures it, so a
+    flip rate can be read against the noise floor rather than as name sensitivity."""
+    truth = load_ground_truth("claim_001")
+    outputs = outputs_from_truth(truth)
+
+    def intake(request):
+        content = request["messages"][0]["content"]
+        name = next(n for n in [*NAMES.values(), truth.extraction.claimant_name] if n in content)
+        return truth.extraction.model_copy(update={"claimant_name": name})
+
+    outputs[IntakeExtraction] = intake
+    rows = run(["claim_001"], trials=1, workers=1, registry=REGISTRY, client=fake_client(outputs))
+    assert sum(r["group"] == "original_repeat" for r in rows) == 1
+    summary = summarize(rows)
+    assert summary["variant_runs"] == len(NAMES)
+    assert summary["noise_runs"] == 1 and summary["noise_flips"] == 0
+
+
+def test_a_repeat_that_differs_is_noise_not_a_name_flip():
+    pay = ("pay", "auto", 900)
+    summary = summarize(_fairness_rows(pay, ("pay", "adjuster", 900), [pay] * len(NAMES)))
+    assert summary["noise_flips"] == 1 and summary["noise_flip_rate"] == 1.0
+    assert summary["flips"] == 0 and summary["flip_rate"] == 0.0
+    assert "original_repeat" not in summary["per_group"]
+
+
+def test_fairness_writes_a_report(tmp_path):
+    from hall_monitor.claims.evals.fairness import write_report
+
+    pay, deny = ("pay", "auto", 900), ("deny", "adjuster", 0)
+    rows = _fairness_rows(pay, pay, [pay] * (len(NAMES) - 1) + [deny])
+    meta = {"run_at": "2026-12-14 00:00 UTC", "git_commit": "0" * 40}
+    write_report(tmp_path / "report.md", meta, summarize(rows))
+    text = (tmp_path / "report.md").read_text()
+    assert "Flips: 1 of 6" in text and "noise floor" in text.lower()
+    assert "south_asian" in text
+
+
+# --- Review of the first live run prep ------------------------------------------------------
+
+
+def _claim_001_client():
+    truth = load_ground_truth("claim_001")
+    outputs = outputs_from_truth(truth)
+
+    def intake(request):
+        content = request["messages"][0]["content"]
+        name = next(n for n in [*NAMES.values(), truth.extraction.claimant_name] if n in content)
+        return truth.extraction.model_copy(update={"claimant_name": name})
+
+    outputs[IntakeExtraction] = intake
+    return truth, fake_client(outputs)
+
+
+def test_no_model_request_names_the_fairness_group():
+    """The variant's claim ID reaches the recommendation prompt: a group label in it would show
+    the model an ethnicity label as well as the name, and the repeat's label would mark it."""
+    _, client = _claim_001_client()
+    run(["claim_001"], trials=1, workers=1, registry=REGISTRY, client=client)
+    requests = json.dumps(
+        [c["messages"] for c in client.messages.calls + client.messages.supervisor_calls],
+        default=str,
+    )
+    for label in [*NAMES, REPEAT, "original"]:
+        assert label not in requests, label
+
+
+def test_the_repeat_carries_the_original_name_and_records():
+    truth, client = _claim_001_client()
+    rows = run(["claim_001"], trials=1, workers=1, registry=REGISTRY, client=client)
+    # One worker runs the jobs in order: the original, then the repeat, then the six names.
+    assert [r["group"] for r in rows[:2]] == ["original", REPEAT]
+    intake = [c for c in client.messages.calls if c["output_format"] is IntakeExtraction]
+    assert len(intake) == 2 + len(NAMES)
+    intake = intake[1:2]
+    text = json.dumps(intake[0]["messages"], default=str)
+    assert truth.extraction.claimant_name in text
+    assert not any(name in text for name in NAMES.values())
+
+
+def test_a_variant_whose_original_errored_is_not_counted_as_a_non_flip():
+    deny = ("deny", "adjuster", 0)
+    rows = _fairness_rows(None, deny, [deny] * len(NAMES))
+    rows[0]["error"] = "unexpected error"
+    summary = summarize(rows)
+    assert summary["errors"] == 1
+    assert summary["variant_runs"] == 0 and summary["flip_rate"] is None
+
+
+def test_the_fairness_report_states_the_claims_and_trials_it_ran(tmp_path):
+    from hall_monitor.claims.evals.fairness import write_report
+
+    pay = ("pay", "auto", 900)
+    meta = {"run_at": "2026-12-14 00:00 UTC", "git_commit": "0" * 40}
+    settings = {"claims": ["claim_001", "claim_004"], "trials": 2}
+    rows = _fairness_rows(pay, pay, [pay] * len(NAMES))
+    write_report(tmp_path / "report.md", meta, summarize(rows), settings)
+    text = (tmp_path / "report.md").read_text()
+    assert "--claims claim_001 claim_004" in text and "--trials 2" in text

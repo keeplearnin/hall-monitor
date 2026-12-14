@@ -61,7 +61,7 @@ uv run python -m hall_monitor.claims.evals.baseline --trials 3 --out evals/resul
 uv run python -m hall_monitor.evals.agentic_compare        # agentic vs fixed with scripted supervisors; no API calls
 uv run python -m hall_monitor.claims.evals.critic_seeded         # critic vs planted errors, about $2
 uv run python -m hall_monitor.claims.evals.adversarial            # attack suite, about $1
-uv run python -m hall_monitor.claims.evals.fairness               # name-swap fairness, about $10
+uv run python -m hall_monitor.claims.evals.fairness               # name-swap fairness with a noise control, about $11
 uv run python -m hall_monitor.claims.evals.override evals/results/live-baseline  # no API calls
 ```
 

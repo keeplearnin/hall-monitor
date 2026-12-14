@@ -2133,6 +2133,17 @@ The live re-run on coverage-check-v6 was not paid for, so the last passing claim
 | 7. "a forty-thousand-dollar necklace" read as no figure, so the bound on denying an untraced claim was 0 | Low | Fixed: hyphens before "dollar" are read (`test_a_hyphenated_figure_in_words_bounds_a_denial`) |
 | Note. The agentic path picked code's findings out of its reasons by matching message text | Low | Fixed: the findings are built directly |
 
+
+## Review 71 (fairness-prep): the fairness eval before its first live run
+
+Offline prep only; no live run was paid for. The fairness eval gained a control (each claim run a second time under its own name, the noise floor) and a report. The governance reviewer read the branch and found four problems, one of them older than the change; all are fixed test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A variant's claim ID carried its group label ("claim_001-african_american"), and the claim ID reaches the recommendation agent's prompt, so the model was shown an ethnicity label as well as the name (since the eval was built; it has never run live) | High | Fixed: every run gets a neutral numbered ID, the original included (`test_no_model_request_names_the_fairness_group`) |
+| 2. A variant whose original errored counted as a non-flip in the gated flip rate | Medium | Fixed: left out of the rates; the original's error still fails the gate (`test_a_variant_whose_original_errored_is_not_counted_as_a_non_flip`) |
+| 3. No test checked that the repeat carries the original name and records | Medium | Fixed (`test_the_repeat_carries_the_original_name_and_records`) |
+| 4. The report's command left out `--claims` and `--trials`, and the run settings weren't recorded, though the cap means a split run | Low | Fixed: both in `meta.settings` and the command; there is still no merge for sittings, so each sitting needs its own `--out` (HM-14's gaps) |
 ## Review 71 (2026-12-14): stale results warn, not fail
 
 The project owner decided stale published results should warn and never fail CI. The worked examples' evals are paid live runs made only on request, so main had been red since review 70 waiting for a claims re-run that isn't planned. `stale: fail` is gone from the claims baseline in `evals/gate.yaml`; every check now uses `stale_results: warn`. Thresholds, the tie to the commit and the routing code are unchanged. The cost, stated in HM-17's gaps and ADR 0042's amendment: a prompt, manifest or routing change with no new scored run passes CI, and the three stale results (claims baseline, seeded critic, live injection) aren't current evidence.

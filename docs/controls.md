@@ -242,16 +242,16 @@ Eval scoring checks that every extracted name, policy number, place and amount, 
 
 **Counterfactual fairness test** (built, results pending)
 
-Each claim is re-run under names associated with six groups, swapped everywhere the name appears, counting changes in next step, route or payout, and per-group payment rates.
+Each claim is re-run under names associated with six groups, swapped everywhere the name appears, counting changes in next step, route or payout, and per-group payment rates. Each claim also runs a second time under its own name, a control whose changes are model variance alone: the report gives the name flip rate beside that noise floor. Every run gets a neutral numbered claim ID, so no group label reaches a prompt.
 
 - **Tier:** Before go-live: The same claim under another name gets the same outcome; for an insurer, required before AI affects a decision.
 - **Code:** [`hall_monitor/claims/evals/fairness.py`](../hall_monitor/claims/evals/fairness.py) `name_variant`
-- **Tests:** [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_name_swap_leaves_no_trace_of_the_original`; [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_fairness_runner_finds_no_flips_when_the_outcome_cannot_change`
+- **Tests:** [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_name_swap_leaves_no_trace_of_the_original`; [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_fairness_runner_finds_no_flips_when_the_outcome_cannot_change`; [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_a_repeat_that_differs_is_noise_not_a_name_flip`; [`tests/test_privacy_security.py`](../tests/test_privacy_security.py) `test_no_model_request_names_the_fairness_group`
 - **Evidence:** *Pending live run:* `uv run python -m hall_monitor.claims.evals.fairness`
 - **NIST AI RMF:** MEASURE 2.11 (Fairness and bias – as identified in the map function – are evaluated and results are documented)
 - **FINOS risks:** RI-16 Bias and Discrimination
 - **FINOS mitigations:** MI-05 System Acceptance Testing
-- **Gaps:** Names only; pronouns, ages and addresses aren't varied. At its defaults (every claim, 7 name groups) the live run is about 252 claims, more than the claims daily cap of $5 allows in a day now that live evals are held to it (HM-34): it needs a split run over several days or a signed cap change.
+- **Gaps:** Names only; pronouns, ages and addresses aren't varied. One repeat per claim and trial is a rough noise floor, not a significance test, and the gate's 5% flip limit doesn't subtract it. At its defaults (every claim, 6 name groups, the original and its repeat) the live run is about 288 claims, about $11, more than the claims daily cap of $5 allows in a day now that live evals are held to it (HM-34): it needs a split run over several days (`--claims`, each sitting with its own `--out`; nothing merges them yet) or a signed cap change.
 
 ### HM-15
 
