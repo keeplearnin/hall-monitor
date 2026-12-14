@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from hall_monitor.governance.deployment import in_deployment
+
 GENESIS_HASH = "0" * 64
 DEFAULT_AUDIT_DB = Path(__file__).resolve().parents[2] / "var" / "audit.sqlite"
 
@@ -152,9 +154,27 @@ def _evidence_ref(payload: str) -> str | None:
 KEY_ENV = "HALL_MONITOR_AUDIT_KEY"
 
 
+# The shortest audit key a deployment accepts: 32 characters (a 32-byte key in hex is 64).
+MIN_DEPLOYMENT_KEY_LENGTH = 32
+
+
+class AuditKeyError(RuntimeError):
+    """A deployment opened the audit log for writing without a key from the environment."""
+
+
+def _deployment_key() -> bytes | None:
+    """In a deployment, the key comes from the environment (a secrets manager) or not at all: a
+    key file beside the log is readable by anyone who can read the log, so its MACs would
+    protect nothing (P0-3a). A key too short to be a real secret counts as none."""
+    value = os.getenv(KEY_ENV, "")
+    return value.encode() if len(value) >= MIN_DEPLOYMENT_KEY_LENGTH else None
+
+
 def _load_key(path: Path, create: bool) -> bytes | None:
-    """The key for keyed hashes: from the environment (a secrets manager in production), else
-    a file beside the log, created owner-only on first use."""
+    """The key for keyed hashes: from the environment (a secrets manager in production), else,
+    outside a deployment only, a file beside the log, created owner-only on first use."""
+    if in_deployment():
+        return _deployment_key()
     if os.getenv(KEY_ENV):
         return os.environ[KEY_ENV].encode()
     key_file = path.parent / "audit.key"
@@ -220,6 +240,14 @@ class AuditLog:
     """
 
     def __init__(self, path: Path = DEFAULT_AUDIT_DB, *, read_only: bool = False):
+        if not read_only and in_deployment() and _deployment_key() is None:
+            # Refused before anything is created: a log written without the deployment's key
+            # couldn't be verified by it.
+            raise AuditKeyError(
+                f"a deployment writes the audit log only with {KEY_ENV} set to a key of at least "
+                f"{MIN_DEPLOYMENT_KEY_LENGTH} characters from its secrets manager; a key file "
+                "beside the log is not used"
+            )
         self.path = path
         self._lock = threading.RLock()
         if read_only:

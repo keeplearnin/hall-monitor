@@ -213,6 +213,18 @@ def load_owners(path: Path = DEFAULT_REGISTRY_DIR / OWNERS_FILENAME) -> list[dic
     return strict_yaml.load(path.read_text())["owners"]
 
 
+def _approved_interface(entry: dict) -> dict | None:
+    """An approval's pinned output schema and tool definitions, or None when it pins none or is
+    malformed: that agent alone is then refused, not the whole registry (review 74)."""
+    schema = entry.get("output_schema_sha256")
+    tools = entry.get("tool_definitions", {})
+    if not isinstance(schema, str) or not isinstance(tools, dict):
+        return None
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in tools.items()):
+        return None
+    return {"output_schema_sha256": schema, "tool_definitions": dict(tools)}
+
+
 class Registry:
     def __init__(
         self,
@@ -223,8 +235,13 @@ class Registry:
         stops_path: Path | None = None,
         cleared_stops: dict[str, frozenset[str]] | None = None,
         owners: frozenset[str] | None = None,
+        approved_interfaces: dict[str, dict] | None = None,
     ):
         """approved_digests=None skips the approval check; from_dir always enforces it.
+
+        approved_interfaces maps agent IDs to what the model is offered, as approved: the
+        output schema's hash (output_schema_sha256) and each tool definition's hash by tool name
+        (tool_definitions). When given, an agent offered anything else is refused (P1-6).
 
         approved_prompts maps agent IDs to the approved system-prompt template hash; when given,
         an agent run with any other prompt is refused.
@@ -236,6 +253,7 @@ class Registry:
         """
         self._approved = approved_digests
         self._approved_prompts = approved_prompts
+        self._approved_interfaces = approved_interfaces
         self._stops_path = stops_path
         self._cleared = cleared_stops or {}
         self._owners = owners
@@ -288,6 +306,11 @@ class Registry:
             stops_path=path / STOPS_FILENAME,
             cleared_stops={a: frozenset(v.get("cleared_stops", ())) for a, v in approvals.items()},
             owners=frozenset(p["id"] for p in load_owners(path / OWNERS_FILENAME)),
+            approved_interfaces={
+                a: interface
+                for a, v in approvals.items()
+                if (interface := _approved_interface(v)) is not None
+            },
         )
 
     @property
@@ -362,6 +385,38 @@ class Registry:
             # IDs only: the reason may be personal and this message reaches the audit log.
             raise AgentStoppedError(
                 f"agent {agent_id!r} is stopped ({live[-1].id} by {live[-1].stopped_by})"
+            )
+
+    def check_interface(
+        self,
+        agent_id: str,
+        *,
+        output_schema_sha256: str,
+        tool_definitions: dict[str, str],
+    ) -> None:
+        """Refuse an agent offered an output schema or a tool definition its approval doesn't
+        pin (P1-6): a reworded tool description or a new output field changes what the model
+        reads, or may return, as much as its prompt does. An approval that pins none refuses."""
+        if self._approved_interfaces is None:
+            return
+        approved = self._approved_interfaces.get(agent_id)
+        if approved is None:
+            raise UnapprovedManifestError(
+                f"agent {agent_id!r} has no approved output schema or tool definitions"
+            )
+        if approved["output_schema_sha256"] != output_schema_sha256:
+            raise UnapprovedManifestError(
+                f"agent {agent_id!r} output schema {output_schema_sha256[:12]} is not the "
+                "approved version"
+            )
+        changed = sorted(
+            name
+            for name, digest in tool_definitions.items()
+            if approved["tool_definitions"].get(name) != digest
+        )
+        if changed:
+            raise UnapprovedManifestError(
+                f"agent {agent_id!r} tool definitions not approved: {', '.join(changed)}"
             )
 
     def check_data(self, agent_id: str, carries: frozenset[DataClass]) -> None:

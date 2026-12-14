@@ -112,6 +112,22 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _canonical_sha256(value: object) -> str:
+    return _sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+
+def output_schema_sha256(output_format: type[BaseModel]) -> str:
+    """Hash of the JSON schema the model is asked to fill. The approval pins it (P1-6): a new
+    field, or a field's description (which the model reads as instructions), changes it."""
+    return _canonical_sha256(output_format.model_json_schema())
+
+
+def tool_definition_sha256(definition: dict) -> str:
+    """Hash of one tool definition as offered to the model: name, description and input
+    schema. The approval pins it per tool (P1-6): a reworded description changes it."""
+    return _canonical_sha256(definition)
+
+
 def _served_problem(response, model: str, inference_geo: str | None) -> str | None:
     served = getattr(response, "model", None)
     if not served:
@@ -198,6 +214,14 @@ def run_agent[T: BaseModel](
         require_price(model)  # spending can't be charged to a grant without a price
         delegated.book.check(delegated.grant, carries=carries)
     definitions = tools.gateway.definitions(agent_id, grants=grants, grant=grant) if tools else []
+    # What the model is offered must be what was approved: its output schema and each tool
+    # definition (P1-6). The handoff tool is built from the manifest's may_delegate_to, which
+    # the manifest digest already pins.
+    registry.check_interface(
+        agent_id,
+        output_schema_sha256=output_schema_sha256(output_format),
+        tool_definitions={d["name"]: tool_definition_sha256(d) for d in definitions},
+    )
     if hand_off is not None and manifest.may_delegate_to:
         definitions = [*definitions, handoff_definition(manifest.may_delegate_to)]
     guards: list[BudgetGuard] = []

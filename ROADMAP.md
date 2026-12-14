@@ -1,6 +1,6 @@
-# Roadmap: A+ governance for hall-monitor and vigilant-engine
+# Bounded Autonomy: a 90-day governance reference architecture
 
-14 December 2026 to 12 March 2027
+hall-monitor and vigilant-engine, 14 December 2026 to 12 March 2027
 
 ## Objective
 
@@ -13,15 +13,15 @@ Both products will use one shared governance core, and the claims and complaint-
 will become test fixtures, not architectural dependencies. Today hall-monitor's core still depends
 on claims (the audit log, tool scope and approvals code are claims-shaped); Phase 2 removes that.
 
-The aim is not a production AI platform in 90 days. It is an A+ reference architecture in which
-eleven governance properties are demonstrably enforced.
+The aim is not a production AI platform in 90 days. It is a reference architecture in which the
+eleven properties of the Bounded Autonomy Standard are demonstrably enforced.
 
 **Principle:** autonomy is a capability, authority is a boundary, and evidence is the proof.
 
-## The eleven acceptance criteria
+## The Bounded Autonomy Standard
 
-The criteria are frozen for this period. Work goes into the tests and evidence under them, not
-into new top-level controls.
+Eleven acceptance criteria, A1 to A11. They are frozen for this period: work goes into the tests
+and evidence under them, not into new top-level controls.
 
 | ID | Property | What must be demonstrably true |
 |---|---|---|
@@ -185,7 +185,7 @@ Exit gate (run by the verifier):
 - No claims-specific dashboards.
 - No wider use of LangGraph (it runs only the claims approval gate today), no OPA and no separate
   governance package unless a demonstrated requirement forces it.
-- No production-readiness or regulatory-compliance claims based on A+ completion alone.
+- No production-readiness or regulatory-compliance claims based on meeting the Bounded Autonomy Standard alone.
 
 Claims and the complaint desk stay as fixtures: they exercise real governance patterns without
 letting workload logic drive the architecture. Past live results stay published as dated history.
@@ -205,9 +205,9 @@ coverage and critic agents will have no live accuracy result before 12 March.
 5. **One release gate.** No v0.2 tag until all eleven criteria have evidence and both repositories
    pass the agreed exit checks.
 
-## What A+ means on 12 March 2027
+## What done means on 12 March 2027
 
-1. Eleven governance properties demonstrated across both products.
+1. The eleven properties of the Bounded Autonomy Standard demonstrated across both products.
 2. One shared, workload-neutral governance core.
 3. An independent verification suite with reproducible results.
 4. Evidence integrity, identity, approval and stop behaviour tested across process boundaries.
