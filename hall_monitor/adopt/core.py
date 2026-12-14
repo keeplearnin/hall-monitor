@@ -36,6 +36,8 @@ from .config import AdoptConfig, load_config
 SCOPE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 # The audit-log scope stops are recorded under: not a valid run scope, so no run shares it.
 STOPS_SCOPE = "_stops"
+# The actor before_action records its decisions under: not a valid agent ID, so no agent's.
+ACTION_ACTOR = "_governance"
 # Agent IDs that would name a governance file in the registry, or the gateway's own actor.
 RESERVED_IDS = frozenset({Path(n).stem for n in NON_MANIFEST_FILES} | {RESERVED_AGENT_ID})
 STOPS_HEADER = (
@@ -50,6 +52,10 @@ STOPS_HEADER = (
 
 class StopRemovedError(RegistryError):
     """A stop the audit log holds was deleted from the stop list instead of cleared."""
+
+
+class NoGovernedAnswerError(Exception):
+    """An action was asked for in a scope where no agent gave a governed answer."""
 
 
 class AuditLogMissingError(RegistryError):
@@ -221,6 +227,18 @@ class Governance:
                 carries=carried,
             )
             recorder("agent_call", done.call)  # no evidence, no answer
+            # A refused run logs its agent_call too (to keep its cost); this entry is what says
+            # an answer was returned, and which approved version gave it (before_action).
+            log.append(
+                scope,
+                "agent_answered",
+                agent.id,
+                {
+                    "agent_id": agent.id,
+                    "manifest_digest": done.call.manifest_digest,
+                    "prompt_template_sha256": done.call.prompt_template_sha256,
+                },
+            )
         except Exception as exc:
             governed = governed or isinstance(exc, RegistryError | AgentRefusedError)
             refused = refuse(exc, governed)
@@ -239,6 +257,77 @@ class Governance:
                 pass  # the refusal stands; the log's own failure is the caller's to see
             raise refused from exc
         return done.output
+
+    def before_action(self, *, scope: str, action: str) -> None:
+        """Call just before a consequential step that acts on this scope's answers: writing a
+        record, sending a message, moving money. Returns if every agent that gave an answer in
+        the scope may still run now, or raises Refused.
+
+        A run checks its own agent before the model is called; this checks again after the
+        answers are in, so a stop made mid-run, after an agent answered and before the work is
+        acted on, blocks the action. Every answer returned in the scope (``agent_answered``)
+        must come from a version that is approved now (manifest and instructions, approvals read
+        again from disk), and its agent must be active with no uncleared or deleted stop. A
+        scope with no answer, or whose last run was refused, is refused
+        (NoGovernedAnswerError). The result is recorded (``action_allowed`` or
+        ``action_refused``); an allowed action the log can't record is refused.
+        """
+        if not SCOPE_PATTERN.fullmatch(scope):
+            raise ValueError("scope: an ID of letters, digits and ._:- (at most 128)")
+        if not SCOPE_PATTERN.fullmatch(action):
+            raise ValueError("action: a name of letters, digits and ._:- (at most 128)")
+        agent_id = ""
+
+        def refused(exc: Exception) -> Refused:
+            return Refused(str(exc), agent_id=agent_id, scope=scope, reason=type(exc).__name__)
+
+        try:
+            log = self._audit
+            # Only entries written with this log's key count: one added by someone without
+            # the key can't make an action look governed.
+            runs = [
+                e
+                for e in log.entries(scope)
+                if e["event"] in ("agent_answered", "agent_refused") and e["keyed"] is not False
+            ]
+        except Exception as exc:  # no log, no action
+            raise refused(exc) from exc
+        answers = [e["payload"] for e in runs if e["event"] == "agent_answered"]
+        agents = sorted({a["agent_id"] for a in answers})
+        try:
+            if not answers or runs[-1]["event"] == "agent_refused":
+                raise NoGovernedAnswerError(
+                    f"{scope!r} has no governed answer, or its last run was refused, so "
+                    f"nothing authorises {action!r}"
+                )
+            registry = Registry.from_dir(self.config.registry_dir)
+            for answer in answers:
+                agent_id = answer["agent_id"]
+                self._check_logged_stops(agent_id)
+                self._check_restarts_postdate_stops(agent_id)
+                registry.require(agent_id, prompt_sha256=answer["prompt_template_sha256"])
+                if registry.get(agent_id).digest() != answer["manifest_digest"]:
+                    raise UnapprovedManifestError(
+                        f"agent {agent_id!r} answered in {scope!r} as manifest "
+                        f"{answer['manifest_digest'][:12]}, which is not the approved version"
+                    )
+        except Exception as exc:  # any doubt refuses the action
+            error = refused(exc)
+            try:
+                log.append(
+                    scope,
+                    "action_refused",
+                    agent_id or ACTION_ACTOR,
+                    {"action": action, "agent_id": agent_id, "reason": error.reason},
+                )
+            except Exception:
+                pass  # the refusal stands
+            raise error from exc
+        agent_id = ""
+        try:
+            log.append(scope, "action_allowed", ACTION_ACTOR, {"action": action, "agents": agents})
+        except Exception as exc:  # no evidence, no action
+            raise refused(exc) from exc
 
     def _preflight(self, registry: Registry, agent: Agent) -> None:
         """The checks a run makes before its model call, in the documented order: a hall pass;

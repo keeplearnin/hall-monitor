@@ -1363,7 +1363,12 @@ controls:
       approvals read again from disk: a stop, or an approval withdrawn, after triage sends the
       claim to a person instead (P1-5). The complaint desk does the same with an answer given before a stop:
       its agentic loop (its default) discards the answer of a triage agent stopped after it
-      answered (no draft, specialist review at high urgency). The stop list fails
+      answered (no draft, specialist review at high urgency). The adoption interface gives an
+      adopter the same check: Governance.before_action, called just before a step that acts on
+      a scope's answers, refuses it if the scope has no answer or its last run was refused, or if
+      any answer came from a version not approved now or an agent stopped since (or whose stop
+      was deleted), and records action_allowed or action_refused (ADR 0049);
+      it covers only steps where the adopter's code calls it. The stop list fails
       closed: if it is missing, unreadable or has a key twice, names an unknown agent or a person
       not in registry/owners.yaml, or approvals clear a stop it doesn't hold, every agent is
       refused. Restarting needs the stop cleared in registry/approvals.yaml, signed by the
@@ -1383,6 +1388,7 @@ controls:
       - hall_monitor/kill_switch.py::check_append_only
       - hall_monitor/registry.py::Registry
       - hall_monitor/agents/base.py::run_agent
+      - hall_monitor/adopt/core.py::Governance
       - registry/stops.yaml
       - registry/owners.yaml
       - .github/workflows/ci.yml
@@ -1416,6 +1422,9 @@ controls:
       - tests/test_kill_switch.py::test_the_drill_still_counts_a_call_whose_check_ran_after_the_stop
       - tests/test_agentic.py::test_a_stop_during_a_revision_round_halts_it_before_the_next_agent
       - tests/test_desk_agentic.py::test_a_triage_agent_stopped_after_it_answered_has_its_answer_discarded
+      - tests/test_adopt.py::test_a_stop_after_the_agent_answered_refuses_the_consequential_action
+      - tests/test_adopt.py::test_a_stop_deleted_after_the_answer_still_refuses_the_action
+      - tests/test_adopt.py::test_the_example_command_line_refuses_to_queue_a_ticket_after_a_stop_mid_run
     evidence:
       - evals/results/kill-switch-drill/results.json
     nist: [MANAGE 2.4, GOVERN 2.1]
@@ -1423,6 +1432,10 @@ controls:
       risks: [RI-14, RI-18]
       mitigations: []
     gaps: >-
+      The claims workflow's check before the automatic decision re-checks each agent's current
+      approval, not the manifest version that answered, so an answer from a version changed and
+      approved again since still counts there (the adoption interface's before_action checks the
+      version; review 80). before_action covers only steps where the adopter's code calls it.
       The stop list is a file beside the code: a stop reaches a running process only if that
       process reads the same file, so a deployment needs it in a store the owner can write to at
       once. Any listed owner can stop any agent, not only its own owner; that is deliberate,
@@ -2778,6 +2791,9 @@ audit_events:
   agent_call: [HM-01, HM-02, HM-16]
   agent_refused: [HM-01, HM-08, HM-19]
   agent_stopped: [HM-19]
+  agent_answered: [HM-19, HM-06]
+  action_allowed: [HM-19, HM-06]
+  action_refused: [HM-19, HM-08]
   tool_call: [HM-03]
   boundary_request: [HM-38]
   critic_review: [HM-07]
