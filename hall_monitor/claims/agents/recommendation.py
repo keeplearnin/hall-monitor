@@ -17,6 +17,8 @@ from hall_monitor.registry import DataClass, Registry
 
 AGENT_ID = "recommendation"
 PROMPT_VERSION = "recommendation-v3"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = Recommendation
 
 SYSTEM_PROMPT = """\
 You are the recommendation step in a travel insurance claims process. You get a structured \
@@ -90,7 +92,7 @@ def run_recommendation(
         client=client or default_client(),
         system=SYSTEM_PROMPT,
         content=content,
-        output_format=Recommendation,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim_id,
         economy=economy,
