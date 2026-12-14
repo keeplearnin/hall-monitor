@@ -195,6 +195,26 @@ A run never starts a new log by itself: if `var/audit.sqlite` is deleted, every 
 (`AuditLogMissingError`) until someone starts a new one on purpose with
 `python -m hall_monitor.adopt start-audit-log`, after checking the old head they copied.
 
+## 8. Have it checked from outside (optional, 2 minutes)
+
+The [verifier](https://github.com/keeplearnin/bounded-autonomy-verifier/blob/main/README.md#check-your-own-agent)
+is a separate repository that attacks your agent's controls and reports PASS, FAIL, ERROR or
+NOT_COVERED. From a clone of it:
+
+```bash
+uv sync --locked
+uv run python -m verifier.adopt --config ../my-service/hall-monitor.yaml \
+    --python ../my-service/.venv/bin/python
+```
+
+It changes the instructions after approval, signs with the owner alone, stops the agent, deletes
+the stop from `stops.yaml` and edits an audit entry, each on a throwaway copy with demo keys, and
+checks that each is refused or caught. It never reads or changes your `governance/`, audit log or
+keys, and it calls no model. It checks the controls around your agent as declared, not your
+deployment's keys or settings, and it can't see whether your service sends every model call
+through `run`: its [limits](https://github.com/keeplearnin/bounded-autonomy-verifier/blob/main/README.md#limits) say
+what a PASS does and doesn't show.
+
 ## Before you use it for real
 
 The quickstart uses public demo keys and the demo governance root, so anyone can sign as anyone:

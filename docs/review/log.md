@@ -2316,3 +2316,5 @@ The governance reviewer read the branch and found 8 problems; all are fixed in t
 | 6. Quoted `ok, 4 entries`; the CLI prints `ok: 4 entries` | Low | Fixed |
 | 7. The packet said the verifier attacks the claims example and vigilant-engine; open verifier PR 2 also drives `hall_monitor.adopt` with its own configuration | Low | Fixed: "the project's own examples, each with its own configuration" |
 | 8. If PR 135 changes again before merging, `baedcce` isn't the page that ships | Low | Checked: PR 135 merged at `baedcce`, and main's quickstart and `hall_monitor/adopt/` match it |
+
+After the review, the verifier gained `verifier.adopt` (verifier PR 5), so the packet's "the verifier can't drive your agent" became untrue. The quickstart gains an optional step 8 that points the verifier at the adopter's `hall-monitor.yaml`, and the packet says what it checks. Run against the timed quickstart project it reported 5 PASS in 52 seconds; the timing record keeps that apart from the 33 seconds.

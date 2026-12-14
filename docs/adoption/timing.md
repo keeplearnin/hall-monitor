@@ -16,6 +16,12 @@ again (11 s), and `verify-audit` with the audit head (2 s). Every command exited
 says: `status` refused before the second signature and while stopped, the stopped run raised
 `Refused`, and `verify-audit` reported `ok: 4 entries`. The install time depends on the network.
 
+## Step 8, timed separately
+
+Step 8 was added after the timed run, when the verifier gained `verifier.adopt`. Run afterwards
+against the same project (verifier `main` at `76cf424`), it took 52 seconds and reported
+5 PASS, 0 FAIL, 0 ERROR, 0 NOT_COVERED. That time is not in the 33 seconds above.
+
 ## Found while timing
 
 - Step 5's offline snippet runs in a separate file only if it imports `AGENT` and
