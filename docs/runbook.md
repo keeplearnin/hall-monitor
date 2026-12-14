@@ -26,7 +26,8 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
   `HALL_MONITOR_MIN_OWNERS_GENERATION` (the lowest `owners.yaml` generation to trust: raise it
   whenever you revoke a key or remove an approver, so the earlier file can't be restored) and
   `HALL_MONITOR_AUDIT_KEY` (from a secrets manager, never a file beside the log: whoever holds
-  it can forge log entries). With the switch on, the demo root approves nothing, any person or
+  it can forge log entries; at least 32 characters, and without it the log won't open for
+  writing). With the switch on, the demo root approves nothing, any person or
   adjuster whose key is the public demo one is refused, and the HTTP boundary won't serve with
   its demo issuer. Re-sign `owners.yaml` with your root
   (`python -m hall_monitor.approvals sign-owners --key ROOT.pem`) and every approval with

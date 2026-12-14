@@ -54,7 +54,7 @@ from hall_monitor.governance.audit import (
     owner_only,
     sha256,
 )
-from hall_monitor.registry import DEFAULT_REGISTRY_DIR, Registry
+from hall_monitor.registry import DEFAULT_REGISTRY_DIR, Registry, RegistryError
 from hall_monitor.spend import SpendLedger
 from hall_monitor.tools.gateway import ToolGateway
 
@@ -77,6 +77,35 @@ def claims_client(audit: AuditLog) -> anthropic.Anthropic:
     """The workflow's model client when none is passed: the egress-guarded one, recording each
     refusal in the claim workflow's audit log, as the complaint desk does."""
     return default_client(on_refused=audit_refusals(audit))
+
+
+def _refused_participants(registry: Registry, audit: AuditLog, claim_id: str) -> list[str]:
+    """The agents that answered for this claim (its agent_call entries) that the registry would
+    refuse now: stopped, no longer approved (approvals read again from disk), or unknown. Any
+    doubt counts as a refusal, so a stop list or registry that can't be read refuses the
+    automatic decision too. IDs only."""
+    agents = {
+        e["actor"]
+        for e in audit.entries(claim_id)
+        if e["event"] == "agent_call" and e["keyed"] is not False
+    }
+    # The registry the workflow was given read its approvals once, when it loaded; read them
+    # again from disk, so an approval withdrawn since triage counts too (review 74). A registry
+    # built in memory has no directory and is checked as it is.
+    current = registry
+    if registry.directory is not None:
+        try:
+            current = Registry.from_dir(registry.directory)
+        except Exception:  # an unreadable registry: nothing may be decided automatically
+            return sorted(agents) or ["registry"]
+    refused = []
+    for agent in sorted(agents):
+        try:
+            registry.require(agent)
+            current.require(agent)
+        except RegistryError:
+            refused.append(agent)
+    return refused
 
 
 def build_graph(
@@ -148,9 +177,14 @@ def build_graph(
         # Only in auto mode does the rule's automatic route stand; shadow and assist send every
         # claim to a person. The mode is the one the log recorded at triage, not the
         # checkpoint's, which isn't tamper-evident (review 53).
-        auto_mode = _logged_mode(audit, state["claim"]["claim_id"]) == RolloutMode.AUTO.value
+        claim_id = state["claim"]["claim_id"]
+        auto_mode = _logged_mode(audit, claim_id) == RolloutMode.AUTO.value
         is_auto = state["result"]["routing"]["route"] == Route.AUTO.value
-        return "auto" if auto_mode and is_auto else "review"
+        if not (auto_mode and is_auto):
+            return "review"
+        # An agent stopped (or no longer approved) since it answered sends the claim to a
+        # person: the stop list is read again here, just before money moves (P1-5).
+        return "review" if _refused_participants(registry, audit, claim_id) else "auto"
 
     def auto(state: ClaimState) -> ClaimState:
         result = TriageResult.model_validate(state["result"])
@@ -162,6 +196,12 @@ def build_graph(
             raise ValueError(
                 f"{result.claim_id}'s saved state doesn't match the audit log; a person must "
                 "decide it"
+            )
+        refused = _refused_participants(registry, audit, result.claim_id)
+        if refused:
+            raise ValueError(
+                f"{result.claim_id}: {', '.join(refused)} may no longer run; "
+                "a person must decide it"
             )
         final = final_auto(result, state["evidence_sha256"])
         try:
