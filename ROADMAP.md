@@ -64,6 +64,19 @@ Governance decisions are made in code, never by a model.
 The independent verifier is the product's front door: it is how an enterprise discovers its
 governance gaps and evaluates whether the controls work, before it adopts anything.
 
+## Alongside other products
+
+Ollive (ollive.ai, as its site described it on 14 December 2026) calls itself a runtime liability
+layer for AI agents. It reads the logs and traces agents already produce, checks each run against
+the regulations and contracts the agent is bound by, flags liability events in real time, and
+offers AI liability cover backed by that evidence; an optional inline layer, deployed separately,
+can block, redact or escalate an action. Bounded Autonomy works earlier in the chain: approvals,
+stops and model-call checks are enforced in code before the agent acts, and the audit log is
+tamper-evident (keys and identities are demonstration ones until week 4). The two are
+complementary: evidence that controls held is the kind an underwriter would want. Two ideas worth
+borrowing: evidence summaries a buyer can read (week 2's control report), and naming the
+regulation or obligation each event bears on.
+
 ## How every release ships
 
 - **For someone.** A named adopter, the job they are hiring the release for, and what they can do
