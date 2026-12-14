@@ -70,6 +70,62 @@ against an agent from outside the two repositories.
 | R4 | Week 4: 4 to 10 January | Enterprise architect | Bring your own model and agent framework |
 | R5 | Week 4: 4 to 10 January | CISO or CIO | Enterprise-ready trust (v0.2) |
 
+## Where it stands (14 December 2026)
+
+**Most of R1's work is on `main` in both repositories; R1 is not released.** What is there:
+
+- hall-monitor's 15-minute quickstart (`docs/adoption/quickstart.md`) on the adoption interface
+  (`hall_monitor.adopt`, ADR 0048), with a stop that reaches the step that acts on an agent's
+  answer (`Governance.before_action`, ADR 0049). CI runs the quickstart's command-line steps
+  offline against the shipped example configuration (`tests/test_adopt.py`); the page itself is not
+  run from a clean checkout (the install, step 5's snippet and step 8 are not), and the timing run
+  found two places it had drifted.
+- A first timing record (hall-monitor's `docs/adoption/timing.md`): a scripted run of steps 1 to 7
+  took 33 seconds of command time, including the install, with the live model call and step 6's CI
+  check skipped. It is machine time, not a person's: reading the page and writing the agent and its
+  configuration are not in it. Step 8, the verifier pointed at the quickstart's agent, took a
+  further 52 seconds and reported 5 PASS.
+- The afternoon packet (hall-monitor's `docs/adoption/README.md`), linked from the top of
+  hall-monitor's README: one page that says what to adopt, verify and read, and what is not
+  covered.
+
+Not yet done for R1: no release is tagged; the three-minute demo is not recorded; nobody but the
+script has timed the quickstart (the next row should be a person, ideally from outside the
+project); and how the claim and earlier answers are rendered into a request (`render_claim`,
+`render_feedback`) is not bound by the approval.
+
+**Part of R2's first promise is in place.** The verifier's adoption probes (`python -m
+verifier.adopt`) run against an agent governed through `hall_monitor.adopt` from outside both
+repositories, so a risk lead can point the verifier at their own agent: five challenges covering
+changed instructions (A3), an owner-only approval (A4), a stop and a deleted stop (A5) and an
+edited audit entry (A6), on a throwaway copy with demonstration keys. Each result names its
+criterion, not yet what would fix it, and the verifier runs from a clone of its repository, not as
+a package. The verifier also probes the claims workflow's stop after triage, records the review
+count main requires (0), and turns a run into a control report (`python -m verifier.report`). The
+rest of R2 is still to do: a report generated from the control register, and the exception process.
+
+**The architect review's six items are done:** (1) the register, ADRs and this roadmap state the
+ruleset `main` enforces and its limits; (2) the verifier's adoption probes; (3) the probe of the
+claims workflow's stop after triage, using the existing mechanism; (4) approvals bind the coverage
+and critic agents' system prompt with the policy wording filled in (`render_claim` and
+`render_feedback` were left open by that item); (5) the quickstart timed; (6) the afternoon packet.
+Item 5 is done only as machine time: no person, not even the maintainer, has timed the quickstart
+yet. The review's rule 7 held while they were open: no shared-core extraction, no rename of
+`claim_id` and no second provider until items 2 to 5 were done. They are, with item 5 as machine
+time only, so the next step is the one spike that rule allowed: vigilant-engine calling
+`Governance.run`, behind a flag, to test the adoption interface as the contract R4's shared core
+implements.
+
+**Still open:**
+
+- The decisions due 20 December (below): the AWS account, the identity provider, holiday capacity
+  and a second person.
+- The verifier repository's settings: its default branch is still an older working branch, not
+  `main`, so its scheduled daily run uses that branch's code, which has none of the probes added
+  since (adoption, mid-run stop, stop after triage, review count) and no control report (all of
+  them run on every change to the verifier's `main` and on demand); and it has no ruleset on
+  `main`.
+
 ## Four weeks: what it takes
 
 The five releases fit four weeks only as weekly releases, with R4 and R5 sharing the last week:
@@ -130,7 +186,7 @@ What ships:
   deliberate change). Approvals now bind the coverage and critic agents' system prompt with the
   policy wording filled in. Still to do in R1: how the claim and earlier answers are rendered
   into the request (`render_claim`, `render_feedback`) is not yet bound by the approval.
-- The verifier skeleton with the four R1 challenges.
+- The verifier skeleton with the four R1 challenges (it now has more; see "Where it stands").
 
 **Demo moment:** an agent is governed from a clean checkout in under 15 minutes; its owner stops
 it and its next action is refused; one byte of its audit log is changed and verification fails.

@@ -21,8 +21,10 @@ hall-monitor and imports nothing from it. Step 8 of the quickstart points it at 
 `hall-monitor.yaml`: `python -m verifier.adopt` attacks your agent's controls on a throwaway copy
 (changed instructions, an owner-only approval, a stop, a deleted stop, an edited audit entry) and
 reports PASS, FAIL, ERROR or NOT_COVERED for each. Against the quickstart's agent it took 52
-seconds and passed all five ([timing record](timing.md)). Its daily run asks the same questions
-of hall-monitor's own example agent, and attacks the claims worked example and vigilant-engine.
+seconds and passed all five ([timing record](timing.md)). Every change to the verifier's `main`
+asks the same questions of hall-monitor's own example agent, and attacks the claims worked example
+and vigilant-engine. Its scheduled daily run will do the same once the verifier's default branch
+is `main`; today it uses an older branch without the adoption questions.
 
 ## If you want more
 
