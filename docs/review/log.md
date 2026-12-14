@@ -2173,6 +2173,10 @@ The governance reviewer read the branch and confirmed seven findings, all fixed 
 | 6. "Demo keys rejected in deployment mode" was planned as new, though built (review 57) | Medium | Fixed: Phase 3 replaces demo keys with real ones; fix 1 extends the refusal to the audit key |
 | 7. "No LangGraph" misdescribed the stack; a vendor name in the import-boundary item; fix 3 could be met without the policy wording and rendering | Low | Fixed: "no wider use of LangGraph"; "issue-tracker integrations"; fix 3 covers the full prompt, and a verifier challenge edits prompt wording |
 
+## Review 73 (2026-12-14): the roadmap renamed
+
+The project owner named the plan *Bounded Autonomy: a 90-day governance reference architecture*, and its eleven criteria the Bounded Autonomy Standard (IDs A1 to A11 kept). `ROADMAP.md`, README and the business summary use the names; the "A+" label is gone. Wording only: no criterion, phase, date or decision changed, so no review findings.
+
 ## Review 75 (2026-12-14): dependency scan and SBOM (ADR 0046)
 
 The governance reviewer read the branch that adds the dependency scan and SBOM, and ran the workflow's steps with CI's pinned uv (0.13.7): the SBOM export, the scanner's locked install and the scan all worked, and the real scan found the four orjson advisories, all accepted. It confirmed six findings; all are fixed.
