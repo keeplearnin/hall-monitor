@@ -1177,6 +1177,15 @@ controls:
       of the listed evals); every job has a time limit;
       the job holding the API key restores no shared cache; and the project's build backend is
       an exact version.
+      A separate workflow (.github/workflows/supply-chain.yml, job "Dependency scan and SBOM",
+      ADR 0046) runs on every pull request, every push to main and weekly: it scans both
+      lockfiles (the product's and the scanner's own, in tools/supply-chain, kept out of the
+      product because pip-audit needs an HTTP client) with pip-audit against the PyPI
+      vulnerability service, and fails on any known vulnerability that
+      controls/vulnerability-exceptions.yaml doesn't accept by ID or alias and package, with a
+      reason, for 90 days at most; an expired exception fails even with no fix released. It
+      publishes a CycloneDX 1.5 SBOM of what the product installs, from the lockfile, as the
+      run's artifact.
       The claims baseline check also requires how it was run (agentic path, critic on, 36
       claims, 3 trials, 108 runs) and every claims agent recorded, and the drill a minimum
       scenario count (review 67).
@@ -1184,6 +1193,9 @@ controls:
     code:
       - .github/workflows/live-eval.yml
       - .github/workflows/ci.yml
+      - .github/workflows/supply-chain.yml
+      - tools/supply-chain/scan.py::evaluate
+      - controls/vulnerability-exceptions.yaml
       - tests/conftest.py
       - hall_monitor/claims/evals/scoring.py::is_infrastructure_stop
       - hall_monitor/evals/gate.py::run_gate
@@ -1199,6 +1211,12 @@ controls:
       - tests/test_ci_supply_chain.py::test_no_expression_is_pasted_into_a_shell_command
       - tests/test_ci_supply_chain.py::test_every_job_has_a_time_limit
       - tests/test_ci_supply_chain.py::test_the_build_backend_is_an_exact_version
+      - tests/test_supply_chain_scan.py::test_a_vulnerability_with_no_exception_fails
+      - tests/test_supply_chain_scan.py::test_an_expired_exception_fails_even_while_the_vulnerability_is_unfixed
+      - tests/test_supply_chain_scan.py::test_an_exception_may_last_ninety_days_at_most
+      - tests/test_supply_chain_scan.py::test_a_report_pip_audit_could_not_complete_fails
+      - tests/test_supply_chain_scan.py::test_the_scan_covers_the_product_and_the_scanner_lockfiles
+      - tests/test_supply_chain_scan.py::test_the_workflow_runs_the_scan_and_publishes_the_sbom
       - tests/test_gate.py::test_a_score_below_threshold_fails
       - tests/test_gate.py::test_stale_results_are_flagged
       - tests/test_gate.py::test_a_stale_result_below_its_threshold_still_fails
@@ -1252,7 +1270,14 @@ controls:
       only when someone bumps it. The hatchling build backend is an exact version but, unlike the
       locked dependencies, isn't hash-checked, and its own dependencies (packaging, pathspec,
       pluggy, trove-classifiers) aren't pinned: building the project runs their code; the runner image (ubuntu-latest) isn't pinned;
-      and no SBOM or provenance attestation is published.
+      and no provenance attestation is published. The dependency scan (ADR 0046) sees only
+      advisories in the PyPI vulnerability database and only Python packages, not the actions,
+      the runner image or Python itself; it doesn't analyse whether vulnerable code is reachable,
+      and the four orjson exceptions (no fixed release; expire 2027-01-13) rest on hall-monitor
+      not importing orjson directly, not on a reachability analysis. The SBOM comes from uv's
+      CycloneDX export, which uv marks as a preview feature; it isn't signed or attached to a
+      release, and is kept for 90 days as a workflow artifact. The scan job isn't a required
+      check until the ruleset requires it.
 
   - id: HM-18
     name: Synthetic data and documented limits

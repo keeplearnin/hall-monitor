@@ -8,7 +8,7 @@ and public data running on one machine; "pass" is about the controls, not about 
 deployment. Every claim here was checked against the code; the [review log](review/log.md)
 records the skeptical review of this page.
 
-**Count:** 13 pass, 20 partial, 11 gap (44 items).
+**Count:** 13 pass, 21 partial, 10 gap (44 items).
 
 ## Top gaps
 
@@ -27,12 +27,10 @@ records the skeptical review of this page.
    and restore of the audit log and evidence packs, no retention or erasure periods.
 5. **No live monitoring:** drift, override rate and daily cost aren't tracked (override rate is
    simulated), and nothing schedules the regular checks.
-6. **No dependency vulnerability scanning.** Versions are pinned (`uv.lock`, `--locked` in CI) but
-   nothing scans them.
-7. **Fairness has no four-fifths or adverse-impact analysis.** The claims name-swap test has no
+6. **Fairness has no four-fifths or adverse-impact analysis.** The claims name-swap test has no
    published result and the complaint counterfactual is structural; neither has a
    group-level analysis.
-8. **The EU AI Act's organisational duties aren't covered**, for a firm whose use is in scope:
+7. **The EU AI Act's organisational duties aren't covered**, for a firm whose use is in scope:
    AI literacy and reviewer training, informing the people affected, a fundamental-rights impact
    assessment, a QMS.
 
@@ -51,7 +49,7 @@ records the skeptical review of this page.
 | 9 | Egress limits | **Partial** | `hall_monitor/egress.py` allow-list on both pipelines' model clients and the complaint data path, with the model base URL pinned in code; `python -m hall_monitor.no_send check` in CI fails on any other HTTP use (HM-25) | Langfuse's exporter isn't behind the guard: it is off unless `HALL_MONITOR_TRACING=1`, and only to a host pinned in code (ADR 0044); no network sandbox or firewall |
 | 10 | Secrets handling | **Partial** | Keys from the environment only; `.env` ignored, `.env.example` lists names; traces never capture inputs (HM-11) | No secret manager or rotation; the live-eval workflow expects its key in a `live-eval` environment limited to main, but whether the secret is set there is a repository setting the code can't show |
 | 11 | Dependency pinning | **Pass** | `uv.lock`; CI installs with `uv sync --locked` | — |
-| 12 | Dependency scanning | **Gap** | — | No `pip-audit`, Dependabot or SBOM |
+| 12 | Dependency scanning | **Partial** | `.github/workflows/supply-chain.yml` runs pip-audit on both lockfiles on every pull request, push to main and weekly, and fails on a known vulnerability that `controls/vulnerability-exceptions.yaml` doesn't accept with a reason for 90 days at most; each run keeps a CycloneDX SBOM (HM-17, [ADR 0046](adr/0046-dependency-scan-and-sbom.md), `tests/test_supply_chain_scan.py`) | Python packages and PyPI advisories only, no reachability analysis; four orjson advisories with no fixed release are accepted until 2027-01-13; the SBOM is unsigned and not attached to a release; not a required check until the `main` ruleset requires it; no Dependabot yet |
 | 13 | Least-privilege tools | **Partial** | Gateway allow-lists and data-class checks on every call (HM-03); supervisors have no tools; delegation narrows (HM-29) | Allow-lists in one process, not isolation; `claims_history` matches by name, so a namesake's history (health data included) can reach the risk agent and, since review 67, the critic (HM-03 gap) |
 | 14 | Injection defences | **Partial** | Fencing and escaping, a detector that routes to a person (HM-09); supervisors never see case text (`test_claim_text_tool_results_and_agent_reasoning_never_reach_the_supervisor`); [red-team arena](../evals/results/redteam-scripted/report.md) (HM-30) | A pattern list: the arena's encodings (entities encoded twice, look-alike letters) are now caught, but other wording or encodings can get through; no live red team |
 | 15 | Threat model for the agentic loop | **Pass** | [threat model (STRIDE)](threat-model-agentic.md) | Single-process assumptions stated |
