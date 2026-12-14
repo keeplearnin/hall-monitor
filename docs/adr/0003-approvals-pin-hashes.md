@@ -35,6 +35,11 @@ still not checked at run time, which is now fixed.
   approval is updated in a reviewed pull request. That is deliberate friction. The policy
   wording the coverage and critic agents are given isn't covered: editing it needs no new
   approval (HM-01 gap).
+- Since 2026-12-14 the approval also pins, per agent, the hash of the output schema the model
+  fills and of each tool definition on its allow-list, and `run_agent` refuses an agent offered
+  anything else before the model is called: a reworded tool description or a new output field
+  changes what the model reads or may return as much as a prompt edit does. These don't affect
+  whether published results are stale; the gate still compares the manifest and prompt hashes.
 - Eval results record the digests they were scored on, so the gate can tell when published
   results no longer describe the approved agents ([ADR 0013](0013-published-results-and-gate.md)).
 - Approvals are a file in Git, so who may approve is enforced by repository settings, not by
