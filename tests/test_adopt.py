@@ -445,3 +445,233 @@ def test_a_broken_manifest_is_a_governance_refusal_not_a_model_error(approved):
         with pytest.raises(Refused) as refused:
             _run(gov)
     assert "model call" not in str(refused.value)
+
+
+# Review 81: the deep review of release R1 (docs/review/log.md).
+
+
+def _stop_list_wiped(config):
+    stops = config.registry_dir / "stops.yaml"
+    stops.write_text(stops.read_text().split("stops:")[0] + "stops: []\n")
+
+
+def test_a_new_stop_is_never_cleared_by_an_old_restart_after_the_stop_list_was_lost(approved):
+    """Finding 1: stop IDs restarted at stop-0001, which an old signed restart cleared."""
+    model = ScriptedProvider(scripted_answer)
+    with Governance(approved, provider=model) as gov:
+        first = gov.stop("ticket_summary", by="own-1", reason="first incident")
+        key = setup.signing_key(approved, "own-1", demo=True, key_path=None)
+        setup.resume(approved, first, "own-1", key)
+        _run(gov)
+        _stop_list_wiped(approved)
+        second = gov.stop("ticket_summary", by="own-1", reason="second incident")
+        assert second != first
+        with pytest.raises(Refused) as refused:
+            _run(gov, scope="t-2")
+    assert refused.value.reason in {"AgentStoppedError", "StopRemovedError", "StopListError"}
+    assert model.calls == 1
+
+
+def test_a_logged_stop_replaced_under_the_same_id_is_refused(approved):
+    """Finding 1: the logged stop is matched on its author and time, not its ID alone."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        stop_id = gov.stop("ticket_summary", by="own-1", reason="x")
+        key = setup.signing_key(approved, "own-1", demo=True, key_path=None)
+        setup.resume(approved, stop_id, "own-1", key)
+        stops = approved.registry_dir / "stops.yaml"
+        stops.write_text(stops.read_text().replace("stopped_at: '20", "stopped_at: '19"))
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+    assert refused.value.reason == "StopRemovedError"
+
+
+def test_a_run_never_starts_a_new_audit_log_by_itself(approved):
+    """Finding 2: deleting the log (and a stop) let the next run start a fresh, empty log."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        gov.stop("ticket_summary", by="own-1", reason="x")
+    _stop_list_wiped(approved)
+    approved.audit_path.unlink()
+    model = ScriptedProvider(scripted_answer)
+    with Governance(approved, provider=model) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+    assert refused.value.reason == "AuditLogMissingError"
+    assert model.calls == 0 and not approved.audit_path.exists()
+    assert setup.status(approved)["ticket_summary"].startswith("refused: no audit log")
+    setup.record(approved)  # recording an existing directory doesn't replace the log
+    assert not approved.audit_path.exists()
+    setup.start_audit_log(approved)  # only on purpose
+    with pytest.raises(setup.SetupError, match="never replaced"):
+        setup.start_audit_log(approved)
+
+
+def test_a_stop_works_when_a_manifest_is_broken(approved, config_path):
+    """Finding 3: stop read every manifest, so a broken one blocked stopping during an incident."""
+    (approved.registry_dir / "ticket_summary.yaml").write_text("id: ticket_summary\nbad: [\n")
+    with Governance(approved) as gov:
+        assert gov.stop("ticket_summary", by="own-1", reason="incident") == "stop-0001"
+
+
+def test_a_stop_that_cant_be_logged_is_reported_as_in_force(approved, config_path, monkeypatch):
+    """Finding 3: in a deployment without its audit key, stop showed a traceback though the
+    stop was in force."""
+    monkeypatch.setenv("HALL_MONITOR_DEPLOYMENT", "1")
+    code = cli(["--config", str(config_path), "stop", "ticket_summary", "--by", "own-1",
+                "--reason", "incident"])  # fmt: skip
+    assert code == 4
+    assert "stop-0001" in (approved.registry_dir / "stops.yaml").read_text()
+
+
+def test_status_agrees_with_run_and_names_the_real_reason(approved, config_path, monkeypatch):
+    """Finding 4: status said ready while a run was refused, and hid why nothing was approved."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        gov.stop("ticket_summary", by="own-1", reason="x")
+    _stop_list_wiped(approved)
+    assert (
+        "StopRemoved" in setup.status(approved)["ticket_summary"]
+        or "removed from" in (setup.status(approved)["ticket_summary"])
+    )
+    monkeypatch.setenv("HALL_MONITOR_MIN_OWNERS_GENERATION", "5")
+    assert "older than 5" in setup.status(approved)["ticket_summary"]
+
+
+def test_status_notes_a_configuration_changed_since_record(approved, config_path, capsys):
+    """Finding 4: an edited hall pass showed ready with no hint it wasn't recorded."""
+    config_path.write_text(config_path.read_text().replace("effort: low", "effort: medium"))
+    cli(["--config", str(config_path), "status"])
+    assert "changed since `record`" in capsys.readouterr().out
+
+
+def test_sign_shows_what_the_signer_approved(config_path, capsys):
+    """Finding 5: sign printed only the agent's ID."""
+
+    def run(*args):
+        return cli(["--config", str(config_path), *args])
+
+    run("record")
+    run("sign-owners", "--demo")
+    capsys.readouterr()
+    assert run("sign", "--as", "risk-1", "--demo") == 0
+    out = capsys.readouterr().out
+    assert "model claude-haiku-5-5" in out and "data pii" in out
+    assert "ticket-summary-v1" in out
+
+
+def test_a_model_refusal_is_worded_for_the_adopter(approved):
+    """Finding 8: the refusal message said 'declined claim'."""
+
+    class Declines(ScriptedProvider):
+        def parse(self, **request):
+            response = super().parse(**request)
+            response.stop_reason = "refusal"
+            return response
+
+    with Governance(approved, provider=Declines(scripted_answer)) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+    assert "claim" not in str(refused.value) and "refusal" in str(refused.value)
+
+
+def test_carries_given_as_a_string_is_a_clear_argument_error(approved):
+    """Finding 9: carries="pii" was read letter by letter."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        with pytest.raises(ValueError, match="a list of data classes"):
+            gov.run(AGENT, scope="t-1", input=TICKET, carries="pii")
+
+
+def test_a_stopped_agent_with_another_prompt_version_is_refused_as_stopped(approved):
+    """Finding 10: the checks ran out of the documented order."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        gov.stop("ticket_summary", by="own-1", reason="x")
+        with pytest.raises(Refused) as refused:
+            _run(gov, agent=replace(AGENT, prompt_version="other"))
+    assert refused.value.reason == "AgentStoppedError"
+
+
+def test_record_keeps_the_stop_lists_working_files_out_of_version_control(approved):
+    """Finding 11: the stop list's lock file sat in the directory the quickstart says to commit."""
+    ignored = (approved.registry_dir / ".gitignore").read_text()
+    assert ".*.lock" in ignored and ".*.partial" in ignored
+
+
+def test_the_append_only_check_names_no_path_from_the_shipped_repository():
+    """Finding 12: an adopter's CI was told to fix registry/stops.yaml, a file they don't have."""
+    from hall_monitor.kill_switch import AppendOnlyError, check_append_only
+
+    stop = {"id": "stop-0001", "agent": "a", "stopped_by": "p", "stopped_at": "x", "reason": "r"}
+    for head in ({"stops": []}, {"stops": "text"}):
+        with pytest.raises(AppendOnlyError) as error:
+            check_append_only({"stops": [stop]}, head)
+        assert "registry/" not in str(error.value)
+
+
+# Review 81, the governance reviewer's findings on the fixes.
+
+
+def test_two_stops_made_at_once_both_take_effect(approved):
+    """Reviewer finding 1: the stop ID was chosen outside the stop list's lock."""
+    import threading
+
+    barrier = threading.Barrier(6)
+    made, failed = [], []
+
+    def stop(n):
+        with Governance(approved) as gov:
+            barrier.wait()
+            try:
+                made.append(gov.stop("ticket_summary", by="own-1", reason=f"incident {n}"))
+            except Exception as exc:  # noqa: BLE001 - counted, then asserted on
+                failed.append(exc)
+
+    threads = [threading.Thread(target=stop, args=(n,)) for n in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert not failed and len(set(made)) == 6
+
+
+def test_status_is_refused_in_a_deployment_without_an_audit_key(approved, monkeypatch):
+    """Reviewer finding 2: status said ready where a run is refused with AuditKeyError."""
+    # Only the audit key is missing: the rest of the deployment is taken as set up.
+    monkeypatch.setattr(setup, "in_deployment", lambda: True)
+    monkeypatch.delenv("HALL_MONITOR_AUDIT_KEY", raising=False)
+    assert "HALL_MONITOR_AUDIT_KEY" in setup.status(approved)["ticket_summary"]
+
+
+@pytest.mark.parametrize("damage", ["log", "stops"])
+def test_status_reports_a_corrupt_audit_log_or_stop_list_as_refused(approved, damage):
+    """Reviewer finding 3: status showed a traceback where a run refuses."""
+    if damage == "log":
+        approved.audit_path.write_bytes(b"not a database")
+    else:
+        (approved.registry_dir / "stops.yaml").write_text("stops: [{id: 1}]\n")
+    assert setup.status(approved)["ticket_summary"].startswith("refused:")
+
+
+def test_record_does_not_start_a_log_for_a_directory_that_has_files(approved):
+    """Reviewer finding 5: deleting approvals.yaml and the log let record start a new log."""
+    (approved.registry_dir / "approvals.yaml").unlink()
+    approved.audit_path.unlink()
+    setup.record(approved)
+    assert not approved.audit_path.exists()
+
+
+def test_a_restart_dated_before_the_stop_doesnt_clear_it(approved):
+    """Reviewer finding 6: a restart signed for an earlier stop with the same ID, pasted back."""
+    key = setup.signing_key(approved, "own-1", demo=True, key_path=None)
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        stop_id = gov.stop("ticket_summary", by="own-1", reason="x")
+        setup.resume(approved, stop_id, "own-1", key)
+        stops = approved.registry_dir / "stops.yaml"
+        text = stops.read_text()
+        stamp = re.search(r"stopped_at: '(\d{4}-\d\d-\d\d)", text).group(1)
+        later = f"{int(stamp[:4]) + 1}{stamp[4:]}"  # the stop as if made a year after the restart
+        stops.write_text(text.replace(f"stopped_at: '{stamp}", f"stopped_at: '{later}"))
+        gov._log.close()
+        gov._log = None
+        approved.audit_path.unlink()
+        setup.start_audit_log(approved)
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+    assert refused.value.reason == "AgentStoppedError"
