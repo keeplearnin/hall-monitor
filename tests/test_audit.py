@@ -660,3 +660,36 @@ def test_a_submission_from_before_the_log_was_keyed_still_counts(tmp_path):
     log = AuditLog(path)
     log.append("c9", "evidence_pack", "pipeline", {"evidence_sha256": "0" * 64})
     assert log.submitted_claim("c9") == {"claim_sha256": "plain"}
+
+
+def test_a_deployment_refuses_an_audit_key_file_beside_the_log(tmp_path, monkeypatch):
+    # In a deployment the MAC key must come from a secrets manager: a key file beside the log is
+    # readable by anyone who can read the log, so its MACs would protect nothing (P0-3a).
+    from hall_monitor.governance.audit import KEY_ENV, NO_KEY, AuditKeyError
+    from hall_monitor.governance.deployment import DEPLOYMENT_ENV
+
+    monkeypatch.delenv(KEY_ENV, raising=False)
+    demo = AuditLog(tmp_path / "audit.sqlite")  # demo mode: creates audit.key beside the log
+    demo.append("claim_001", "agent_call", "intake", {"n": 1})
+    demo.close()
+    assert (tmp_path / "audit.key").exists()
+    monkeypatch.setenv(DEPLOYMENT_ENV, "1")
+    with pytest.raises(AuditKeyError):
+        AuditLog(tmp_path / "audit.sqlite")  # the existing file key isn't used
+    with pytest.raises(AuditKeyError):
+        AuditLog(tmp_path / "new" / "audit.sqlite")
+    assert not (tmp_path / "new" / "audit.sqlite").exists()  # nothing created, nothing written
+    assert not (tmp_path / "new" / "audit.key").exists()
+    monkeypatch.setenv(KEY_ENV, "short")
+    with pytest.raises(AuditKeyError):
+        AuditLog(tmp_path / "new" / "audit.sqlite")  # too short to be a real secret
+    reader = AuditLog(tmp_path / "audit.sqlite", read_only=True)
+    # Read-only verify still runs, but never trusts the file key: it reports the key missing.
+    assert any(NO_KEY in problem for problem in reader.verify().problems)
+    reader.close()
+    monkeypatch.setenv(KEY_ENV, "k" * 64)
+    log = AuditLog(tmp_path / "new" / "audit.sqlite")
+    log.append("claim_001", "agent_call", "intake", {"n": 1})
+    assert log.verify().ok
+    assert not (tmp_path / "new" / "audit.key").exists()
+    log.close()
