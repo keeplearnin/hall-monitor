@@ -1015,8 +1015,8 @@ controls:
       mitigations: [MI-05]
     gaps: >-
       The published live claims baseline (2 December 2026) is on the agentic path but on the
-      claims agents and routing code before review 67 batch 2, so it is stale and the eval gate
-      fails on it: the current critic (0.6.0) and coverage agent (0.10.0) have no passing live
+      claims agents and routing code before review 67 batch 2, so it is stale, and the eval gate
+      warns on it (stale results warn, review 71): the current critic (0.6.0) and coverage agent (0.10.0) have no passing live
       run (a run with coverage 0.9.0 failed on coverage reasoning, and coverage-check-v6 was
       written from that run's three misses and hasn't been run). It is on 36 synthetic claims
       whose answer keys the same author wrote; earlier
@@ -1136,8 +1136,10 @@ controls:
     name: CI checks and the eval gate
     tier: day_one
     purpose: >-
-      A changed agent or prompt is checked against its published results on every pull request;
-      blocking a merge on it needs branch protection, which isn't on yet.
+      Published results are checked against their thresholds on every pull request, and a
+      changed agent, prompt or routing code flags them stale (a warning; only a threshold or
+      tie failure fails the check); blocking a merge on a failure needs branch protection,
+      which isn't on yet.
     what: >-
       Every pull request runs lint, the offline tests, the approvals check, this register's
       checks, and the eval gate, which fails when a published score is below its threshold, or
@@ -1157,9 +1159,11 @@ controls:
       with its commit fails; a check marked code: routing goes stale when the routing rule, the
       amount trace, the claimant-name match, the claim models or either claims pipeline differ
       from that commit's; and a result that names no commit, or was scored on a tree with
-      uncommitted changes, counts as stale. Staleness is set per check: the claims baseline
-      fails when stale, so a prompt, manifest or routing change with no new scored run fails CI;
-      the others warn. A published claims baseline holds the scores and one route row per run,
+      uncommitted changes, counts as stale. A stale result warns and doesn't fail CI (decided
+      2026-12-14, review 71): the worked examples' evals are paid live runs made only on
+      request, so a prompt, manifest or routing change leaves them stale, reported in the gate's
+      output and the panel, until someone runs them. A stale result still fails on its
+      thresholds. A check may set its own stale: fail; none does, and a test keeps it so. A published claims baseline holds the scores and one route row per run,
       with the SHA-256 of its full transcripts, which are kept outside git (point 10).
       The workflows' own supply chain is checked by a test (tests/test_ci_supply_chain.py,
       hardening plan step 4): every action is pinned to a full commit SHA with its version
@@ -1197,6 +1201,7 @@ controls:
       - tests/test_ci_supply_chain.py::test_the_build_backend_is_an_exact_version
       - tests/test_gate.py::test_a_score_below_threshold_fails
       - tests/test_gate.py::test_stale_results_are_flagged
+      - tests/test_gate.py::test_a_stale_result_below_its_threshold_still_fails
       - tests/test_gate.py::test_results_without_agent_versions_count_as_stale
       - tests/test_gate.py::test_a_changed_prompt_makes_a_result_stale
       - tests/test_gate.py::test_a_metric_that_isnt_a_finite_number_fails
@@ -1205,7 +1210,7 @@ controls:
       - tests/test_gate.py::test_digests_the_scored_commit_never_approved_fail
       - tests/test_gate.py::test_a_routing_change_makes_a_routing_check_stale
       - tests/test_gate.py::test_a_result_scored_on_a_dirty_tree_counts_as_stale
-      - tests/test_gate.py::test_the_pipeline_baseline_fails_when_stale
+      - tests/test_gate.py::test_stale_published_results_warn_and_never_fail_ci
       - tests/test_gate.py::test_a_result_naming_a_ref_instead_of_a_commit_sha_fails
       - tests/test_scoring.py::test_a_baseline_publishes_route_rows_and_keeps_transcripts_out_of_git
       - tests/test_offline.py::test_a_module_that_loads_dotenv_gets_the_offline_guard
@@ -1223,9 +1228,12 @@ controls:
       67); the adjuster gate (claims/approval.py) and the workflow aren't in it, since the
       baseline doesn't score them.
       The gate checks published results; it doesn't run live evals itself (that costs money and
-      needs an API key). Today it fails: the claims baseline is the run before review 67 batch 2,
-      stale on the critic, the coverage agent and the routing code, until a passing live run. The seeded critic eval and the live injection eval are stale (older
-      agents) and only warn, so they aren't current evidence. A failing check fails CI but
+      needs an API key). Stale results only warn (review 71), so a prompt, manifest or routing
+      change with no new scored run passes CI: the gate can't show that the current agents
+      or routing still meet the thresholds, only that their last scored run did. Today three
+      results are stale and none is current evidence: the claims baseline (the run before review
+      67 batch 2, stale on the critic, the coverage agent and the routing code), the seeded
+      critic eval and the live injection eval (older agents). A failing check fails CI but
       doesn't block a merge: main has a ruleset that stops deletion and force pushes, but no
       required status check or required review, so CODEOWNERS doesn't take effect either. Metrics are read from what each run wrote:
       the summary, and for unsafe routes each run's own route score, so a run is judged by the
@@ -1437,10 +1445,6 @@ controls:
       risks: [RI-22]
       mitigations: [MI-04, MI-21]
     gaps: >-
-      While the claims baseline is stale (review 67 batch 2, until a passing live run), the
-      eval view's test that matching approvals show it current
-      (test_the_eval_view_judges_results_against_the_panel_s_own_approvals) fails, since the
-      routing code differs from the code it was scored on.
       An audit log written before the HR leave example was retired (2026-12-01) still holds
       its leave entries; the panel no longer sets those request IDs apart, so they show as
       claims in triage, with their entries withheld (nothing personal is shown). The demo log is

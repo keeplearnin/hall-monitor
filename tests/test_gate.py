@@ -65,6 +65,13 @@ def test_stale_results_are_flagged(tmp_path):
     assert not ok and result.state == "fail"
 
 
+def test_a_stale_result_below_its_threshold_still_fails(tmp_path):
+    """Review 71: stale warns, but a stale result's thresholds still apply."""
+    old = [{"agent_id": "coverage_check", "agent_version": "0.1.0", "manifest_digest": "old"}]
+    ok, [result] = run_gate(_setup(tmp_path, {"score": 0.5}, agents=old, stale="warn", tied=False))
+    assert not ok and result.state == "fail" and result.failures
+
+
 def test_results_without_agent_versions_count_as_stale(tmp_path):
     ok, [result] = run_gate(_setup(tmp_path, {"score": 1.0}, agents=[], stale="warn"))
     assert ok and result.state == "stale"
@@ -216,10 +223,15 @@ def test_a_check_can_fail_on_staleness_when_the_rest_warn(tmp_path):
     assert not ok and result.state == "fail"
 
 
-def test_the_pipeline_baseline_fails_when_stale():
+def test_stale_published_results_warn_and_never_fail_ci():
+    """Decided 2026-12-14 (review 71): the worked examples' evals are paid live runs made only
+    on request, so a stale result warns rather than failing CI. It still fails on its
+    thresholds, and the claims baseline is still tied to the routing code."""
     config = yaml.safe_load((__import__("hall_monitor.evals.gate").evals.gate.CONFIG).read_text())
+    assert config["stale_results"] == "warn"
+    assert [s["name"] for s in config["checks"] if s.get("stale", "warn") != "warn"] == []
     [spec] = [s for s in config["checks"] if s["name"].startswith("Pipeline baseline")]
-    assert spec.get("stale") == "fail" and spec.get("code") == "routing"
+    assert spec.get("code") == "routing"
 
 
 @pytest.mark.parametrize("ref", ["HEAD", "main", "HEAD~0", "-p"])
