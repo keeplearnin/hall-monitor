@@ -4,8 +4,12 @@ By the end, an agent of yours runs only with a signed approval, a stop blocks it
 every run is in an audit log you can verify. You install one package and write one
 configuration file. Nothing here calls a model until step 5, and step 5 can run offline too.
 
-Designed to take 15 minutes; not yet timed by someone outside the project. What this does and
-doesn't cover is on the [API page](api.md#not-covered-in-01).
+Designed to take 15 minutes of a person's time; that hasn't been measured yet. What has: every
+command on this page, run in order from an empty directory on a fresh machine, took 33 seconds
+including the install (commit `baedcce`, 14 December 2026, step 5's live model call skipped).
+That is command time from a scripted run, not a person reading and writing: see the
+[timing record](timing.md). What this does and doesn't cover is on the
+[API page](api.md#not-covered-in-01).
 
 **You need:** Python 3.12 or later, and [uv](https://docs.astral.sh/uv/) (or pip).
 
@@ -131,6 +135,7 @@ Offline, for your tests, with no key and no cost:
 
 ```python
 from hall_monitor.adopt import Governance, ScriptedProvider
+from my_agent import AGENT, TicketSummary
 
 model = ScriptedProvider(
     lambda output_type, text: TicketSummary(

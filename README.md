@@ -5,6 +5,10 @@
 
 Governance patterns for agentic AI in regulated financial services. Worked examples: insurance claims triage, and a consumer complaint desk on public CFPB data.
 
+> **Adopting hall-monitor? Start with [the afternoon packet](docs/adoption/README.md)**: the
+> quickstart, what version 0.1 doesn't cover, and the verifier's limits. The rest of this README
+> is the project's working record.
+
 Every agent needs a hall pass. hall-monitor checks it, watches where the agent goes, writes everything down, and calls a grown-up when it matters.
 
 > **Status: early build, in public.** This repo is under active development (started November 2026). Each milestone ships with its eval numbers, including the bad ones. See [Roadmap](#roadmap) and [Results](#results).
