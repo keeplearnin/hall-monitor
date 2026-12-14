@@ -155,6 +155,8 @@ The first current-agents row ran at commit `0120df8` on the manifests that pin t
 
 ## Roadmap
 
+**Next: [`ROADMAP.md`](ROADMAP.md)** is the plan from 14 December 2026 to 12 March 2027: eleven governance acceptance criteria (A1 to A11), an independent verifier that runs each phase's exit gate, and one governance core shared with [vigilant-engine](https://github.com/keeplearnin/vigilant-engine). Claims and the complaint desk are to become test fixtures of a workload-neutral core; no new examples and no paid model runs are planned in that period. The numbered list below is the build history: its open items that ROADMAP.md's guardrails exclude (live and paid runs, the complaint crew, a live attacker, routing as policy code, a second supervisor loop) are deferred until after 12 March 2027.
+
 1. ~~Repo, agent registry, synthetic claims and policies with ground truth, tracing~~ (done)
 2. ~~Baseline eval run, results committed~~ (done)
 3. ~~Critic agent and self-correction loop~~ (done)
