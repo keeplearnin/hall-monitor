@@ -1,7 +1,7 @@
 """The adopter-facing API: an Agent, the Governance that runs it, and what a refusal looks like.
 
-This is the contract the Phase 2 shared core implements (docs/adoption/api.md). Underneath, for
-now, it is a thin adapter over hall_monitor.agents.base.run_agent, which still names its scope
+This is the contract the shared core implements in roadmap release R4 (docs/adoption/api.md).
+Underneath, for now, it is a thin adapter over hall_monitor.agents.base.run_agent, which still names its scope
 ``claim_id`` and calls one provider's client; nothing here exposes either.
 """
 

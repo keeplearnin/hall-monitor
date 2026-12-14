@@ -276,7 +276,7 @@ def test_the_quickstart_shows_the_example_configuration_as_shipped():
     assert CONFIG in blocks
 
 
-# --- Review 77: the governance reviewer's findings ------------------------------------------
+# --- Review 79: the governance reviewer's findings ------------------------------------------
 
 
 def test_deleting_an_uncleared_stop_does_not_restart_the_agent(approved):

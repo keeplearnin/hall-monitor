@@ -11,8 +11,8 @@ afternoon. The controls existed, but only inside the worked examples: `run_agent
 and an audit recorder from internals. Nobody outside the project could put their own agent under
 them without reading that code.
 
-The roadmap's adoption track moved ahead of the Phase 2 shared core. Building a quickstart on
-today's claims-shaped internals risks reworking it when the core lands.
+The roadmap puts adoption first: it is release R1, and the shared core is R4. Building a
+quickstart on today's claims-shaped internals risks reworking it when the core lands.
 
 ## Decision
 
@@ -22,7 +22,7 @@ today's claims-shaped internals risks reworking it when the core lands.
    `Refused`, `stop`, `verify_audit`, an offline `ScriptedProvider`, and one configuration file.
    It names no claim, no provider SDK and no internal module. [docs/adoption/api.md](../adoption/api.md)
    is its reference.
-2. **That interface is the shared core's specification.** Phase 2 builds the core to implement
+2. **That interface is the shared core's specification.** Release R4 builds the core to implement
    it, so adopters see no change when it lands. The page lists what changes underneath (the
    log's scope column, provider adapters, a tool catalogue) and what doesn't.
 3. **A thin adapter for now, no refactor.** `Governance.run` calls `run_agent` with the scope as

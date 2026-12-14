@@ -2222,9 +2222,26 @@ The governance reviewer read the ruleset commit. It validated `.github/rulesets/
 | 6. The ADR said both required checks were green on main; the dependency scan isn't on main yet | Low | Fixed |
 | 7. The exception test asserted nothing once a review was required | Low | Fixed: the register's exception text and the code-owner and last-push settings follow the review count both ways |
 
-## Review 77 (2026-12-14): the adoption interface (ADR 0048)
+## Review 77 (2026-12-14): the roadmap rebuilt as five customer-first releases
 
-The project owner moved the adoption track ahead of the shared core, with the goal that another engineering team can adopt, verify and understand the governance in an afternoon, and asked for the interface an adopter sees to be designed as the contract the Phase 2 core implements. `hall_monitor/adopt/` adds it: `Agent`, `Governance.run(agent, scope=, input=, carries=)`, `stop`, `verify_audit`, `Refused`, an offline `ScriptedProvider`, `escape`, one configuration file, a command line and a three-minute offline demo, over `run_agent` and the existing signing rules. `docs/adoption/` holds the quickstart, the API reference (with what isn't covered) and the demo script.
+The project owner rebuilt `ROADMAP.md` customer-first, under the mission that another engineering team can adopt, verify and understand trustworthy agent governance in an afternoon. The three phases became five releases, each with a named adopter, the job they hire it for, what ships, a demo moment, the criteria it advances, honest limits and an exit check run by the verifier: R1 govern your first agent in 15 minutes (14 December to 10 January), R2 prove the controls work, R3 govern AI code changes, R4 bring your own model and agent framework, R5 enterprise-ready trust (v0.2, by 12 March). The eleven criteria, status labels, infrastructure decisions, guardrails and the "time to govern a new agent" metric (now in the v0.2 release gate) are kept. Plan only. The governance reviewer's findings on the draft, all fixed before the PR changed:
+
+| Finding | Severity | Status |
+|---|---|---|
+| 1. Said vigilant-engine's evidence log is unkeyed; it is keyed when a key is set and requires one in deployment mode (vigilant-engine ADR-0012) | High | Fixed in both `ROADMAP.md` copies and vigilant-engine's README |
+| 2. Listed the dependency scan and SBOM as R1 work; both are on main in both repositories | Medium | Fixed |
+| 3. Verifier table and exit checks disagreed (self-approval, manifest change, direct SDK call) | Medium | Fixed: self-approval and the vigilant-engine SDK check move to R3; R1's exit check covers the manifest change |
+| 4. The guardrails section appeared twice | Medium | Fixed |
+| 5. "Remaining hardening fixes 1 to 5" did not say what remains | Low | Fixed: merged items listed; the full rendered prompt binding and `main` protection remain |
+| 6. LangGraph runs the whole claims workflow, not only its approval gate | Low | Fixed |
+
+## Review 78 (2026-12-14): the roadmap compressed to four weeks
+
+The project owner asked for the roadmap to be done in four weeks. `ROADMAP.md` now runs from 14 December 2026 to 10 January 2027 as weekly releases (R1 to R3 in weeks 1 to 3, R4 and R5 together in week 4) and adds "Four weeks: what it takes": the holiday weeks are assumed to be worked, or R4 and R5 move past 10 January; week 4 carries both the shared core and enterprise trust; the second-provider demo stays scripted (no paid runs); and four decisions are needed by 20 December (a cloud account for KMS and S3 Object Lock, an OIDC provider, holiday capacity, a second person). Without the infrastructure, R5 is built against local test backends and reaches Verified, not Operationally demonstrated. The README, business summary and complaint-desk page now say 10 January 2027. Plan only.
+
+## Review 79 (2026-12-14): the adoption interface (ADR 0048)
+
+The project owner moved the adoption track ahead of the shared core, with the goal that another engineering team can adopt, verify and understand the governance in an afternoon, and asked for the interface an adopter sees to be designed as the contract the shared core (release R4) implements. `hall_monitor/adopt/` adds it: `Agent`, `Governance.run(agent, scope=, input=, carries=)`, `stop`, `verify_audit`, `Refused`, an offline `ScriptedProvider`, `escape`, one configuration file, a command line and a three-minute offline demo, over `run_agent` and the existing signing rules. `docs/adoption/` holds the quickstart, the API reference (with what isn't covered) and the demo script.
 
 The governance reviewer read the branch and found 14 problems; all are fixed, each with a test in `tests/test_adopt.py` unless noted.
 

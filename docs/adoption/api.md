@@ -1,7 +1,7 @@
 # The adoption interface: API version 0.1 (pre-stable)
 
 This page is the contract between hall-monitor and a team that adopts it. It is also the
-specification the Phase 2 shared core implements ([ADR 0048](../adr/0048-adoption-interface-is-the-core-contract.md)):
+specification the shared core implements in roadmap release R4 ([ADR 0048](../adr/0048-adoption-interface-is-the-core-contract.md)):
 code written against the names below should not change when the core lands. Today a thin
 adapter (`hall_monitor/adopt/`) implements it over the existing internals.
 
@@ -133,7 +133,7 @@ Said plainly, so nobody relies on what isn't there:
 - **Not timed by an outsider yet.** The quickstart is designed for 15 minutes; nobody outside the
   project has timed it.
 
-## When the shared core lands (Phase 2)
+## When the shared core lands (release R4)
 
 These change underneath; the names above do not:
 

@@ -6,8 +6,8 @@
     summary = gov.run(AGENT, scope="ticket-1042", input=text, carries=[])
 
 The public names are the ones in __all__, documented in docs/adoption/api.md. That page is the
-contract the Phase 2 shared core implements, so code written against it shouldn't change when
-the core lands. Everything else in hall_monitor is internal and may change without notice.
+contract the shared core implements (roadmap release R4), so code written against it shouldn't
+change when the core lands. Everything else in hall_monitor is internal and may change without notice.
 """
 
 from hall_monitor.adopt.config import AdoptConfig, load_config
