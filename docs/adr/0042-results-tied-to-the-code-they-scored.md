@@ -44,9 +44,9 @@ empty promise.
 - **Untied means stale.** A result that names no commit, or was scored on a tree with
   uncommitted changes, can't be tied to code and counts as stale.
 - **Staleness per check.** `stale_results` is the default; a check may set its own `stale`. The
-  claims baseline fails when stale, so a prompt, manifest or routing change with no new scored
-  run fails CI. The others still warn, and the two stale ones (the seeded critic eval and the
-  live injection eval) are not counted as current evidence anywhere.
+  claims baseline failed when stale, so a prompt, manifest or routing change with no new scored
+  run failed CI; the others warned. (Changed by review 71: every check now warns when stale;
+  see the amendment below.) A stale result isn't counted as current evidence anywhere.
 - **Scores, not transcripts.** The baseline writes its full transcripts to `transcripts.json`,
   ignored by git, and publishes `results.json` with the metrics, one route row per run (score,
   route, reasons, stop reason, next step) and the transcripts' SHA-256. The gate reads the
@@ -64,11 +64,24 @@ empty promise.
 
 ## Consequences
 
-- Any change to that routing code fails CI until the claims baseline is run again
-  (about $4). That is the intent; it also makes routing work slower and costlier.
+- Any change to that routing code made the claims baseline stale and failed CI until it was
+  run again (about $4). Since review 71 it makes the baseline stale with a warning, and CI
+  passes; the gate then shows only that the last scored run met the thresholds.
 - The tie needs the history: a shallow clone fails the gate.
 - A results file edited consistently with its commit (its summary numbers, say) still passes:
   the metrics aren't recomputed. Code-owner review of `evals/` is the check, and it needs a
   required review on `main`, which isn't set.
 - What the agents read (the policy wording, the tool descriptions, the claim's rendering) is
   not yet hashed into either the approval or the gate (architect review point 4).
+
+## Amendment: review 71 (2026-12-14), stale results warn
+
+The project owner decided that a stale result warns and doesn't fail CI, the claims baseline
+included: `stale: fail` is gone from `evals/gate.yaml`, and a test
+(`test_stale_published_results_warn_and_never_fail_ci`) keeps every check at warn. The worked
+examples' evals are paid live runs made only on request, and the project is a governance
+platform with claims as one example, so CI shouldn't stay red waiting for one. Results are
+still tied to their commit and the routing code, a result its commit contradicts still fails,
+and a stale result still fails on its thresholds. The cost: a prompt, manifest or routing
+change with no new scored run now passes CI, so the gate shows only that the last scored run
+met the thresholds, and a stale result isn't counted as current evidence anywhere (HM-17's gaps).

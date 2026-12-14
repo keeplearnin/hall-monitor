@@ -204,8 +204,8 @@ monthly caps and owner, and the model price table (HM-34, ADR 0030). Days and mo
 2. While the PR is open, stop the affected agent so nothing runs on the bad version.
 3. After the merge, clear the stop with `resume` (above).
 4. Results scored on the reverted version stay published; the gate marks results stale when the
-   approved digests change (`stale_results: warn` until the seeded critic eval and the live injection eval are run on the
-   current agents).
+   approved digests change (`stale_results: warn`: a stale result is reported, doesn't fail CI,
+   and isn't current evidence until it is run again).
 
 ## Recover
 

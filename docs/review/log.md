@@ -2144,3 +2144,15 @@ Offline prep only; no live run was paid for. The fairness eval gained a control 
 | 2. A variant whose original errored counted as a non-flip in the gated flip rate | Medium | Fixed: left out of the rates; the original's error still fails the gate (`test_a_variant_whose_original_errored_is_not_counted_as_a_non_flip`) |
 | 3. No test checked that the repeat carries the original name and records | Medium | Fixed (`test_the_repeat_carries_the_original_name_and_records`) |
 | 4. The report's command left out `--claims` and `--trials`, and the run settings weren't recorded, though the cap means a split run | Low | Fixed: both in `meta.settings` and the command; there is still no merge for sittings, so each sitting needs its own `--out` (HM-14's gaps) |
+## Review 71 (2026-12-14): stale results warn, not fail
+
+The project owner decided stale published results should warn and never fail CI. The worked examples' evals are paid live runs made only on request, so main had been red since review 70 waiting for a claims re-run that isn't planned. `stale: fail` is gone from the claims baseline in `evals/gate.yaml`; every check now uses `stale_results: warn`. Thresholds, the tie to the commit and the routing code are unchanged. The cost, stated in HM-17's gaps and ADR 0042's amendment: a prompt, manifest or routing change with no new scored run passes CI, and the three stale results (claims baseline, seeded critic, live injection) aren't current evidence.
+
+| Item | Outcome |
+|---|---|
+| `test_published_results_pass_the_gate` failed on main (the stale baseline) | Passes: the baseline shows as stale with a warning |
+| Nothing kept a check from failing on staleness | `test_stale_published_results_warn_and_never_fail_ci` replaces `test_the_pipeline_baseline_fails_when_stale` |
+| The panel's eval-view test expected the stale baseline to fail, and failed itself while the baseline was stale (review 70 #6) | It checks the agent-version notes and expects `stale`; HM-20's gap about it is removed |
+| README, readiness checklist, claims page, runbook, HM-12/HM-17, ADRs 0013, 0042 and 0045 said the gate fails on a stale baseline | Updated |
+
+The governance reviewer read the branch and confirmed four findings, all fixed: ADR 0042's Consequences (High) and Decision bullet (Medium) still said a routing or prompt change with no new run fails CI, and named two stale results, not three; HM-17's purpose implied branch protection would block a merge on a changed agent, though stale only warns (Medium); and no test showed a stale result below its threshold still fails (Medium; `test_a_stale_result_below_its_threshold_still_fails`).
