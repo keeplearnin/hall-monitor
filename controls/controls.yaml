@@ -1197,6 +1197,7 @@ controls:
       - .github/workflows/live-eval.yml
       - .github/workflows/ci.yml
       - .github/workflows/supply-chain.yml
+      - .github/rulesets/main.json
       - tools/supply-chain/scan.py::evaluate
       - controls/vulnerability-exceptions.yaml
       - tests/conftest.py
@@ -1223,6 +1224,9 @@ controls:
       - tests/test_supply_chain_scan.py::test_a_report_pip_audit_could_not_complete_fails
       - tests/test_supply_chain_scan.py::test_the_scan_covers_the_product_and_the_scanner_lockfiles
       - tests/test_supply_chain_scan.py::test_the_workflow_runs_the_scan_and_publishes_the_sbom
+      - tests/test_rulesets.py::test_the_ruleset_covers_main_is_active_and_nobody_bypasses_it
+      - tests/test_rulesets.py::test_the_required_checks_are_ci_jobs_that_run_on_every_pull_request
+      - tests/test_rulesets.py::test_no_review_required_is_recorded_as_a_governance_exception
       - tests/test_gate.py::test_a_score_below_threshold_fails
       - tests/test_gate.py::test_stale_results_are_flagged
       - tests/test_gate.py::test_a_stale_result_below_its_threshold_still_fails
@@ -1259,7 +1263,17 @@ controls:
       67 batch 2, stale on the critic, the coverage agent and the routing code), the seeded
       critic eval and the live injection eval (older agents). A failing check fails CI but
       doesn't block a merge: main has a ruleset that stops deletion and force pushes, but no
-      required status check or required review, so CODEOWNERS doesn't take effect either. Metrics are read from what each run wrote:
+      required status check or required review, so CODEOWNERS doesn't take effect either. The
+      ruleset main should have is committed (.github/rulesets/main.json, ADR 0047: a pull
+      request, both CI jobs as required checks on the latest code, merge commits only, no
+      bypass); applying it is a repository setting only the owner can change, and until then it
+      is declared, not enforced. Governance exception (single maintainer): even applied, it
+      requires no approving review, because the repository has one maintainer and GitHub
+      doesn't count an author's approval of their own pull request (decision D5). So one person
+      can still write and merge a change that passes CI, CODEOWNERS review isn't enforced, and
+      the required checks are the only gate: status checks, not independent review. When a
+      second maintainer joins, the ruleset should require one approving review, code-owner
+      review and approval of the last push. Metrics are read from what each run wrote:
       the summary, and for unsafe routes each run's own route score, so a run is judged by the
       answer key as of its scoring; when today's key would send more of its automatic routes
       to a person, the gate says so in a note (review 57: 28 baseline runs). Only the routing

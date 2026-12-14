@@ -1,4 +1,5 @@
-"""Dependency scan (roadmap A10): fail CI on a known vulnerability in any locked dependency.
+"""Dependency scan (Bounded Autonomy Standard A10): fail CI on a known vulnerability in any
+locked dependency.
 
 For each lockfile in PROJECTS, exports exactly what is locked (hashes included, every dependency
 group) and runs pip-audit on it against the PyPI vulnerability service. A vulnerability fails the

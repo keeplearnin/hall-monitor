@@ -1,4 +1,5 @@
-"""Dependency scan and SBOM (roadmap A10): what CI refuses about the locked dependencies.
+"""Dependency scan and SBOM (Bounded Autonomy Standard A10): what CI refuses about the
+locked dependencies.
 
 tools/supply-chain/scan.py runs pip-audit on every lockfile and fails CI on a known
 vulnerability unless controls/vulnerability-exceptions.yaml accepts it, for a reason, for at

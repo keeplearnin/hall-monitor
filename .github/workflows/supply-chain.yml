@@ -1,8 +1,8 @@
 name: Supply chain
 
-# Roadmap A10: every pull request, every push to main and once a week (a vulnerability can be
-# published against a dependency that hasn't changed), scan the locked dependencies and publish
-# the SBOM. tests/test_ci_supply_chain.py holds this file to the same pinning rules as ci.yml.
+# Bounded Autonomy Standard A10: every pull request, every push to main and once a week (a
+# vulnerability can be published against a dependency that hasn't changed), scan the locked
+# dependencies and publish the SBOM. tests/test_ci_supply_chain.py holds this file to the same pinning rules as ci.yml.
 on:
   push:
     branches: [main]
