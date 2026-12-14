@@ -39,6 +39,8 @@ from hall_monitor.shared_models import StepOutcome, StepRefusal
 
 AGENT_ID = "claims_supervisor"
 PROMPT_VERSION = "claims-supervisor-v1"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = SupervisorDecision
 VIEW_TAG = "case_state"
 
 Status = Literal["missing", "current", "out_of_date"]
@@ -169,7 +171,7 @@ def run_supervisor(
         client=client or default_client(),
         system=SYSTEM_PROMPT,
         content=render_view(view),
-        output_format=SupervisorDecision,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim_id,
         # Amounts and labels only, but the claim type (emergency_medical) can reveal a medical
