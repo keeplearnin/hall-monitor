@@ -9,6 +9,7 @@
     python -m hall_monitor.adopt stop AGENT --by own-1 --reason "..."
     python -m hall_monitor.adopt resume STOP_ID --as own-1 --demo
     python -m hall_monitor.adopt verify-audit                  # exit 3 if tampered with
+    python -m hall_monitor.adopt start-audit-log               # only after losing the log
 
 --demo signs with a key derived from a public seed: anyone can sign as that person, so it is
 for trying hall-monitor out only, and a deployment (HALL_MONITOR_DEPLOYMENT=1) refuses it. Give
@@ -25,7 +26,7 @@ from hall_monitor.governance.approval_signing import ROOT_ID
 
 from . import setup
 from .config import load_config
-from .core import Governance
+from .core import Governance, StopNotLoggedError
 
 STARTER = """\
 # hall-monitor.yaml: the one file you write to put an agent under governance.
@@ -55,7 +56,8 @@ agents:
     risk_tier: low                # low, medium or high
     model: claude-haiku-5-5       # the only model it may use; a response from another is refused
     effort: low                   # low, medium, high, xhigh or max
-    data_classes: []              # what its input may carry: pii, health, financial
+    data_classes: []              # what its input may carry: pii, health, financial. A run
+                                  # whose carries names a class not listed here is refused.
 """
 
 
@@ -86,6 +88,11 @@ def main(argv: list[str] | None = None) -> int:
     resume.add_argument("--as", dest="person", required=True, metavar="ID")
     signer(resume)
     commands.add_parser("verify-audit", help="check the audit log; exit 3 if tampered with")
+    commands.add_parser(
+        "start-audit-log",
+        help="start a new, empty audit log; runs refuse while there is none (record makes the "
+        "first one)",
+    )
     args = parser.parse_args(argv)
 
     if args.command == "init":
@@ -97,7 +104,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         config = load_config(args.config)
         return _run(args, config)
-    except (setup.SetupError, ValueError, OSError) as exc:
+    except StopNotLoggedError as exc:
+        print(f"warning: {exc}", file=sys.stderr)
+        return 4
+    except (setup.SetupError, ValueError, OSError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -111,16 +121,29 @@ def _run(args: argparse.Namespace, config) -> int:
     elif args.command == "sign":
         key = setup.signing_key(config, args.person, **_key(args))
         signed = setup.sign(config, args.person, key)
+        for agent in signed:
+            print(f"{args.person} signed {setup.describe(config, agent)}")
         _pending(setup.pending(config), f"{args.person} signed: {', '.join(signed) or 'nothing'}")
     elif args.command == "status":
         states = setup.status(config)
         for agent, state in states.items():
             print(f"{agent}: {state}")
+        if setup.unrecorded(config):
+            print(
+                f"note: {args.config} or an agent's code changed since `record`; runs use what "
+                "was recorded and signed. Run record, review the diff, then sign"
+            )
         return 0 if all(s == "ready" for s in states.values()) else 1
     elif args.command == "stop":
         with Governance(config) as gov:
             stop_id = gov.stop(args.agent, by=args.by, reason=args.reason)
         print(f"{stop_id}: {args.agent} stopped from its next run")
+    elif args.command == "start-audit-log":
+        path = setup.start_audit_log(config)
+        print(
+            f"started a new audit log at {path}. If it replaces a lost one, check the old "
+            "chain head you copied, and record why"
+        )
     elif args.command == "resume":
         key = setup.signing_key(config, args.person, **_key(args))
         agent = setup.resume(config, args.stop_id, args.person, key)
