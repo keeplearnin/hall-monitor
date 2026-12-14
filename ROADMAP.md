@@ -1,6 +1,6 @@
-# Bounded Autonomy: a 90-day governance reference architecture
+# Bounded Autonomy: a four-week governance reference architecture
 
-hall-monitor and vigilant-engine, 14 December 2026 to 12 March 2027
+hall-monitor and vigilant-engine, 14 December 2026 to 10 January 2027
 
 > Our goal is not merely to build a trustworthy governance system. It is to make trustworthy agent
 > governance practical enough that another engineering team can adopt, verify, and understand it
@@ -32,7 +32,7 @@ use next, and the proof is set by the standard.
 The claims and complaint-desk workflows are examples, not the product. Today hall-monitor's core
 still depends on claims (the governed run takes a claim identifier as its scope, and the audit
 log, tool scope and approvals code are claims-shaped); R4 removes that. The aim is not a
-production AI platform in 90 days. It is a reference architecture in which the eleven properties
+production AI platform in four weeks. It is a reference architecture in which the eleven properties
 of the standard are demonstrably enforced.
 
 **Principle:** autonomy is a capability, authority is a boundary, and evidence is the proof.
@@ -64,13 +64,45 @@ against an agent from outside the two repositories.
 
 | Release | Dates | For | Promise |
 |---|---|---|---|
-| R1 | 14 December to 10 January | Platform engineer piloting a first agent | Govern your first agent in 15 minutes |
-| R2 | 11 to 24 January | Risk, compliance or internal audit lead | Prove the controls work |
-| R3 | 25 January to 7 February | Engineering lead adopting AI coding agents | Govern AI code changes |
-| R4 | 8 to 28 February | Enterprise architect | Bring your own model and agent framework |
-| R5 | 1 to 12 March | CISO or CIO | Enterprise-ready trust (v0.2) |
+| R1 | Week 1: 14 to 20 December | Platform engineer piloting a first agent | Govern your first agent in 15 minutes |
+| R2 | Week 2: 21 to 27 December | Risk, compliance or internal audit lead | Prove the controls work |
+| R3 | Week 3: 28 December to 3 January | Engineering lead adopting AI coding agents | Govern AI code changes |
+| R4 | Week 4: 4 to 10 January | Enterprise architect | Bring your own model and agent framework |
+| R5 | Week 4: 4 to 10 January | CISO or CIO | Enterprise-ready trust (v0.2) |
 
-### R1: Govern your first agent in 15 minutes (14 December to 10 January)
+## Four weeks: what it takes
+
+The five releases fit four weeks only as weekly releases, with R4 and R5 sharing the last week:
+R1 in week 1, R2 in week 2, R3 in week 3, and R4 and R5 in week 4, with v0.2 tagged on 10
+January if its release gate passes.
+
+**Honest risks.**
+
+- Weeks 2 and 3 include the 24 December to 1 January holidays. The plan assumes work continues
+  through them; if it does not, R4 and R5 move past 10 January. The exit checks do not shrink.
+- Week 4 carries both the shared core (R4, the architectural critical path) and enterprise trust
+  (R5). If the week runs short, R5 ships against local backends or slips, and v0.2 is not tagged
+  until the release gate passes.
+- One maintainer: independent review stays a recorded exception, and the adoption metric stays
+  self-timed, unless a second person joins.
+- No paid model runs: the second-provider demo in R4 uses a scripted client; a live call to the
+  second provider is out of scope.
+
+**Decisions needed in week 1 (by 20 December).** Without them, R5 is built against interfaces
+with local test backends and reaches Verified, not Operationally demonstrated.
+
+| Decision | What it unlocks | If not decided by 20 December |
+|---|---|---|
+| Cloud account for key custody and evidence anchoring (D1, D2): an AWS account and region with KMS, and an S3 bucket with Object Lock in compliance mode | Real signing keys and write-once anchoring in R5 | A local software signer and a local S3-compatible store with object lock stand in, labelled as such |
+| Identity provider for panel sign-in (D3): which OIDC provider, with a development tenant | Panel sign-in with four roles against a real provider in R5 | A local OIDC test issuer |
+| Holiday capacity: whether work continues from 24 December to 1 January | Holding 10 January | R4 and R5 move past 10 January |
+| A second person: a second release approver for the demos, and someone to time the quickstart | Non-author approval shown with two people; independently timed metric | Two demonstration identities and a self-timed metric, recorded as exceptions |
+
+Compliance-mode retention cannot be shortened or removed by anyone, including the account's root
+user, so the anchoring bucket uses a short retention period until the design is settled.
+
+
+### R1: Govern your first agent in 15 minutes (week 1: 14 to 20 December)
 
 **For:** a platform or ML engineer at a regulated firm who has an agent heading for a pilot and no
 time for a governance project. **Job:** put real guardrails on that agent today, without
@@ -111,7 +143,7 @@ stop after triage prevents the following automatic action; an unapproved change 
 manifest is refused; every pull request runs the supply-chain checks; audit verification detects
 tampering.
 
-### R2: Prove the controls work (11 to 24 January)
+### R2: Prove the controls work (week 2: 21 to 27 December)
 
 **For:** a risk, compliance, model-risk or internal-audit lead who has to sign off an agent.
 **Job:** see evidence that the controls work, not a slide that says they exist.
@@ -140,7 +172,7 @@ scripted model; it is not evidence about a live model's accuracy.
 **Exit check (verifier):** the verifier runs from outside both repositories; the report agrees
 with the test and drill results; a deliberately broken control is reported as failing.
 
-### R3: Govern AI code changes (25 January to 7 February)
+### R3: Govern AI code changes (week 3: 28 December to 3 January)
 
 **For:** an engineering lead whose teams are adopting AI coding agents. **Job:** let agents
 change code without letting them get around change control.
@@ -181,7 +213,7 @@ maintainer, verified with two distinct demonstration identities and recorded as 
 sandboxed tests cannot reach the network; vigilant-engine evidence verification detects edited
 and truncated chains; no vigilant-engine model call bypasses the governed path.
 
-### R4: Bring your own model and agent framework (8 to 28 February)
+### R4: Bring your own model and agent framework (week 4: 4 to 10 January)
 
 **For:** an enterprise architect who has a model provider and an agent framework already.
 **Job:** fit governance into the existing stack without rewriting agents.
@@ -218,7 +250,7 @@ model-call path bypasses the governed gateway; an agent cannot reach another age
 third workload plugs in without a core code change; the quickstart passes in CI on the shared
 core and the adoption metric is re-measured.
 
-### R5: Enterprise-ready trust, v0.2 (1 to 12 March)
+### R5: Enterprise-ready trust, v0.2 (week 4: 4 to 10 January)
 
 **For:** a CISO or CIO deciding whether this can run in their environment. **Job:** trust it
 with their keys, their identity provider and evidence that cannot be rewritten.
@@ -246,7 +278,9 @@ the anchor mismatch raises an alert; an expired approval is refused on a trusted
 **Standard advanced:** A7, A6 in full, A8 in full, A11 for the release.
 
 **Honest limits:** v0.2 is a reference architecture, not production certification or a
-regulatory-compliance claim.
+regulatory-compliance claim. Unless the cloud account and identity provider are provisioned in
+week 1, the key service, write-once storage and identity provider are local test backends, and R5
+reaches Verified, not Operationally demonstrated.
 
 **Exit check (verifier):** all eleven criteria have reproducible proof; no demonstration key is
 accepted in deployment mode; agent and human identities are distinguishable and authorised
@@ -282,8 +316,8 @@ enforcement and its failure behaviour have been demonstrated.
 - **Operationally demonstrated**: tested across the real deployment boundary, with real identity,
   keys or infrastructure controls.
 
-R1 to R4 results can reach Verified at most. Identities and keys remain demonstration identities
-until R5.
+Without the infrastructure decisions above, every result reaches Verified at most, and identities
+and keys stay demonstration identities.
 
 ## Independent governance verifier
 
@@ -321,7 +355,7 @@ infrastructure-level network restriction.
 
 ## Guardrails: what this roadmap does not do
 
-- No new example workloads before 12 March. The quickstart agent and the third workload are
+- No new example workloads before 10 January. The quickstart agent and the third workload are
   synthetic fixtures for testing the core, not examples.
 - No paid model runs. Every demo runs offline with a scripted model client.
 - No claims or complaint-desk accuracy campaigns.
@@ -336,7 +370,7 @@ infrastructure-level network restriction.
 Past live results stay published as dated history. The eval gate marks them stale because they
 scored earlier agent versions (the seeded critic eval records only its commit), so none of them is
 current evidence, and with no paid runs the current coverage and critic agents will have no live
-accuracy result before 12 March.
+accuracy result before 10 January.
 
 ## Execution discipline
 
@@ -351,7 +385,7 @@ accuracy result before 12 March.
    meets its 15-minute target (reported as self-timed if no second person has timed it), and both
    repositories pass the R5 exit check.
 
-## What done means on 12 March 2027
+## What done means on 10 January 2027
 
 1. Five releases shipped, each with a runnable guide, a recorded demo and a passed exit check.
 2. The eleven properties of the Bounded Autonomy Standard demonstrated across both products.

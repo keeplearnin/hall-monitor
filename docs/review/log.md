@@ -2234,3 +2234,7 @@ The project owner rebuilt `ROADMAP.md` customer-first, under the mission that an
 | 4. The guardrails section appeared twice | Medium | Fixed |
 | 5. "Remaining hardening fixes 1 to 5" did not say what remains | Low | Fixed: merged items listed; the full rendered prompt binding and `main` protection remain |
 | 6. LangGraph runs the whole claims workflow, not only its approval gate | Low | Fixed |
+
+## Review 78 (2026-12-14): the roadmap compressed to four weeks
+
+The project owner asked for the roadmap to be done in four weeks. `ROADMAP.md` now runs from 14 December 2026 to 10 January 2027 as weekly releases (R1 to R3 in weeks 1 to 3, R4 and R5 together in week 4) and adds "Four weeks: what it takes": the holiday weeks are assumed to be worked, or R4 and R5 move past 10 January; week 4 carries both the shared core and enterprise trust; the second-provider demo stays scripted (no paid runs); and four decisions are needed by 20 December (a cloud account for KMS and S3 Object Lock, an OIDC provider, holiday capacity, a second person). Without the infrastructure, R5 is built against local test backends and reaches Verified, not Operationally demonstrated. The README, business summary and complaint-desk page now say 10 January 2027. Plan only.
