@@ -2145,3 +2145,16 @@ The project owner decided stale published results should warn and never fail CI.
 | README, readiness checklist, claims page, runbook, HM-12/HM-17, ADRs 0013, 0042 and 0045 said the gate fails on a stale baseline | Updated |
 
 The governance reviewer read the branch and confirmed four findings, all fixed: ADR 0042's Consequences (High) and Decision bullet (Medium) still said a routing or prompt change with no new run fails CI, and named two stale results, not three; HM-17's purpose implied branch protection would block a merge on a changed agent, though stale only warns (Medium); and no test showed a stale result below its threshold still fails (Medium; `test_a_stale_result_below_its_threshold_still_fails`).
+
+## Review 72 (2026-12-14): dependency scan and SBOM (ADR 0046)
+
+The governance reviewer read the branch that adds the dependency scan and SBOM, and ran the workflow's steps with CI's pinned uv (0.13.7): the SBOM export, the scanner's locked install and the scan all worked, and the real scan found the four orjson advisories, all accepted. It confirmed six findings; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The 90-day limit checked only `expires - added`, so a future `added` date accepted a vulnerability for over a year | High | Fixed: an exception running more than 90 days past the day of the scan fails (`test_an_exception_added_in_the_future_is_refused`) |
+| 2. ADR 0046 and the orjson exception relied on Dependabot, which isn't configured (PR #115 is open) | High | Fixed: both say it isn't configured |
+| 3. pip-audit silently drops a requirement whose environment marker is false on the runner, so Windows-only and emscripten packages were never checked | Medium | Fixed: markers are removed before the audit, and the scan fails if the report doesn't cover every exported package (`test_every_exported_package_is_audited`, `test_environment_markers_are_dropped_so_every_platform_s_packages_are_audited`) |
+| 4. The scanner project took the runner's Python, not the product's | Medium | Fixed: `tools/supply-chain/.python-version` matches the root's (`test_the_scanner_runs_on_the_product_s_python`) |
+| 5. A report with no dependency list counted as clean | Low | Fixed: it fails the scan (`test_a_report_without_dependencies_fails`) |
+| 6. Both lockfiles were written by a local uv older than CI's (revision 3, not 5) | Low | Fixed: regenerated with uv 0.13.7 |

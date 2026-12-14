@@ -1183,7 +1183,10 @@ controls:
       product because pip-audit needs an HTTP client) with pip-audit against the PyPI
       vulnerability service, and fails on any known vulnerability that
       controls/vulnerability-exceptions.yaml doesn't accept by ID or alias and package, with a
-      reason, for 90 days at most; an expired exception fails even with no fix released. It
+      reason, for 90 days at most (from when it was added and from the day of the scan); an
+      expired exception fails even with no fix released. Environment markers are removed before
+      the audit, so packages for other platforms are checked too, and the scan fails if
+      pip-audit's report doesn't cover every exported package (review 72). It
       publishes a CycloneDX 1.5 SBOM of what the product installs, from the lockfile, as the
       run's artifact.
       The claims baseline check also requires how it was run (agentic path, critic on, 36
@@ -1214,6 +1217,9 @@ controls:
       - tests/test_supply_chain_scan.py::test_a_vulnerability_with_no_exception_fails
       - tests/test_supply_chain_scan.py::test_an_expired_exception_fails_even_while_the_vulnerability_is_unfixed
       - tests/test_supply_chain_scan.py::test_an_exception_may_last_ninety_days_at_most
+      - tests/test_supply_chain_scan.py::test_an_exception_added_in_the_future_is_refused
+      - tests/test_supply_chain_scan.py::test_every_exported_package_is_audited
+      - tests/test_supply_chain_scan.py::test_environment_markers_are_dropped_so_every_platform_s_packages_are_audited
       - tests/test_supply_chain_scan.py::test_a_report_pip_audit_could_not_complete_fails
       - tests/test_supply_chain_scan.py::test_the_scan_covers_the_product_and_the_scanner_lockfiles
       - tests/test_supply_chain_scan.py::test_the_workflow_runs_the_scan_and_publishes_the_sbom

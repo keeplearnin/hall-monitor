@@ -125,7 +125,7 @@ def test_pip_audit_output_is_read_into_findings():
             },
         ]
     }
-    findings = scan.read_findings("hall-monitor", report)
+    findings = scan.read_findings("hall-monitor", report, expected={"safe", "orjson"})
     assert findings == [_finding(scan, package="orjson", fix=())._replace(version="3.13.0")]
 
 
@@ -135,7 +135,7 @@ def test_a_report_pip_audit_could_not_complete_fails():
     scan = _scan()
     report = {"dependencies": [{"name": "x", "version": "1", "skip_reason": "not on PyPI"}]}
     with pytest.raises(scan.ScanError):
-        scan.read_findings("hall-monitor", report)
+        scan.read_findings("hall-monitor", report, expected={"x"})
 
 
 def test_the_committed_exceptions_are_well_formed():
@@ -187,3 +187,45 @@ def test_the_scanner_is_not_a_dependency_of_the_product():
     assert not any(s.startswith("pip-audit") for s in specs)
     scanner = tomllib.loads((ROOT / "tools" / "supply-chain" / "pyproject.toml").read_text())
     assert any(s.startswith("pip-audit==") for s in scanner["project"]["dependencies"])
+
+
+def test_an_exception_added_in_the_future_is_refused():
+    """Review 72 #1: the 90 days run from the day the scan runs too, so a future `added` date
+    can't stretch an exception."""
+    scan = _scan()
+    exceptions = _exception(scan, added="2027-12-01", expires="2028-02-28")
+    failures, _ = scan.evaluate([_finding(scan)], exceptions, TODAY)
+    assert any("90 days" in f for f in failures)
+
+
+def test_a_report_without_dependencies_fails():
+    scan = _scan()
+    with pytest.raises(scan.ScanError):
+        scan.read_findings("hall-monitor", {"deps": []}, expected={"orjson"})
+
+
+def test_every_exported_package_is_audited():
+    """Review 72 #3: pip-audit silently drops a requirement whose marker is false on the
+    runner, so the scan checks that the report covers every exported package."""
+    scan = _scan()
+    report = {"dependencies": [{"name": "orjson", "version": "3.13.0", "vulns": []}]}
+    with pytest.raises(scan.ScanError, match="pywin32"):
+        scan.read_findings("hall-monitor", report, expected={"orjson", "pywin32"})
+
+
+def test_environment_markers_are_dropped_so_every_platform_s_packages_are_audited():
+    scan = _scan()
+    export = (
+        "orjson==3.13.0 \\\n    --hash=sha256:aa\n"
+        "pywin32==312 ; sys_platform == 'win32' \\\n    --hash=sha256:bb\n"
+    )
+    text, names = scan.without_markers(export)
+    assert ";" not in text and "pywin32==312 \\" in text and "--hash=sha256:bb" in text
+    assert names == {"orjson", "pywin32"}
+
+
+def test_the_scanner_runs_on_the_product_s_python():
+    """Review 72 #4: without its own .python-version the scanner took the runner's Python."""
+    assert (ROOT / "tools" / "supply-chain" / ".python-version").read_text().strip() == (
+        (ROOT / ".python-version").read_text().strip()
+    )

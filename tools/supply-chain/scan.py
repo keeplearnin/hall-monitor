@@ -19,6 +19,7 @@ tests/test_supply_chain_scan.py.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -97,10 +98,30 @@ def parse_exceptions(data: dict | None) -> list[Accepted]:
     return parsed
 
 
-def read_findings(project: str, report: dict) -> list[Finding]:
-    """Every vulnerability in pip-audit's JSON report; a package it skipped is a ScanError."""
+_REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==\S+(\s*;[^\\\n]*)?", re.MULTILINE)
+
+
+def without_markers(export: str) -> tuple[str, set[str]]:
+    """The exported requirements with their environment markers removed, and every package
+    name in them. pip-audit drops a requirement whose marker is false on the machine it runs
+    on (a Windows-only package on a Linux runner) without saying so; removing the markers
+    audits every package in the lockfile, whichever platform installs it."""
+    names = {_norm(m.group(1)) for m in _REQUIREMENT.finditer(export)}
+    text = _REQUIREMENT.sub(lambda m: m.group(0).split(";")[0], export)
+    return text, names
+
+
+def read_findings(project: str, report: dict, expected: set[str]) -> list[Finding]:
+    """Every vulnerability in pip-audit's JSON report. A ScanError if the report has no
+    dependency list, skipped a package, or doesn't cover every expected package."""
+    if not isinstance(report.get("dependencies"), list):
+        raise ScanError(f"{project}: pip-audit's report has no dependency list")
+    audited = {_norm(dep["name"]) for dep in report["dependencies"]}
+    missing = {_norm(n) for n in expected} - audited
+    if missing:
+        raise ScanError(f"{project}: not audited: {', '.join(sorted(missing))}")
     findings = []
-    for dep in report.get("dependencies", []):
+    for dep in report["dependencies"]:
         if dep.get("skip_reason"):
             raise ScanError(f"{project}: {dep['name']} wasn't checked: {dep['skip_reason']}")
         for vuln in dep.get("vulns", []):
@@ -123,6 +144,11 @@ def evaluate(
     """(failures, warnings). Any failure fails the scan."""
     failures, warnings = [], []
     for exc in exceptions:
+        if (exc.expires - today).days > MAX_DAYS:
+            failures.append(
+                f"exception {exc.vuln_id} ({exc.package}) runs past {MAX_DAYS} days from today "
+                f"(added {exc.added}, expires {exc.expires})"
+            )
         if today > exc.expires:
             failures.append(
                 f"exception {exc.vuln_id} ({exc.package}) expired on {exc.expires}: "
@@ -142,7 +168,8 @@ def evaluate(
     return failures, warnings
 
 
-def _audit(project: Path, workdir: Path) -> dict:
+def _audit(project: Path, workdir: Path) -> tuple[dict, set[str]]:
+    exported = workdir / f"{project.name}-export.txt"
     requirements = workdir / f"{project.name}-requirements.txt"
     report = workdir / f"{project.name}-audit.json"
     subprocess.run(
@@ -158,10 +185,14 @@ def _audit(project: Path, workdir: Path) -> dict:
             "--project",
             str(project),
             "--output-file",
-            str(requirements),
+            str(exported),
         ],
         check=True,
     )
+    text, names = without_markers(exported.read_text())
+    if not names:
+        raise ScanError(f"the export of {project} lists no packages")
+    requirements.write_text(text)
     # pip-audit exits 1 when it finds a vulnerability; the JSON report decides, and a missing
     # report means the scan didn't run.
     subprocess.run(
@@ -184,7 +215,7 @@ def _audit(project: Path, workdir: Path) -> dict:
     )
     if not report.exists():
         raise ScanError(f"pip-audit wrote no report for {project}")
-    return json.loads(report.read_text())
+    return json.loads(report.read_text()), names
 
 
 def main() -> int:
@@ -193,7 +224,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         for project in PROJECTS:
             name = "hall-monitor" if project == ROOT else project.name
-            findings += read_findings(name, _audit(project, Path(tmp)))
+            report, names = _audit(project, Path(tmp))
+            findings += read_findings(name, report, expected=names)
     failures, warnings = evaluate(findings, exceptions, date.today())
     accepted = [f for f in findings if any(e.matches(f) for e in exceptions)]
     for f in accepted:
