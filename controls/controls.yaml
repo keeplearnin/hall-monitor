@@ -1256,8 +1256,8 @@ controls:
       still passes: the metrics aren't recomputed from the transcripts, which aren't in git.
       Live-eval still
       gives the API key to a step in the same job as third-party actions, now pinned by commit;
-      the pins are updated by hand (no Dependabot or similar), so a fixed action version arrives
-      only when someone bumps it. The hatchling build backend is an exact version but, unlike the
+      the pins are bumped by Dependabot pull requests (.github/dependabot.yml, not yet seen running) or by hand, so a fixed action version arrives
+      only when someone merges a bump. The hatchling build backend is an exact version but, unlike the
       locked dependencies, isn't hash-checked, and its own dependencies (packaging, pathspec,
       pluggy, trove-classifiers) aren't pinned: building the project runs their code; the runner image (ubuntu-latest) isn't pinned;
       and no SBOM or provenance attestation is published.

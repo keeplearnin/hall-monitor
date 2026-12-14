@@ -58,8 +58,8 @@ the live eval holds the API key.
 - **Refusing a reused key with different fields**, as the IETF idempotency draft suggests. A
   browser's back button and an edited form send exactly that, and what the person means is a
   new submission, which is what they get.
-- **Dependabot for the action pins.** It opens pull requests on a schedule. That's left for the
-  owner to turn on; until then the pins are updated by hand.
+- **Dependabot for the action pins.** It opens pull requests on a schedule. `.github/dependabot.yml` asks for weekly updates;
+  it has not yet been seen running, and security alerts are a repository setting for the owner.
 
 ## Consequences
 
