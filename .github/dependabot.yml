@@ -1,0 +1,21 @@
+# Dependabot version updates (readiness item 12, ADR 0037). Each update is an ordinary pull
+# request, so CI and the eval gate run on it before anyone can merge it. Security alerts and
+# security updates are a repository setting this file doesn't turn on.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+
+  # Actions are pinned to full commit SHAs; Dependabot keeps the SHA and its version comment.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
