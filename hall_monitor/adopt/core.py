@@ -7,6 +7,7 @@ names its scope ``claim_id`` and calls one provider's client; nothing here expos
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from collections.abc import Callable, Iterable
@@ -63,6 +64,11 @@ class AuditLogMissingError(RegistryError):
     itself: a deleted log would otherwise take its history, and the stops it records, with it
     unnoticed. ``record`` creates it for a new governance directory; ``start-audit-log`` starts
     a new one on purpose."""
+
+
+class ModelCredentialsMissingError(Exception):
+    """A live run with no model credentials in the environment: refused before the model call,
+    with what to do, rather than as an opaque error from the model client."""
 
 
 class StopNotLoggedError(RuntimeError):
@@ -166,6 +172,11 @@ class Governance:
 
     def _client(self):
         if self._provider is None:
+            if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+                raise ModelCredentialsMissingError(
+                    "no model credentials: set ANTHROPIC_API_KEY for a live run, or pass "
+                    "provider=ScriptedProvider(...) to Governance.open to run offline"
+                )
             from hall_monitor.agents.base import default_client
 
             self._provider = default_client()
@@ -214,11 +225,12 @@ class Governance:
         try:
             registry = Registry.from_dir(self.config.registry_dir)
             self._preflight(registry, agent)
+            client = self._client()  # ModelCredentialsMissingError: refused before the call
             governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
                 registry=registry,
-                client=self._client(),
+                client=client,
                 system=agent.instructions,
                 content=input,
                 output_format=agent.output,

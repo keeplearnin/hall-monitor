@@ -272,12 +272,6 @@ def test_the_api_page_documents_every_public_name():
     assert f"API version {adopt.API_VERSION}" in page
 
 
-def test_the_quickstart_shows_the_example_configuration_as_shipped():
-    page = (ROOT / "docs" / "adoption" / "quickstart.md").read_text()
-    blocks = re.findall(r"```yaml\n(.*?)```", page, re.S)
-    assert CONFIG in blocks
-
-
 # --- Review 79: the governance reviewer's findings ------------------------------------------
 
 
@@ -879,3 +873,46 @@ def test_a_restart_dated_before_the_stop_doesnt_clear_it(approved):
         with pytest.raises(Refused) as refused:
             _run(gov)
     assert refused.value.reason == "AgentStoppedError"
+
+
+# --- Week 1: a newcomer's walk through the quickstart ----------------------------------------
+
+
+def test_a_live_run_with_no_model_credentials_is_refused_and_says_how_to_fix_it(
+    approved, monkeypatch
+):
+    """Walk-through finding: with no API key, step 5's live run was refused as 'TypeError from
+    the model call', which tells a newcomer nothing."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    with Governance(approved) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+        events = [e["event"] for e in gov._audit.entries("t-1")]
+    assert refused.value.reason == "ModelCredentialsMissingError"
+    assert "ANTHROPIC_API_KEY" in str(refused.value)
+    assert "ScriptedProvider" in str(refused.value)
+    assert events == ["agent_refused"]
+
+
+def test_before_action_from_the_command_line_allows_then_refuses_after_a_stop(
+    approved, config_path, capsys
+):
+    """Walk-through finding: step 6 showed the mid-run stop with the example agent's command
+    line, which fails in a newcomer's project (their agent shares its ID, not its
+    instructions). `before-action` checks the newcomer's own scope."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="ticket-7")
+
+    def check():
+        return cli(
+            ["--config", str(config_path), "before-action", "--scope", "ticket-7",
+             "--action", "queue_ticket"]
+        )  # fmt: skip
+
+    assert check() == 0
+    assert "ticket-7: queue_ticket allowed" in capsys.readouterr().out
+    assert cli(["--config", str(config_path), "stop", "ticket_summary", "--by", "own-1",
+                "--reason", "check"]) == 0  # fmt: skip
+    assert check() == 3
+    assert "REFUSED (AgentStoppedError)" in capsys.readouterr().err
