@@ -180,6 +180,7 @@ def _audit(project: Path, workdir: Path) -> tuple[dict, set[str]]:
             "--quiet",
             "--locked",
             "--all-groups",
+            "--all-extras",
             "--no-emit-project",
             "--format",
             "requirements-txt",

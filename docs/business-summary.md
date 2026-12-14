@@ -186,13 +186,17 @@ always did.
 
 ## What's next
 
-| Next | What it adds |
+The plan to 12 March 2027 is in [`ROADMAP.md`](../ROADMAP.md): eleven governance properties shown
+to hold across hall-monitor and its sister project for AI-written software, one shared governance
+core, and an independent test suite that tries to break each control. Claims and complaints stay
+as worked examples to test against.
+
+| Deferred until after 12 March | Why |
 |---|---|
-| Live results | A scored run of everything built since milestone 4, the claims and complaint supervisors, the attack tests, and a fairness test that checks whether changing only the customer's name changes the outcome |
-| Spending, part two | Caps per AI step, a signed sign-off before any live run over a set amount, and a page showing spend against the caps |
-| Fixing the last attack finding | Escalating complaints whose seriousness shows only in the free text |
-| A team of AIs on one complaint | A lead AI handing parts of a case to helpers, each with no more access than it was given and a budget set by code, every AI call charged to it (these rules are built; the team isn't) |
-| External review | Review by people outside the project. The package is ready ([review](review/README.md)); none has happened yet |
+| Live results: a scored run of the current AI steps, the attack tests and the fairness test | Each is a paid model run; none is planned in this period |
+| A team of AIs on one complaint | A new workload feature; the rules it would run under are built |
+| Escalating complaints whose seriousness shows only in the free text | Needs a live model to measure |
+| External review | Still invited; the package is ready ([review](review/README.md)) |
 
 ## The ask
 

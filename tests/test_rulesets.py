@@ -30,7 +30,7 @@ def _rules() -> dict:
 
 def pull_request_checks(workflows: Path) -> set[str]:
     """The check name of every job that runs on every pull request. Raises AssertionError on a
-    workflow shape that would make that set wrong (review 73 #1): a matrix (GitHub then reports
+    workflow shape that would make that set wrong (review 76 #1): a matrix (GitHub then reports
     "name (value)"), a pull_request filter (types, paths, branches: the check doesn't run on
     every pull request), a job with no name, or a job-level condition."""
     names = set()
@@ -86,7 +86,7 @@ def test_no_review_required_is_recorded_as_a_governance_exception():
     """One maintainer can't get an independent review, so the ruleset requires none (decision
     D5, ADR 0047). That is a governance exception, not independent review: the register says so
     exactly while it holds, and a ruleset that requires review requires code-owner review and
-    approval of the last push with it (review 73 #7)."""
+    approval of the last push with it (review 76 #7)."""
     pr = _rules()["pull_request"]
     register = (ROOT / "controls" / "controls.yaml").read_text()
     excepted = "Governance exception (single maintainer)" in register

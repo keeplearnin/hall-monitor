@@ -191,7 +191,7 @@ def test_the_scanner_is_not_a_dependency_of_the_product():
 
 
 def test_an_exception_added_in_the_future_is_refused():
-    """Review 72 #1: the 90 days run from the day the scan runs too, so a future `added` date
+    """Review 75 #1: the 90 days run from the day the scan runs too, so a future `added` date
     can't stretch an exception."""
     scan = _scan()
     exceptions = _exception(scan, added="2027-12-01", expires="2028-02-28")
@@ -206,7 +206,7 @@ def test_a_report_without_dependencies_fails():
 
 
 def test_every_exported_package_is_audited():
-    """Review 72 #3: pip-audit silently drops a requirement whose marker is false on the
+    """Review 75 #3: pip-audit silently drops a requirement whose marker is false on the
     runner, so the scan checks that the report covers every exported package."""
     scan = _scan()
     report = {"dependencies": [{"name": "orjson", "version": "3.13.0", "vulns": []}]}
@@ -226,7 +226,7 @@ def test_environment_markers_are_dropped_so_every_platform_s_packages_are_audite
 
 
 def test_the_scanner_runs_on_the_product_s_python():
-    """Review 72 #4: without its own .python-version the scanner took the runner's Python."""
+    """Review 75 #4: without its own .python-version the scanner took the runner's Python."""
     assert (ROOT / "tools" / "supply-chain" / ".python-version").read_text().strip() == (
         (ROOT / ".python-version").read_text().strip()
     )

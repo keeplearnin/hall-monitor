@@ -8,8 +8,8 @@
 ADR 0037 made CI install exactly the lockfile, with hashes, from pinned actions. That proves what
 was installed, not that it is safe: nothing checked the locked packages against published
 advisories, and there was no machine-readable inventory (SBOM) a risk or procurement team could
-take. Dependabot isn't configured yet (PR #115 proposes it), and it would propose upgrades, not fail
-anything. A vulnerability can also be published against a dependency that hasn't changed, so a check only on pull requests misses it.
+take. Dependabot (PR #115, `.github/dependabot.yml`) proposes upgrades but fails nothing. A
+vulnerability can also be published against a dependency that hasn't changed, so a check only on pull requests misses it.
 
 The first scan found five known vulnerabilities: one in dnspython 2.9.1 (fixed in 2.9.2) and four
 in orjson 3.13.0, the latest release, with no fixed version yet.
