@@ -23,13 +23,18 @@ switching automation on.
     payout, the critic's changes to them, and the routing reasons, which spell them out
     ("recommended deny", "payout 7,500.00 above ..."). So their decision is a check on the AI's,
     not an echo of it.
+    - It keeps what code's own checks found (`code_findings`, `code_flags`): a duplicate of an
+    earlier claim's documents, a claimant who isn't the insured, a limit the claim is over,
+    code's fraud signals. Blind hides the AI's answer, not the facts code checked (review 67;
+    before, a blind pack hid them too).
   - The mode that counts is the one the log recorded at triage, not the editable checkpoint, and
     it's read from the registry the run is given.
   - Every decision needs a written reason, because the adjuster can't see whether they are
     overriding the AI.
   - The log records where the rule would have sent the claim.
     - The panel lists the claim as waiting, in shadow mode, and hides the AI's answer, the
-    routing reasons and the rule's route until it is decided.
+    routing reasons and the rule's route until it is decided; it shows code's findings in their
+    place.
   - The review CLI's `--accept` is refused.
 - **Assist.** Every claim goes to an adjuster, with the AI's answer.
 - **Auto.** The routing rule decides, as before.

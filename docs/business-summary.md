@@ -152,8 +152,10 @@ against the caps come next.
 All claims, policies and people are fictional, and one person wrote both the claims and the answer
 keys. Treat these as early signals, not proven rates.
 
-On the current AI steps (2 December 2026: 36 claims, each run 3 times, the AI choosing its own
-steps within code's limits):
+On the AI steps as they were on 2 December 2026 (36 claims, each run 3 times, the AI choosing its
+own steps within code's limits; two AI steps and the routing have changed since and haven't been
+scored live, and a run of the first changed version fell short of the accuracy bar on how it
+explains coverage, though every payout was right):
 
 - **No claim that needed a person went through automatically.** 107 of 108 runs routed as the
   answer keys say (scored again on the stricter routing rule, which checks the policy's limits

@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from hall_monitor import strict_yaml
-from hall_monitor.claims.amounts import usd_figures
+from hall_monitor.claims.amounts import stated_figures
 from hall_monitor.claims.models import ClaimSubmission, NextStep, RiskLevel, Route, TriageResult
 from hall_monitor.claims.routing import claimed_total_traced
 from hall_monitor.governance import signing
@@ -172,7 +172,15 @@ def build_evidence_pack(
     pack = _full_pack(result, claim)
     if not blind:
         return pack
-    return {k: v for k, v in pack.items() if k not in AI_JUDGEMENT} | {"blind": True}
+    blind_pack = {k: v for k, v in pack.items() if k not in AI_JUDGEMENT} | {"blind": True}
+    # What code's own checks found stays: blind hides the AI's answer, not a duplicate, a
+    # claimant who isn't the insured or code's fraud signals (review 67). Only when there is
+    # something, so a pack with none hashes as it did before.
+    if result.routing.code_findings:
+        blind_pack["code_findings"] = result.routing.code_findings
+    if result.routing.code_flags:
+        blind_pack["code_flags"] = [f.value for f in result.routing.code_flags]
+    return blind_pack
 
 
 def _full_pack(result: TriageResult, claim: ClaimSubmission) -> dict:
@@ -231,9 +239,10 @@ def changes_ai(decision: AdjusterDecision, result: TriageResult) -> bool:
 
 
 def _documents_bound(claim_text: str, extraction, in_usd: bool) -> float:
-    """The largest dollar figure in what the claimant sent, with the intake's total when the
-    claim is in USD: the bound on what may be refused when the total can't be traced."""
-    figures = usd_figures(claim_text, bare=True)
+    """The largest dollar figure in what the claimant sent, however it is written ("$80k",
+    "eighty thousand dollars"), with the intake's total when the claim is in USD: the bound on
+    what may be refused when the total can't be traced."""
+    figures = stated_figures(claim_text)
     if extraction is not None and in_usd:
         figures.append(extraction.total_claimed)
     return max(figures, default=0.0)
@@ -339,11 +348,27 @@ def validate_decision(
         agent_flagged = result.risk and (
             result.risk.flags or result.risk.level is not RiskLevel.LOW
         )
-        # Code's own fraud signals count like the agent's (ADR 0045, review 65).
+        # Code's own fraud signals count like the agent's (ADR 0045, review 65), a duplicate of
+        # an earlier claim's documents among them (review 67).
         if agent_flagged or result.routing.code_flags:
             if not senior:
                 raise DecisionRejected(
                     "paying a claim with a fraud flag or above-low risk needs a senior adjuster"
+                )
+        # The schedule of benefits caps what the policy pays (benefits.py). Paying above it is
+        # outside the contract: a senior adjuster may, with a written reason, in case code's
+        # ceiling is wrong, but matching the AI's payout is no reason (review 67).
+        ceiling = result.routing.payable_ceiling_usd
+        if ceiling is not None and decision.payout_usd > ceiling + 0.005:
+            above = (
+                f"paying {decision.payout_usd:,.2f}, above the {ceiling:,.2f} the schedule of "
+                "benefits allows,"
+            )
+            if not senior:
+                raise DecisionRejected(f"{above} needs a senior adjuster")
+            if len(decision.reason.strip()) < MIN_REASON_LENGTH:
+                raise DecisionRejected(
+                    f"{above} needs a reason of at least {MIN_REASON_LENGTH} characters"
                 )
     elif decision.payout_usd != 0:
         raise DecisionRejected(f"{decision.next_step.value} can't carry a payout")

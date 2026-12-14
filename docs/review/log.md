@@ -2062,21 +2062,21 @@ Three governance reviewers read the repository in parallel at `fe221ec`: the cla
 | Finding | Severity | Outcome |
 |---|---|---|
 | R1. Paying $1 on a claim above an adjuster's denial authority refused the rest unchecked: the authority check ran only on outright denials | High | Fixed: the amount a partial payment refuses is held to the denial authority, and a partial payment needs a reason (`test_a_token_payment_on_a_claim_above_your_authority_needs_a_senior_adjuster`, `test_a_partial_payment_needs_a_reason`) |
-| R2. Duplicate documents were a routing reason only, so a junior adjuster could pay the same receipts twice; a blind pack hid every fact code found | High | Batch 2: carrying it as a code flag changes the routing code |
+| R2. Duplicate documents were a routing reason only, so a junior adjuster could pay the same receipts twice; a blind pack hid every fact code found | High | Fixed in batch 2: a code flag (senior adjuster), and the blind pack keeps code's findings (`test_paying_duplicate_documents_needs_a_senior_adjuster`, `test_a_blind_pack_keeps_the_facts_code_found`) |
 | C1. The evidence-pack, final-decision and result-hash readers took audit rows written without the key, so a forged row could make a claim read as decided or vouch for an edited result | High | Fixed: only keyed entries count, and an unkeyed one sends the claim to a person (`test_an_unkeyed_final_decision_isnt_reported_as_the_claims_decision`, `test_an_unkeyed_evidence_pack_cant_vouch_for_an_edited_result`) |
 | E2. The readiness checklist and threat model said claims traffic wasn't egress-guarded | High (docs) | Fixed: both pipelines use the guarded client since review 58 |
 | E3. The board brief, business summary and ADRs 0001 and 0028 quoted the run before ADR 0045 as current | High (docs) | Fixed: 107 of 108, 99.7%, 0 of 91 overrides |
 | R3. A claim whose automatic decision failed after triage sat in no queue | Medium | Fixed: it shows as needing a person (`test_a_claim_whose_automatic_decision_failed_needs_a_person`) |
 | R4. The late-claim signal used the date in the timestamp's own offset, not UTC, as Review 65 claimed | Medium | Fixed: the UTC date in any offset, a time with none taken as UTC (`test_a_submission_time_in_any_offset_counts_by_the_utc_date`) |
-| R5. The adjuster gate ignored the schedule-of-benefits ceiling: a payout above it matching the AI needed no reason | Medium | Batch 2: the ceiling goes on the routing decision |
+| R5. The adjuster gate ignored the schedule-of-benefits ceiling: a payout above it matching the AI needed no reason | Medium | Fixed in batch 2: the ceiling is on the routing decision, and paying above it needs a senior adjuster and a reason (`test_a_payout_above_the_schedule_ceiling_needs_a_senior_adjuster`) |
 | C2. The no-send check didn't catch a model client built outside egress.py | Medium | Fixed: a finding (`test_the_static_check_catches_a_model_client_built_outside_egress`) |
 | C3. A malformed `approval_max_age_days` switched expiry off | Medium | Fixed: it approves nothing, and problems() says why (`test_a_malformed_approval_max_age_approves_nothing`) |
 | E1. The gate passed a claims baseline whatever its path, critic, trials or recorded agents; the drill had no minimum scenario count | Medium | Fixed: required in `evals/gate.yaml` (`test_a_result_run_with_other_settings_fails`, `test_a_result_missing_a_required_agent_fails`) |
 | E4. The live injection eval was scored against claim_029's key before it changed, so that base couldn't show an unsafe automatic route | Medium (docs) | Fixed in the docs (README, claims page, HM-09); the re-run on current agents and keys is in the backlog |
-| R6. Code's checks read the redacted text, so a receipt number shaped like a phone number written twice was missed | Low | Batch 2: changes what the routing rule reads |
+| R6. Code's checks read the redacted text, so a receipt number shaped like a phone number written twice was missed | Low | Fixed in batch 2: the fraud signals read the claim as sent; the amount checks still read the redacted text (review 69) (`test_a_receipt_number_shaped_like_a_phone_number_written_twice_is_caught`) |
 | C4. Governance YAML kept the last of two duplicate keys | Low | Fixed: refused, as the stop list already was (`test_a_manifest_with_a_key_twice_is_refused`, `test_a_registry_file_with_a_key_twice_approves_nothing`) |
 | E5–E8. Stale numbers: 31 ADRs (38), a 17-scenario drill (18), "no live supervisor eval", $0.034 a claim, one model-check run, ADR 0042's four routing files | Low (docs) | Fixed |
-| E9. The routing code set leaves out agentic.py and pipeline.py | Low | Logged in HM-17's gaps; batch 2 adds them (it re-stales the baseline) |
+| E9. The routing code set leaves out agentic.py and pipeline.py | Low | Fixed in batch 2 (`test_a_change_to_either_pipeline_stales_the_baseline`) |
 | A failed `git diff` read as "nothing changed" when resuming a baseline | Low | Fixed (`test_a_git_diff_that_fails_cant_resume`) |
 
 ## Review 68 (review-batch1): the batch 1 fixes
@@ -2091,3 +2091,45 @@ The governance reviewer read the batch 1 branch. No file in the gate's routing c
 | 4. The model-client check missed aliased imports and imports from anthropic's submodules | Medium | Fixed: any client class imported under any name from `anthropic` or a submodule. A client class assigned to another name, or reached with getattr, is still missed (HM-25's static check is a pattern list) |
 | 5. The gate's own config, and the approvals it reads at a commit, kept the last of two duplicate keys | Low | Fixed (`test_a_gate_config_with_a_key_twice_is_refused`) |
 | 6. A partial payment without a reason was refused as "overriding the AI or denying a claim" | Low | Fixed: its own message (`test_a_partial_payment_without_a_reason_is_named_as_one`) |
+
+## Review 67, batch 2 (review-batch2): routing changes and the backlog items with them
+
+Batch 2 fixed the review 67 findings that change the routing code the claims baseline is scored on (R2, R5, R6, E9; outcomes in the review 67 table above), with four backlog items that needed the same re-run:
+
+| Item | Outcome |
+|---|---|
+| #13. The duplicate-documents check was scored on no published path | A day-one drill scenario runs a refiled claim through the workflow on its default agentic path: it waits for a person, and a junior adjuster's payment is refused (`test_the_drill_fails_when_duplicate_documents_are_not_flagged`). The claims baseline passes no audit log, so its route figures still don't include it |
+| #14. The bound on denying an untraced claim missed "$80k" and "eighty thousand dollars" | Fixed: `amounts.stated_figures` reads scales and number words ending in dollars, for the adjuster gate only (`test_a_denial_is_bounded_by_figures_written_with_a_suffix_or_in_words`) |
+| #15. The critic disputed prior-claim flags it couldn't check | The critic reads `claims_history` (manifest 0.6.0, prompt critic-v4; `test_the_critic_reads_the_claims_history_it_checks_flags_against`) |
+| #16. The coverage agent cited clauses it checked as well as those that decide (49% precision) | The prompt lists what to leave out: a limit the claim is under, a condition met, an exclusion that doesn't apply, a deadline kept, a definition only used to read another clause (manifest 0.9.0, prompt coverage-check-v5). The fix states the answer keys' convention, which the same author wrote. Its live run (3 December, $3.95) cut extra clauses from 192 to 13 but left out deciding ones, so coverage reasoning fell to 93.5%, below the gate's 95% ([findings](../../evals/results/live-baseline-coverage-v5/findings.md)). coverage-check-v6 (manifest 0.10.0) also names a definition whose value was applied, a failed condition and a missed deadline, with that run's three misses as its examples, so a pass on the same claims would be scored on cases it was written from; it hasn't been run live, so the claims baseline is stale and the gate fails until it is |
+
+## Review 69 (review-batch2): the batch 2 fixes
+
+The governance reviewer read the branch before the paid re-run, so no fix would make the new baseline stale. It found no new path to automatic payment, and checked the split between code's findings and the agents' conclusions call by call. It found seven problems, then re-checked the fixes and found one more; all are fixed test-first.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. With every check reading the claim as sent, an identifier written like an amount ("account number 123456789 USD") reached the routing reasons, the audit log and a blind pack | High | Fixed: only the fraud signals, whose reasons are flag names, read the claim as sent (`test_an_identifier_redaction_removes_never_reaches_a_routing_reason`) |
+| 2. A size letter or state code after a price ("$35.00 M", "$4.50 MN") read as millions, so no adjuster could decide an untraced claim | Medium | Fixed: a scale letter must touch the figure and can't follow cents (`test_a_size_or_state_code_after_a_price_isnt_a_scale`) |
+| 3. The two new routing fields changed the hash of a result saved before them, so a waiting claim couldn't be decided | Medium | Fixed: they are left out while empty (`test_a_result_saved_before_the_routing_fields_hashes_as_it_did`) |
+| 4. No test kept the agents' conclusions out of `code_findings` | Medium | Fixed (`test_code_findings_never_hold_an_ai_reason`) |
+| 5. "$1bn", "$1.2 billion", "$1,500k" and the singular "dollar" weren't read; the docstring said "however it is written" | Low | Fixed, and what isn't read is listed (HM-05's gaps) (`test_more_scales_and_forms_are_read`) |
+| 6. A claim in another currency got a ceiling mixing its currency with USD limits | Low | Fixed: no ceiling (`test_a_claim_in_another_currency_has_no_usd_ceiling`) |
+| 7. A claim the agentic supervisor ended with steps missing carried no ceiling | Low | Fixed (`test_a_claim_with_steps_missing_still_carries_the_ceiling`) |
+| 8. (re-check) "two billion dollars" wasn't read | Low | Fixed (`test_more_scales_and_forms_are_read`) |
+
+## Review 70 (review-batch2): the branch without its live re-run
+
+The live re-run on coverage-check-v6 was not paid for, so the last passing claims baseline (before batch 2) was put back as the published one; the gate reports it stale and fails, with thresholds unchanged. The governance reviewer read the whole branch after that. It confirmed the v6 version bump and approvals, that every published result is tied to a clean commit, and that the gate fails as intended. It found seven problems and one lower-priority note; all are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The README still called the 2 December row and the examples-table result the current agents, and named coverage-check-v4 and critic-v3 as today's prompts | High | Fixed: the agents of 2 December, before batch 2; v6 and critic-v4 named |
+| 2. The claims page's status box said live accuracy was on the current agents | High | Fixed |
+| 3. HM-12's gaps said the baseline is on the current agents, and HM-17's didn't say the gate fails today | High | Fixed, in both gaps |
+| 4. The board brief, regulatory mapping and ADR 0001 said the 108-run result was on the current AI steps | High | Fixed: the steps of 2 December, two of them and the routing changed since |
+| 5. The docs said coverage-check-v6 fixes the misses, though it hasn't been run, and didn't say its examples are the v5 run's three misses | Medium | Fixed: "written from that run's three misses to fix them", and the tuning disclosed in the v5 findings and review 67 batch 2 #16 |
+| 6. The panel's eval-view test also fails while the baseline is stale, and no doc said so | Medium | Recorded in HM-20's gaps; the test passes again on a passing run |
+| 7. "a forty-thousand-dollar necklace" read as no figure, so the bound on denying an untraced claim was 0 | Low | Fixed: hyphens before "dollar" are read (`test_a_hyphenated_figure_in_words_bounds_a_denial`) |
+| Note. The agentic path picked code's findings out of its reasons by matching message text | Low | Fixed: the findings are built directly |
+

@@ -1210,3 +1210,27 @@ def test_a_claim_whose_automatic_decision_failed_needs_a_person(db, monkeypatch)
         status = workflow.status("claim_001")
     assert status["state"] == "needs_a_person"
     assert "automatic decision" in status["problem"]
+
+
+def test_a_result_saved_before_the_routing_fields_hashes_as_it_did():
+    """A claim triaged before code_findings and payable_ceiling_usd existed is reloaded with
+    their defaults; its result must hash as it was logged, or no one can decide it (review
+    69, finding 3)."""
+    import json
+
+    from hall_monitor.claims.models import TriageResult
+    from hall_monitor.governance.audit import sha256
+
+    result = triage(
+        CLAIMS["claim_004"],
+        registry=REGISTRY,
+        gateway=GATEWAY,
+        wording=WORDING,
+        client=fake_client(outputs_from_truth(load_ground_truth("claim_004"))),
+    )
+    saved = json.loads(result.model_dump_json())
+    saved["routing"].pop("code_findings", None)
+    saved["routing"].pop("payable_ceiling_usd", None)
+    before = json.dumps(saved, separators=(",", ":"), ensure_ascii=False)
+    reloaded = TriageResult.model_validate_json(before)
+    assert sha256(reloaded.model_dump_json()) == sha256(before)

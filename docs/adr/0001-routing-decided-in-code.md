@@ -93,8 +93,8 @@ documents would pass it.
 No claim that needed a person went through automatically in 204 scored runs, under the rule
 as it was then (since review 57 a partial payment needs a person too, and 28 of those runs
 would now go to one)
-([hardened findings](../../evals/results/hardened-critic/findings.md)). Under today's rule, on the
-current agents (2 December 2026), none of 108 runs went through automatically when it needed a person
+([hardened findings](../../evals/results/hardened-critic/findings.md)). On the ADR 0045 rule and the
+agents of 2 December 2026 (before review 67 batch 2, not yet re-scored), none of 108 runs went through automatically when it needed a person
 (107 routed as the answer keys say; 1 went to a person after the critic changed a risk flag; scored
 on the rule with the schedule of benefits and code's fraud signals, ADR 0045)
 ([live baseline](../../evals/results/live-baseline/findings.md)); the eval gate fails CI if
