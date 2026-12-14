@@ -129,8 +129,7 @@ def _run(args: argparse.Namespace, config) -> int:
         if not config.audit_path.exists():
             print(f"no audit log at {config.audit_path}", file=sys.stderr)
             return 1
-        with Governance(config) as gov:
-            check = gov.verify_audit()
+        check = Governance(config).verify_audit()
         print(f"{'ok' if check.ok else 'TAMPERED'}: {check.entries} entries")
         for problem in check.problems:
             print(f"  {problem}")

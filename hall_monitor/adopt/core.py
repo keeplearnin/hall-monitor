@@ -8,6 +8,7 @@ now, it is a thin adapter over hall_monitor.agents.base.run_agent, which still n
 from __future__ import annotations
 
 import re
+import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,13 +17,37 @@ from types import SimpleNamespace
 from pydantic import BaseModel
 
 from hall_monitor.agents.base import AgentRefusedError, run_agent
+from hall_monitor.governance.approval_signing import verified_approvals
 from hall_monitor.governance.audit import AuditLog, EventRecorder
-from hall_monitor.kill_switch import STOPS_FILENAME, add_stop
-from hall_monitor.registry import DataClass, Registry, RegistryError
+from hall_monitor.kill_switch import STOPS_FILENAME, add_stop, load_stops
+from hall_monitor.registry import (
+    NON_MANIFEST_FILES,
+    RESERVED_AGENT_ID,
+    DataClass,
+    Registry,
+    RegistryError,
+    UnapprovedManifestError,
+)
 
 from .config import AdoptConfig, load_config
 
 SCOPE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+# The audit-log scope stops are recorded under: not a valid run scope, so no run shares it.
+STOPS_SCOPE = "_stops"
+# Agent IDs that would name a governance file in the registry, or the gateway's own actor.
+RESERVED_IDS = frozenset({Path(n).stem for n in NON_MANIFEST_FILES} | {RESERVED_AGENT_ID})
+STOPS_HEADER = (
+    "# Agent stops for the agents in hall-monitor.yaml. Stop one with\n"
+    '#   python -m hall_monitor.adopt stop AGENT --by OWNER --reason "..."\n'
+    "# It takes effect on the agent's next run and needs no approval. Never remove or edit an\n"
+    "# entry: a stop is cleared only by its owner's signature,\n"
+    "#   python -m hall_monitor.adopt resume STOP_ID --as OWNER\n"
+    "# and a stop made with `stop` that disappears from this file refuses the agent.\n"
+)
+
+
+class StopRemovedError(RegistryError):
+    """A stop the audit log holds was deleted from the stop list instead of cleared."""
 
 
 @dataclass(frozen=True)
@@ -37,8 +62,10 @@ class Agent[T: BaseModel]:
     prompt_version: str
 
     def __post_init__(self) -> None:
-        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.id) or self.id == "pipeline":
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", self.id):
             raise ValueError(f"agent id {self.id!r}: lowercase letters, digits and _ only")
+        if self.id in RESERVED_IDS:
+            raise ValueError(f"agent id {self.id!r} is reserved: it names a governance file")
         if not (isinstance(self.output, type) and issubclass(self.output, BaseModel)):
             raise TypeError("output must be a pydantic model class")
 
@@ -132,10 +159,24 @@ class Governance:
         """
         if not SCOPE_PATTERN.fullmatch(scope):
             raise ValueError("scope: an ID of letters, digits and ._:- (at most 128)")
-        carried = frozenset(DataClass(c) for c in carries)
-        recorder = EventRecorder(self._audit, scope)
+        carried = frozenset(DataClass(c) for c in carries)  # ValueError for an unknown class
+
+        def refuse(exc: Exception, governed: bool) -> Refused:
+            reason = type(exc).__name__
+            message = str(exc) if governed else f"{reason} from the model call"
+            return Refused(message, agent_id=agent.id, scope=scope, reason=reason)
+
+        try:
+            log = self._audit
+        except Exception as exc:  # no log, no run: nothing could record it (AuditKeyError)
+            raise refuse(exc, governed=True) from exc
+        recorder = EventRecorder(log, scope)
+        governed = True
         try:
             registry = Registry.from_dir(self.config.registry_dir)
+            self._check_logged_stops(agent.id)
+            self._check_prompt_version(agent)
+            governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
                 registry=registry,
@@ -147,20 +188,47 @@ class Governance:
                 claim_id=scope,
                 carries=carried,
             )
+            recorder("agent_call", done.call)  # no evidence, no answer
         except Exception as exc:
-            call = exc.call if isinstance(exc, AgentRefusedError) else None
-            call = call or getattr(exc, "partial_call", None)
-            if call is not None:
-                recorder("agent_call", call)  # requests already sent, and their cost
-            reason = type(exc).__name__
-            self._audit.append(
-                scope, "agent_refused", agent.id, {"agent_id": agent.id, "reason": reason}
-            )
-            governed = isinstance(exc, RegistryError | AgentRefusedError)
-            message = str(exc) if governed else f"{reason} from the model call"
-            raise Refused(message, agent_id=agent.id, scope=scope, reason=reason) from exc
-        recorder("agent_call", done.call)
+            governed = governed or isinstance(exc, RegistryError | AgentRefusedError)
+            refused = refuse(exc, governed)
+            try:
+                call = exc.call if isinstance(exc, AgentRefusedError) else None
+                call = call or getattr(exc, "partial_call", None)
+                if call is not None:
+                    recorder("agent_call", call)  # requests already sent, and their cost
+                log.append(
+                    scope,
+                    "agent_refused",
+                    agent.id,
+                    {"agent_id": agent.id, "reason": refused.reason},
+                )
+            except Exception:
+                pass  # the refusal stands; the log's own failure is the caller's to see
+            raise refused from exc
         return done.output
+
+    def _check_logged_stops(self, agent_id: str) -> None:
+        """Every stop made through stop() is in the audit log too. One the stop list no longer
+        holds was deleted, not cleared: refuse, since stops.yaml is append-only only by review."""
+        held = {s.id for s in load_stops(self.config.registry_dir / STOPS_FILENAME).stops}
+        for entry in self._audit.entries(STOPS_SCOPE):
+            payload = entry["payload"]
+            if payload.get("agent_id") == agent_id and payload.get("stop_id") not in held:
+                raise StopRemovedError(
+                    f"{payload.get('stop_id')} for {agent_id!r} is in the audit log but was "
+                    f"removed from {STOPS_FILENAME}; every stop is cleared by signature, never "
+                    "by deleting it"
+                )
+
+    def _check_prompt_version(self, agent: Agent) -> None:
+        """The prompt version the audit log records must be the one approved."""
+        approved = verified_approvals(self.config.registry_dir)["agents"].get(agent.id, {})
+        if approved and approved.get("prompt_version") != agent.prompt_version:
+            raise UnapprovedManifestError(
+                f"agent {agent.id!r} prompt version {agent.prompt_version!r} is not the "
+                "approved one"
+            )
 
     def stop(self, agent_id: str, *, by: str, reason: str) -> str:
         """Stop an agent from its next run. Needs no approval; restarting it does (the owner
@@ -171,17 +239,33 @@ class Governance:
         if by not in {p.id for p in self.config.people}:
             raise ValueError(f"{by!r} isn't one of the people in the configuration")
         stops = self.config.registry_dir / STOPS_FILENAME
-        return add_stop(stops, agent=agent_id, by=by, reason=reason).id
+        stop = add_stop(stops, agent=agent_id, by=by, reason=reason, header=STOPS_HEADER)
+        # Also in the audit log, so a stop deleted from the file is caught (IDs only: the
+        # reason may be personal and stays in the stop list).
+        self._audit.append(
+            STOPS_SCOPE,
+            "agent_stopped",
+            by,
+            {"agent_id": agent_id, "stop_id": stop.id, "stopped_by": by},
+        )
+        return stop.id
 
     def verify_audit(self) -> AuditCheck:
         """Recompute the audit log's hash chain and keyed MACs, and report any tampering."""
         # Read-only, like `python -m hall_monitor.audit verify`: a normal open would quietly put
         # back an append-only trigger someone removed, hiding that it was gone.
-        log = AuditLog(self.config.audit_path, read_only=True)
+        if not self.config.audit_path.exists():
+            raise FileNotFoundError(f"no audit log at {self.config.audit_path}")
         try:
-            result = log.verify()
-        finally:
-            log.close()
+            log = AuditLog(self.config.audit_path, read_only=True)
+            try:
+                result = log.verify()
+            finally:
+                log.close()
+        except (sqlite3.DatabaseError, ValueError) as exc:
+            # A file that holds no readable log was tampered with, not mislaid (as
+            # `python -m hall_monitor.audit verify` reports it).
+            return AuditCheck(ok=False, entries=0, problems=[f"not a readable audit log: {exc}"])
         return AuditCheck(ok=result.ok, entries=result.entries, problems=list(result.problems))
 
     def close(self) -> None:

@@ -2777,6 +2777,7 @@ audit_events:
   claim_submitted: [HM-09, HM-10]
   agent_call: [HM-01, HM-02, HM-16]
   agent_refused: [HM-01, HM-08, HM-19]
+  agent_stopped: [HM-19]
   tool_call: [HM-03]
   boundary_request: [HM-38]
   critic_review: [HM-07]

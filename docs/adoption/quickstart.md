@@ -1,6 +1,6 @@
 # Quickstart: put an agent under governance in 15 minutes
 
-By the end, an agent of yours runs only with a signed approval, a stop blocks it at once, and
+By the end, an agent of yours runs only with a signed approval, a stop blocks its next run, and
 every run is in an audit log you can verify. You install one package and write one
 configuration file. Nothing here calls a model until step 5, and step 5 can run offline too.
 
@@ -59,7 +59,9 @@ def summarise(ticket_id: str, ticket_text: str) -> TicketSummary | None:
             return None  # a person picks it up
 ```
 
-The model, effort and data the agent may see now come from its hall pass, not from your code.
+The model and effort now come from the hall pass, not from your code, and so does which data
+classes the agent may see. `carries` is your code's declaration of what this input holds: it is
+checked against the hall pass, but nothing reads the input to confirm it.
 `escape` neutralises tags in untrusted text, so a ticket can't close its own `<ticket>` tag and
 pose as instructions. A full example is in
 [`hall_monitor/adopt/example.py`](../../hall_monitor/adopt/example.py).
@@ -148,7 +150,10 @@ uv run python -m hall_monitor.adopt resume stop-0001 --as own-1 --demo
 ```
 
 A stop needs no approval and takes effect on the next run, with no restart. Only the agent's
-owner can clear it, with a signature. Stops are never removed from `governance/stops.yaml`.
+owner can clear it, with a signature. A stop is also written to the audit log, so one deleted
+from `governance/stops.yaml` instead of cleared refuses the agent. Add
+`python -m hall_monitor.kill_switch check-append-only BASE HEAD` to your CI to catch an edited
+stop list in review too.
 
 ## 7. Verify the audit log (1 minute)
 

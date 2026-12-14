@@ -11,7 +11,8 @@ refuses, what it records, and what it does not cover yet.
 ## Public names
 
 Everything an adopter uses is importable from `hall_monitor.adopt` and listed in its `__all__`.
-Anything else in `hall_monitor` is internal and may change in any release.
+Anything else in `hall_monitor` is internal and may change in any release, except the three
+command lines listed below.
 
 | Name | What it is |
 |---|---|
@@ -25,12 +26,21 @@ Anything else in `hall_monitor` is internal and may change in any release.
 | `AuditCheck(ok, entries, problems)` | The result of `verify_audit`. |
 | `ScriptedProvider(answer)` | An offline model for tests and demos: `answer(output_type, input)` returns the output. Counts its calls in `calls`. Makes no network call. |
 | `escape(text)` | Neutralises `<`, `>`, `&` and `"` in untrusted text, so it can be wrapped in tags without closing or forging one. |
-| `AdoptConfig`, `load_config(path)` | The configuration file's schema, and its reader (raises `ValueError` on anything malformed, including an unknown key). |
+| `AdoptConfig`, `load_config(path)` | The configuration file's schema, and its reader (raises `ValueError` on anything malformed, including an unknown or repeated key, or an agent module that can't be imported). |
 | `API_VERSION` | `"0.1"`. |
 
-The command line, `python -m hall_monitor.adopt`, is public too: `init`, `record`,
-`sign-owners`, `sign`, `status`, `stop`, `resume` and `verify-audit` (see its `--help`). So is the
-demo, `python -m hall_monitor.adopt.demo`.
+Three command lines are public too:
+
+- `python -m hall_monitor.adopt`: `init`, `record`, `sign-owners`, `sign`, `status`, `stop`,
+  `resume` and `verify-audit` (see its `--help`); and the demo, `python -m hall_monitor.adopt.demo`.
+- `python -m hall_monitor.audit --db PATH`: `head` (the chain head to copy somewhere safe),
+  `verify --expect-seq N --expect-hash H` (against that copy) and `show SCOPE`.
+- `python -m hall_monitor.kill_switch check-append-only BASE HEAD`: fails if a pull request
+  removed or edited a stop, for your CI.
+
+Arguments that are wrong in themselves raise `ValueError` before anything runs: a `scope` that
+isn't a plain ID, a `carries` value that isn't a data class. `verify_audit` raises
+`FileNotFoundError` if there is no log yet.
 
 ## What `run` guarantees
 
@@ -38,20 +48,25 @@ Before the model is called, in this order, and on every run (approvals and the s
 read again each time, so a change takes effect on the next run without a restart):
 
 1. **A hall pass.** The agent has a manifest in the governance directory, and it is active.
-2. **A stop is honoured.** An agent with a stop its owner hasn't cleared is refused (`AgentStoppedError`).
+2. **A stop is honoured.** An agent with a stop its owner hasn't cleared is refused
+   (`AgentStoppedError`). A stop made with `stop` is also in the audit log, so one deleted from
+   the stop list instead of cleared refuses the agent too (`StopRemovedError`).
 3. **A signed approval.** Its approval is signed by its owner and by a risk approver who is
    someone else, and the governance root signed the list of people and their keys. The approval
-   pins the manifest (model, effort, data classes, owner, version), the instructions' hash and
-   the output schema's hash; any change is refused until approved again (`UnapprovedManifestError`).
+   pins the manifest (model, effort, data classes, owner, version), the instructions' hash, the
+   output schema's hash and the prompt version; any change is refused until approved again
+   (`UnapprovedManifestError`). `record` refuses a changed hall pass whose `version` wasn't raised,
+   and changed instructions or output type whose `prompt_version` wasn't.
 4. **Data it may see.** `carries` must name every data class in the input (`pii`, `health`,
    `financial`); one the hall pass doesn't allow is refused (`DataClassNotAllowedError`). An
-   empty list declares none.
+   empty list declares none. It is your code's declaration: nothing reads the input to check it.
 5. **The pinned configuration.** The call uses the approved model, effort and thinking mode,
    and a response served by another model is refused (`ServedConfigError`).
 
-After the call, only a complete answer that validates as `agent.output` is returned. A model
-refusal, a cut-off answer, a provider error or a timeout raises `Refused`; nothing is filled in
-to keep going. The caller's job is to send that work to a person.
+After the call, only a complete answer that validates as `agent.output`, and whose call was
+written to the audit log, is returned. A model refusal, a cut-off answer, a provider error, a
+timeout, an audit log that can't be opened or written: each raises `Refused`, and nothing is
+filled in to keep going. The caller's job is to send that work to a person.
 
 ## What is recorded
 
@@ -61,7 +76,10 @@ Every run appends to the audit log under its `scope`:
   token counts, request IDs, stop reason and time. The input is kept only as a keyed hash (HMAC),
   never as text or a plain hash.
 - `agent_refused`: the agent and the refusal's type. A refusal after the model was called records
-  the `agent_call` too, so its cost is kept.
+  the `agent_call` too, so its cost is kept. A refusal is logged whenever the log can be written;
+  when it can't (no audit key in a deployment, a full disk), `Refused` is still raised.
+- `agent_stopped`: each stop made with `stop`, under the scope `_stops`: the agent, the stop's ID
+  and who made it. The reason stays in the stop list, never in the log.
 
 `scope` must be a plain ID (letters, digits and `._:-`, at most 128 characters), because it is
 kept in a log that can't be edited: never a name or an email address. The log is append-only and
@@ -101,9 +119,15 @@ Said plainly, so nobody relies on what isn't there:
   `HALL_MONITOR_ROOT_PUBLIC_KEY`, real public keys for every person (sign with `--key PEM`), the
   audit key in `HALL_MONITOR_AUDIT_KEY` and a floor in `HALL_MONITOR_MIN_OWNERS_GENERATION`;
   demo keys then approve nothing.
-- **Rollback of the people file** is refused only above a floor: set
-  `HALL_MONITOR_MIN_OWNERS_GENERATION`, or `HALL_MONITOR_OWNERS_MARK` to a mark file of your own.
-  The mark is shared by every project on the machine that doesn't set it.
+- **Rollback of the people file.** An older people file the root signed is refused only below
+  the floor in `HALL_MONITOR_MIN_OWNERS_GENERATION`, which a deployment must set and raise with
+  `people_generation`. Nothing in `hall_monitor.adopt` records a generation mark, so without
+  that variable there is no rollback protection. The worked examples' mark
+  (`HALL_MONITOR_OWNERS_MARK`) is shared by every registry on the machine: if it is higher than
+  your `people_generation`, your agents are refused until you raise it.
+- **Stops made by hand.** A stop typed into `stops.yaml` instead of made with `stop` isn't in the
+  audit log, so only review (`check-append-only` in CI) catches its deletion. A log deleted
+  whole is caught only against a copied chain head.
 - **The audit key** sits in `audit.key` beside the log outside a deployment, readable by anyone
   who can read the log; a deployment must take it from the environment.
 - **Not timed by an outsider yet.** The quickstart is designed for 15 minutes; nobody outside the

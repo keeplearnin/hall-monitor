@@ -627,6 +627,7 @@ registry/rollout.yaml sets how far claims routing is trusted: shadow, assist or 
 | `claim_submitted` | [HM-09](#hm-09), [HM-10](#hm-10) |
 | `agent_call` | [HM-01](#hm-01), [HM-02](#hm-02), [HM-16](#hm-16) |
 | `agent_refused` | [HM-01](#hm-01), [HM-08](#hm-08), [HM-19](#hm-19) |
+| `agent_stopped` | [HM-19](#hm-19) |
 | `tool_call` | [HM-03](#hm-03) |
 | `boundary_request` | [HM-38](#hm-38) |
 | `critic_review` | [HM-07](#hm-07) |

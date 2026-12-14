@@ -149,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pace", type=float, default=0.0, help="seconds between scenes")
     args = parser.parse_args(argv)
     if args.dir is not None:
+        if args.dir.exists() and any(args.dir.iterdir()):
+            parser.error(f"{args.dir} isn't empty: the demo starts from nothing, so give a new one")
         args.dir.mkdir(parents=True, exist_ok=True)
         return Demo(args.dir.resolve(), args.pace).run()
     with tempfile.TemporaryDirectory() as workdir:

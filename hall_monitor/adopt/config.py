@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hall_monitor import strict_yaml
@@ -110,7 +111,10 @@ class AdoptConfig(BaseModel):
 def load_config(path: str | Path) -> AdoptConfig:
     """Read and check the configuration file. Raises ValueError on anything malformed."""
     path = Path(path).resolve()
-    raw = strict_yaml.load(path.read_text(encoding="utf-8"))
+    try:
+        raw = strict_yaml.load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:  # a key twice, or not YAML
+        raise ValueError(f"{path.name}: not valid YAML ({exc})") from None
     if not isinstance(raw, dict):
         raise ValueError(f"{path.name}: expected a mapping")
     return AdoptConfig.model_validate({**raw, "base_dir": path.parent})
@@ -128,6 +132,8 @@ def import_agent(config: AdoptConfig, reference: str):
         sys.path.insert(0, base)
     try:
         module = importlib.import_module(module_name)
+    except ImportError as exc:
+        raise ValueError(f"{reference}: can't import {module_name} ({exc})") from None
     finally:
         if added:
             sys.path.remove(base)

@@ -30,21 +30,28 @@ today's claims-shaped internals risks reworking it when the core lands.
    at once), and the shared `EventRecorder`. Signing uses the existing rules in
    `governance/approval_signing.py`; `record` only writes the files they check. No control's
    logic is duplicated.
-4. **Fail closed, visibly.** Every failure, governance or model, raises `Refused` and is logged
-   as `agent_refused` with its type; nothing is filled in to keep going (HM-08).
+4. **Fail closed, visibly.** Every failure once the run's arguments are valid, governance or
+   model, raises `Refused`, logged as `agent_refused` with its type whenever the log can be
+   written; an answer whose call can't be logged isn't returned. Nothing is filled in to keep
+   going (HM-08). A stop made through the interface is logged too (`agent_stopped`), so one
+   deleted from the stop list instead of cleared refuses the agent (HM-19).
 5. **Pre-stable versioning.** `API_VERSION` 0.1; a breaking change raises the minor version and
    is listed in the API page's changelog. Everything outside `__all__` is internal. A test checks
    the page names every public name.
-6. **The quickstart is tested.** The demo and the quickstart's own commands run offline in
-   `tests/test_adopt.py`, so CI fails if either breaks.
+6. **The quickstart is tested.** The demo, the quickstart's commands and an offline run are
+   exercised in `tests/test_adopt.py`, so CI fails if either breaks. The live run (step 5's first snippet) is
+   not, since tests never call a model.
 
 ## Consequences
 
 - An outside agent gets HM-01 (signed approval pinning manifest, instructions and output
-  schema), HM-02 (pinned model configuration), the data-class check, HM-19 (a stop on the next
+  schema), HM-02 (pinned model configuration), the data-class check against what its code
+  declares the input carries, HM-19 (a stop on the next
   run, cleared only by the owner's signature) and HM-06 (a keyed, hash-chained log) through one
   call.
 - It does not get tools, spending caps or tracing yet, and nothing stops its code calling a
-  model directly. The API page lists these under "Not covered in 0.1"; the register's gaps are
-  unchanged because no control's enforcement changed.
+  model directly. The API page lists these under "Not covered in 0.1".
+- The register gains the `agent_refused` and `agent_stopped` events, and HM-25 records the one
+  dynamic import the static no-send check allows: `hall_monitor/adopt/config.py` importing the
+  adopter's own agent module, which is their code and isn't scanned.
 - The adapter keeps the scope in the log's `claim_id` column until the core renames it.
