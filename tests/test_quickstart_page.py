@@ -5,10 +5,12 @@ that name, each command is run when the page reaches it, and the exit code is ch
 the page's own comment (ending "exit N", 0 otherwise). So the page can't drift from the code: a
 command that changes, fails or exits differently fails this test.
 
-Left out, and why: the install (step 1's `uv init`/`uv add`, which need the network; this runs
-the checkout's own environment instead), step 6's CI check (it needs a git base branch) and step
-8 (the verifier is another repository). Step 5's live run runs with no key, so it shows the
-refusal the page describes and makes no model call.
+Left out, and why: the install (step 1's `mkdir`, `uv init` and `uv add`, which need the
+network; this runs the checkout's own environment instead) and step 8 (the verifier is another
+repository). Step 6's CI check runs against a copy of the stop list instead of the base branch's.
+Step 5's live run runs with no key, so it shows the refusal the page describes and makes no
+model call. The `before_action` snippet in step 6 is a fragment, not a file, so it isn't run;
+its command-line form is.
 """
 
 from __future__ import annotations
@@ -32,8 +34,10 @@ NOT_RUN = (
     "cd ",
     "uv sync",
     "uv run python -m verifier.adopt",
-    "uv run python -m hall_monitor.kill_switch check-append-only",
 )
+# Step 6's CI check reads the base branch's stop list with git; here the base is the stop list
+# as the page reaches it, so the check runs against an unchanged list.
+BASE_STOPS = "git show origin/main:governance/stops.yaml > /tmp/base-stops.yaml"
 EDIT = ("data_classes: []", "data_classes: [pii]")  # step 3's one edit for step 2's code
 STEP = re.compile(
     r"```python\n# (?P<file>[\w.]+\.py)\n(?P<code>.*?)```"  # a file to save
@@ -74,6 +78,11 @@ def test_the_quickstart_page_runs_as_written_from_an_empty_directory(tmp_path):
             (tmp_path / step["file"]).write_text(f"# {step['file']}\n{step['code']}")
             continue
         for line in _commands(step["bash"] or step["inline"]):
+            if line == BASE_STOPS:
+                base = tmp_path / "base-stops.yaml"
+                base.write_text((tmp_path / "governance" / "stops.yaml").read_text())
+                continue
+            line = line.replace("/tmp/base-stops.yaml", "base-stops.yaml")
             if line.startswith(NOT_RUN):
                 continue
             done = _run(line, tmp_path, env)
@@ -86,7 +95,7 @@ def test_the_quickstart_page_runs_as_written_from_an_empty_directory(tmp_path):
                 config.write_text(config.read_text().replace(EDIT[0], EDIT[1]))
 
     # Every step ran, in the page's order, with what the page says it shows.
-    assert len(ran) == 19, ran  # every command the page shows, less NOT_RUN
+    assert len(ran) == 20, ran  # every command the page shows, less NOT_RUN
     assert outputs["uv run python try_offline.py"].startswith("category='access'")
     live = outputs["uv run python try_live.py"]
     assert live.startswith("None\n")  # stdout, then the warning on stderr

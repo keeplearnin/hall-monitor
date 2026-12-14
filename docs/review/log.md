@@ -2361,3 +2361,38 @@ The governance reviewer read the draft section and confirmed 7 findings. All are
 | 5. The afternoon packet said the verifier's daily run asks the adoption questions. The scheduled run uses the verifier's default branch, an older branch that doesn't have them | Medium | Fixed: the packet says every change to the verifier's `main` runs them, and the daily run will once `main` is the default |
 | 6. README roadmap item 36 still listed the verifier challenges and branch protection as the rest of R1. vigilant-engine's README said its ruleset isn't applied | Medium | Fixed in both READMEs |
 | 7. The 33 seconds didn't say which steps were skipped. The default-branch bullet named only two of the missing probes | Low | Fixed |
+
+## Review 86 (2026-12-14): a newcomer's walk through the quickstart
+
+Week 1's first job is a newcomer governing an agent in 15 minutes, so the quickstart was followed
+literally from an empty directory, installing from the git URL, as someone new to the project
+would. Six problems, two of which broke the page as written:
+
+| Found walking the page | Fix |
+|---|---|
+| Step 6's mid-run stop used the example agent's command line. In a newcomer's project the example agent has the same ID as theirs but different instructions, so `summarise` was refused (`UnapprovedManifestError`), and `queue` then printed the "REFUSED, exit 3" the page promised for the wrong reason (no governed answer, not the stop) | New `before-action` command (`Governance.before_action` from the command line, recorded the same way); step 6 uses it on the newcomer's own answer |
+| Step 8 said "from a clone of it" with no command. A plain clone checks out the verifier's default branch, an older one without `verifier.adopt`. Its own example, `--python ../my-service/.venv/bin/python`, gave 5 ERROR: the challenges run that relative path from a throwaway copy | The page and the verifier README clone `-b main`; the verifier makes a relative interpreter path and uv's `--project` absolute |
+| Step 5's live run with no API key was refused as "TypeError from the model call", and step 2's code swallowed `Refused` and returned `None` with no word | `ModelCredentialsMissingError`, saying what to set; step 2's code logs the refusal's reason |
+| Step 5's snippets had no file names, the live one had no import, and the offline one printed nothing | Named files (`try_offline.py`, `try_live.py`) with their imports and output |
+| Step 3 showed the example agent's configuration (`hall_monitor.adopt.example:AGENT`), so copying it governs the example instead of the newcomer's agent | Step 3 lists the edits to the starter `init` wrote, which points at the newcomer's agent |
+| The starter file and the demo pointed to repo-relative doc paths a package user doesn't have, and the demo pointed to a temporary directory it had just removed | Links; the demo says the directory is gone and how to keep it |
+
+`tests/test_quickstart_page.py` now runs the page top to bottom from an empty directory,
+offline, checking each command's exit code against the page's own comment, so it can't drift
+again. Only the install and step 8 are left out. A scripted run of the new page took 47 seconds
+for steps 1 to 7 and 86 more for step 8 ([timing record](../adoption/timing.md)); still machine
+time, not a person's.
+
+The governance reviewer confirmed 5 findings on the change. All are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The credentials check ran before `run_agent`'s instructions, data-class and schema checks, so with no key a changed prompt or a disallowed data class was logged as `ModelCredentialsMissingError`, hiding the violation (still refused, no model call) | Medium | Fixed test-first: the check is a client that raises only when the request is made, after every governance check |
+| 2. The page cited 77 seconds for step 8, which the timing record didn't have, and misstated what CI leaves out | High (false claim) | Fixed: the page cites the new timing row, which the record now has, and says what CI runs |
+| 3. The API changelog cited review 86 before this entry existed | Low | Fixed: this entry |
+| 4. The verifier didn't make `--project=PATH` absolute, and its README claimed uv's `--directory` worked, which moves the challenges out of their copy | Low | Fixed: `--project=` handled and tested; README says `--directory` doesn't work |
+| 5. No test that either credential lets a run through; step 6's `check-append-only` not run by the page test | Low | Fixed: both credentials tested; the page test runs the check against a copy of the stop list. Still not run: the install from git and step 8 |
+
+Not changed here: `ROADMAP.md`'s "Where it stands" still says the page isn't run from a clean
+checkout. Pull request 139 rewrites that section, so it is updated there or right after it
+merges, not here, to avoid a conflict.

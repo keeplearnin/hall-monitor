@@ -895,6 +895,38 @@ def test_a_live_run_with_no_model_credentials_is_refused_and_says_how_to_fix_it(
     assert events == ["agent_refused"]
 
 
+@pytest.mark.parametrize("case", ["instructions", "data class"])
+def test_with_no_model_credentials_a_governance_refusal_keeps_its_own_reason(
+    approved, monkeypatch, case
+):
+    """Review 86, finding 1: the credentials check ran before the instructions and data-class
+    checks, so with no key a changed prompt was logged as ModelCredentialsMissingError."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    with Governance(approved) as gov:
+        with pytest.raises(Refused) as refused:
+            if case == "instructions":
+                _run(gov, agent=replace(AGENT, instructions=AGENT.instructions + " Changed."))
+            else:
+                _run(gov, carries=("health",))
+        logged = [e["payload"]["reason"] for e in gov._audit.entries("t-1")]
+    assert refused.value.reason != "ModelCredentialsMissingError"
+    assert logged == [refused.value.reason]
+
+
+@pytest.mark.parametrize("variable", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"])
+def test_either_credential_lets_a_live_run_reach_the_model_client(approved, monkeypatch, variable):
+    """Review 86, finding 5a: the check refuses only when neither credential is set."""
+    import hall_monitor.agents.base as base
+
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(variable, "test-not-a-real-credential")
+    monkeypatch.setattr(base, "default_client", lambda: ScriptedProvider(scripted_answer))
+    with Governance(approved) as gov:
+        assert _run(gov).category == "access"
+
+
 def test_before_action_from_the_command_line_allows_then_refuses_after_a_stop(
     approved, config_path, capsys
 ):

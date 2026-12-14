@@ -71,6 +71,20 @@ class ModelCredentialsMissingError(Exception):
     with what to do, rather than as an opaque error from the model client."""
 
 
+class _NoCredentials:
+    """The live client when no credentials are set. run_agent makes every governance check
+    (approval, instructions, data classes, output schema) before it touches the client, so a
+    run that breaks one is refused for that; one that passes them all is refused here, before
+    any request, with what to do."""
+
+    @property
+    def messages(self):
+        raise ModelCredentialsMissingError(
+            "no model credentials: set ANTHROPIC_API_KEY for a live run, or pass "
+            "provider=ScriptedProvider(...) to Governance.open to run offline"
+        )
+
+
 class StopNotLoggedError(RuntimeError):
     """The stop is in force (it is in the stop list) but couldn't be written to the audit log."""
 
@@ -173,10 +187,7 @@ class Governance:
     def _client(self):
         if self._provider is None:
             if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-                raise ModelCredentialsMissingError(
-                    "no model credentials: set ANTHROPIC_API_KEY for a live run, or pass "
-                    "provider=ScriptedProvider(...) to Governance.open to run offline"
-                )
+                return _NoCredentials()  # not kept: a key set later is used on the next run
             from hall_monitor.agents.base import default_client
 
             self._provider = default_client()
@@ -225,12 +236,11 @@ class Governance:
         try:
             registry = Registry.from_dir(self.config.registry_dir)
             self._preflight(registry, agent)
-            client = self._client()  # ModelCredentialsMissingError: refused before the call
             governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
                 registry=registry,
-                client=client,
+                client=self._client(),
                 system=agent.instructions,
                 content=input,
                 output_format=agent.output,
@@ -252,7 +262,9 @@ class Governance:
                 },
             )
         except Exception as exc:
-            governed = governed or isinstance(exc, RegistryError | AgentRefusedError)
+            governed = governed or isinstance(
+                exc, RegistryError | AgentRefusedError | ModelCredentialsMissingError
+            )
             refused = refuse(exc, governed)
             try:
                 call = exc.call if isinstance(exc, AgentRefusedError) else None

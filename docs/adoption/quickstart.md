@@ -5,11 +5,12 @@ any step still to act on its answers, and every run is in an audit log you can v
 install one package and write one configuration file. Nothing here needs an API key: step 5
 shows the live call, and runs offline too.
 
-Designed to take 15 minutes of a person's time; that hasn't been measured yet. What has: the
-page's commands, run in order from an empty directory by a script, not a person, in under a
-minute plus step 8's 77 seconds (see the [timing record](timing.md)). CI runs this page as
-written, from an empty directory, on every change (`tests/test_quickstart_page.py`); only the
-install line, step 5's live call and step 6's CI check are left out there. What this does and
+Designed to take 15 minutes of a person's time; that hasn't been measured yet. What has: this
+page's commands, run in order from an empty directory by a script, not a person, took 47
+seconds for steps 1 to 7 including the install, and 86 seconds more for step 8 (see the
+[timing record](timing.md)). CI runs this page as written, from an empty directory, on every
+change (`tests/test_quickstart_page.py`), offline: everything but the install and step 8, with
+step 5's live run made with no key, so it is refused before any model call. What this does and
 doesn't cover is on the [API page](api.md#not-covered-in-01).
 
 **You need:** Python 3.12 or later, Linux or macOS (`stop` uses POSIX file locks, so it
