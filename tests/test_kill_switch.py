@@ -396,7 +396,7 @@ def test_a_stop_during_an_agents_tool_rounds_halts_its_next_model_request(regist
             "coverage_check",
             registry=registry,
             client=SimpleNamespace(messages=SimpleNamespace(parse=parse)),
-            system=coverage_check.SYSTEM_PROMPT,
+            system=coverage_check.system_prompt(),
             content="c",
             output_format=CoverageFinding,
             prompt_version=coverage_check.PROMPT_VERSION,

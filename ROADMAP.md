@@ -123,9 +123,13 @@ What ships:
 - The trust layer under it, most of it merged as of 14 December: the audit key refused beside the
   log in deployment mode, the stop re-checked before automatic outcomes, approvals bound to tool
   definitions and output schemas, and dependency scanning with an SBOM in both repositories.
-  Still to do in R1: approvals bound to the full rendered prompt (the policy wording filled into
-  the template), not only the template, and `main` protected in both repositories with
-  pull-request and CI requirements.
+  Since 14 December, `main` in both repositories requires a pull request and the two named checks
+  ("Lint and tests", "Dependency scan and SBOM") and blocks deletion and force pushes; it requires
+  zero approving reviews, there is one maintainer, CODEOWNERS still does not bind, and the owner
+  can edit the ruleset in GitHub (the verifier records the review count, so requiring one is a
+  deliberate change). Approvals now bind the coverage and critic agents' system prompt with the
+  policy wording filled in. Still to do in R1: how the claim and earlier answers are rendered
+  into the request (`render_claim`, `render_feedback`) is not yet bound by the approval.
 - The verifier skeleton with the four R1 challenges.
 
 **Demo moment:** an agent is governed from a clean checkout in under 15 minutes; its owner stops

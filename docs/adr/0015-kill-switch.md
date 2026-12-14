@@ -43,7 +43,8 @@ was accountable or could be asked to act.
 - **Stops are never deleted.** CI fails a pull request that removes or edits an entry, so
   deleting a stop isn't a way round the review. CODEOWNERS covers the code and the CI workflow
   as well as the approvals, so once branch protection requires code-owner review, the same pull
-  request can't quietly switch the check off. It isn't on yet (see Consequences).
+  request can't quietly switch the check off. `main`'s ruleset (since 14 December 2026) requires
+  the checks but not code-owner review (see Consequences).
 - **The reason stays in the file.** Refusals, and so the audit log, carry the stop ID and the
   owner ID only; the free-text reason may be personal.
 
@@ -71,5 +72,7 @@ was accountable or could be asked to act.
 - The file only works as a kill switch if the running process reads the same file. On a laptop
   it does; a deployment needs the file (or its replacement) in a store owners can write to at
   once.
-- Review of a restart, and the append-only rule, depend on branch protection, which isn't on
-  yet ([HM-19](../controls.md#hm-19) gaps). Until it is, a direct push could delete a stop.
+- Review of a restart, and the append-only rule, depend on `main`'s ruleset. Since 14 December
+  2026 it requires a pull request and the CI checks, so a direct push can't delete a stop; but it
+  requires zero approving reviews with one maintainer, CODEOWNERS doesn't bind, and the owner
+  can edit the ruleset in GitHub ([HM-19](../controls.md#hm-19) gaps).

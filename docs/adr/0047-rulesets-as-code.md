@@ -1,6 +1,6 @@
 # ADR 0047: The ruleset main should have is kept in the repository and checked against the CI jobs
 
-- **Status:** Accepted; the ruleset itself is not yet applied
+- **Status:** Accepted; applied on `main` on 14 December 2026 (see Amendment)
 - **Control:** [HM-17](../controls.md#hm-17); Bounded Autonomy Standard A1 (change control)
 
 ## Context
@@ -58,3 +58,23 @@ maintainer, and GitHub doesn't count an author's approval of their own pull requ
   a setting the tests can't see; until a check compares them, it is declared, not enforced. With
   no bypass, an emergency fix also has to pass CI; the owner can still edit or disable the
   ruleset, and GitHub records that in the repository's audit log, not here.
+
+## Amendment (14 December 2026): what GitHub enforces
+
+The owner applied the file on 14 December 2026 (ruleset 29447780; `vigilant-engine` has its own,
+ADR-0013 there). GitHub now enforces on `main` a pull request, the checks "Lint and tests" and
+"Dependency scan and SBOM" passing on the latest code, merge commits only, and no deletion or
+force push, with no bypass actors; but it requires zero approving reviews, there is one
+maintainer, CODEOWNERS still does not bind (code-owner review is not required), and the owner
+can edit or disable the ruleset in GitHub. So this is change control by status checks, not
+independent review, and the governance exception above stands.
+
+The "until a check compares them" limit is partly met outside this repository: the independent
+verifier (`keeplearnin/bounded-autonomy-verifier`) reads the rules in force on `main` daily and
+checks that a pull request and every required check this file names are enforced and that
+deletion and force pushes are blocked. It doesn't yet compare the rest of the file (bypass
+actors, merge methods, strict checks). Since its pull request 3 (merged 14 December 2026) a row
+also compares the approving-review count and code-owner review with this file and with the
+values it records (0 and off), so a later requirement for one review is a deliberate change
+there as well as here. A change in GitHub between runs shows
+only at the next run.
