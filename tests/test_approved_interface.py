@@ -95,3 +95,31 @@ def test_the_hashes_are_stable_and_change_with_the_content():
     reordered = {"input_schema": {"b": 2, "a": 1}, "description": "d", "name": "t"}
     assert tool_definition_sha256(first) == tool_definition_sha256(reordered)
     assert tool_definition_sha256(first) != tool_definition_sha256({**first, "description": "e"})
+
+
+def test_a_malformed_interface_entry_refuses_only_that_agent(tmp_path):
+    import shutil
+
+    import yaml
+
+    from tests.fakes import sign_approvals
+
+    registry_dir = tmp_path / "registry"
+    shutil.copytree(TEST_REGISTRY_DIR, registry_dir)
+    path = registry_dir / "approvals.yaml"
+    approvals = yaml.safe_load(path.read_text())
+    approvals["agents"]["intake"]["tool_definitions"] = 5
+    path.write_text(yaml.safe_dump(approvals, sort_keys=True))
+    sign_approvals(registry_dir)  # signed, but malformed
+    registry = Registry.from_dir(registry_dir)
+    with pytest.raises(UnapprovedManifestError, match="no approved output schema"):
+        registry.check_interface(
+            "intake",
+            output_schema_sha256=output_schema_sha256(IntakeExtraction),
+            tool_definitions={},
+        )
+    registry.check_interface(
+        "coverage_check",
+        output_schema_sha256=output_schema_sha256(CoverageFinding),
+        tool_definitions={},
+    )

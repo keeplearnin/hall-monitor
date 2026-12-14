@@ -852,3 +852,36 @@ def test_the_automatic_step_checks_the_participants_again(registry_dir, monkeypa
         with pytest.raises(ValueError, match="intake may no longer run"):
             workflow.submit(claim)
         assert workflow.status(claim.claim_id)["state"] == "needs_a_person"
+
+
+def test_an_approval_withdrawn_after_triage_keeps_the_claim_from_the_automatic_decision(
+    registry_dir, monkeypatch
+):
+    """The approvals are read again from disk before the automatic decision, not only the stop
+    list: an approval withdrawn after triage sends the claim to a person (review 71)."""
+    import hall_monitor.claims.workflow as workflow_module
+    from hall_monitor.claims.workflow import open_workflow
+
+    registry = Registry.from_dir(registry_dir)
+    claim = next(c for c in iter_claims() if c.claim_id == "claim_001")
+    pack = workflow_module.build_evidence_pack
+
+    def withdraw_then_pack(*args, **kwargs):
+        path = registry_dir / APPROVALS_FILENAME
+        approvals = yaml.safe_load(path.read_text())
+        del approvals["agents"]["intake"]  # the approval is withdrawn after intake answered
+        path.write_text(yaml.safe_dump(approvals, sort_keys=True))
+        return pack(*args, **kwargs)
+
+    monkeypatch.setattr(workflow_module, "build_evidence_pack", withdraw_then_pack)
+    db = registry_dir.parent / "checkpoints.sqlite"
+    with open_workflow(
+        db,
+        audit_db=db.with_name("audit.sqlite"),
+        registry=registry,
+        gateway=claims_gateway(registry),
+        wording=load_policy_wording(),
+        client=fake_client(outputs_from_truth(load_ground_truth(claim.claim_id))),
+    ) as workflow:
+        status = workflow.submit(claim)
+    assert status["state"] == "waiting_for_adjuster"

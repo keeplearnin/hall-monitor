@@ -213,6 +213,18 @@ def load_owners(path: Path = DEFAULT_REGISTRY_DIR / OWNERS_FILENAME) -> list[dic
     return strict_yaml.load(path.read_text())["owners"]
 
 
+def _approved_interface(entry: dict) -> dict | None:
+    """An approval's pinned output schema and tool definitions, or None when it pins none or is
+    malformed: that agent alone is then refused, not the whole registry (review 71)."""
+    schema = entry.get("output_schema_sha256")
+    tools = entry.get("tool_definitions", {})
+    if not isinstance(schema, str) or not isinstance(tools, dict):
+        return None
+    if not all(isinstance(k, str) and isinstance(v, str) for k, v in tools.items()):
+        return None
+    return {"output_schema_sha256": schema, "tool_definitions": dict(tools)}
+
+
 class Registry:
     def __init__(
         self,
@@ -295,12 +307,9 @@ class Registry:
             cleared_stops={a: frozenset(v.get("cleared_stops", ())) for a, v in approvals.items()},
             owners=frozenset(p["id"] for p in load_owners(path / OWNERS_FILENAME)),
             approved_interfaces={
-                a: {
-                    "output_schema_sha256": v["output_schema_sha256"],
-                    "tool_definitions": dict(v.get("tool_definitions") or {}),
-                }
+                a: interface
                 for a, v in approvals.items()
-                if "output_schema_sha256" in v
+                if (interface := _approved_interface(v)) is not None
             },
         )
 

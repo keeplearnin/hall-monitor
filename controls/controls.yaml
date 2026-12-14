@@ -75,6 +75,7 @@ controls:
       - tests/test_approved_interface.py::test_a_changed_output_schema_is_refused_before_the_model_is_called
       - tests/test_approved_interface.py::test_a_changed_tool_definition_is_refused_before_the_model_is_called
       - tests/test_approved_interface.py::test_every_agent_s_approval_pins_its_output_schema_and_tools
+      - tests/test_approved_interface.py::test_a_malformed_interface_entry_refuses_only_that_agent
       - tests/test_owners_generation.py::test_a_manifest_with_a_key_twice_is_refused
       - tests/test_demo_keys.py::test_in_a_deployment_the_demo_root_approves_nothing
       - tests/test_demo_keys.py::test_in_a_deployment_a_key_derived_from_the_public_seed_doesnt_count
@@ -1296,8 +1297,9 @@ controls:
       answer of an agent stopped after it gave it also goes to a person; on the agentic path
       every agent already used is checked again before each next agent, inside a critic's
       revision round too. The workflow checks every agent that answered for a claim once more
-      just before the automatic decision, and again inside the automatic step: a stop, or an
-      approval withdrawn, after triage sends the claim to a person instead (P1-5). The complaint desk does the same with an answer given before a stop:
+      just before the automatic decision, and again inside the automatic step, with the
+      approvals read again from disk: a stop, or an approval withdrawn, after triage sends the
+      claim to a person instead (P1-5). The complaint desk does the same with an answer given before a stop:
       its agentic loop (its default) discards the answer of a triage agent stopped after it
       answered (no draft, specialist review at high urgency). The stop list fails
       closed: if it is missing, unreadable or has a key twice, names an unknown agent or a person
@@ -1330,6 +1332,7 @@ controls:
       - tests/test_kill_switch.py::test_a_stop_after_an_agent_answers_still_sends_the_claim_to_a_person
       - tests/test_kill_switch.py::test_a_stop_after_triage_keeps_the_claim_from_the_automatic_decision
       - tests/test_kill_switch.py::test_the_automatic_step_checks_the_participants_again
+      - tests/test_kill_switch.py::test_an_approval_withdrawn_after_triage_keeps_the_claim_from_the_automatic_decision
       - tests/test_kill_switch.py::test_a_cleared_stop_that_does_not_exist_refuses_every_agent
       - tests/test_kill_switch.py::test_code_the_kill_switch_relies_on_has_a_code_owner
       - tests/test_kill_switch.py::test_clearing_the_stop_in_a_reviewed_approval_restarts_it

@@ -81,17 +81,28 @@ def claims_client(audit: AuditLog) -> anthropic.Anthropic:
 
 def _refused_participants(registry: Registry, audit: AuditLog, claim_id: str) -> list[str]:
     """The agents that answered for this claim (its agent_call entries) that the registry would
-    refuse now: stopped, no longer approved, or unknown. Any doubt counts as a refusal, so a
-    stop list that can't be read refuses the automatic decision too. IDs only."""
+    refuse now: stopped, no longer approved (approvals read again from disk), or unknown. Any
+    doubt counts as a refusal, so a stop list or registry that can't be read refuses the
+    automatic decision too. IDs only."""
     agents = {
         e["actor"]
         for e in audit.entries(claim_id)
         if e["event"] == "agent_call" and e["keyed"] is not False
     }
+    # The registry the workflow was given read its approvals once, when it loaded; read them
+    # again from disk, so an approval withdrawn since triage counts too (review 71). A registry
+    # built in memory has no directory and is checked as it is.
+    current = registry
+    if registry.directory is not None:
+        try:
+            current = Registry.from_dir(registry.directory)
+        except Exception:  # an unreadable registry: nothing may be decided automatically
+            return sorted(agents) or ["registry"]
     refused = []
     for agent in sorted(agents):
         try:
             registry.require(agent)
+            current.require(agent)
         except RegistryError:
             refused.append(agent)
     return refused
