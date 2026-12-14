@@ -120,6 +120,7 @@ def add_stop(
     reason: str,
     stop_id: str | None = None,
     now: datetime | None = None,
+    header: str = HEADER,
 ) -> Stop:
     """Append a stop. Only appends: existing entries are written back unchanged. The file is
     replaced in one step, so a reader never sees it half-written. A symlinked stop list (a shared
@@ -139,7 +140,7 @@ def add_stop(
         entries = [*existing, stop.model_dump(mode="json")]
         partial = path.with_name(f".{path.name}.partial")
         with open(partial, "w") as out:
-            out.write(HEADER + yaml.safe_dump({"stops": entries}, sort_keys=False))
+            out.write(header + yaml.safe_dump({"stops": entries}, sort_keys=False))
             out.flush()
             os.fsync(out.fileno())
         if path.exists():

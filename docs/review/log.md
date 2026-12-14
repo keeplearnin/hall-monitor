@@ -2238,3 +2238,26 @@ The project owner rebuilt `ROADMAP.md` customer-first, under the mission that an
 ## Review 78 (2026-12-14): the roadmap compressed to four weeks
 
 The project owner asked for the roadmap to be done in four weeks. `ROADMAP.md` now runs from 14 December 2026 to 10 January 2027 as weekly releases (R1 to R3 in weeks 1 to 3, R4 and R5 together in week 4) and adds "Four weeks: what it takes": the holiday weeks are assumed to be worked, or R4 and R5 move past 10 January; week 4 carries both the shared core and enterprise trust; the second-provider demo stays scripted (no paid runs); and four decisions are needed by 20 December (a cloud account for KMS and S3 Object Lock, an OIDC provider, holiday capacity, a second person). Without the infrastructure, R5 is built against local test backends and reaches Verified, not Operationally demonstrated. The README, business summary and complaint-desk page now say 10 January 2027. Plan only.
+
+## Review 79 (2026-12-14): the adoption interface (ADR 0048)
+
+The project owner moved the adoption track ahead of the shared core, with the goal that another engineering team can adopt, verify and understand the governance in an afternoon, and asked for the interface an adopter sees to be designed as the contract the shared core (release R4) implements. `hall_monitor/adopt/` adds it: `Agent`, `Governance.run(agent, scope=, input=, carries=)`, `stop`, `verify_audit`, `Refused`, an offline `ScriptedProvider`, `escape`, one configuration file, a command line and a three-minute offline demo, over `run_agent` and the existing signing rules. `docs/adoption/` holds the quickstart, the API reference (with what isn't covered) and the demo script.
+
+The governance reviewer read the branch and found 14 problems; all are fixed, each with a test in `tests/test_adopt.py` unless noted.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A stop deleted from the adopter's `stops.yaml` restarted the agent with no signature and no record; append-only was enforced only by the shipped repository's CI | High | Fixed: `stop` also writes an `agent_stopped` entry, and a run whose logged stop is missing from the file is refused (`StopRemovedError`). The docs add `check-append-only` for the adopter's CI and say a stop typed in by hand, or a log deleted whole, isn't covered |
+| 2. The quickstart said the data an agent may see comes from the hall pass, but `carries` is the caller's declaration, checked against it and never against the input | Medium | Fixed: the quickstart and API page say so (docs only) |
+| 3. Nothing in the interface raises the owners-generation mark, so "set a mark of your own" gave no rollback protection, and the shared mark could unapprove an adopter | Medium | Fixed: the API page names `HALL_MONITOR_MIN_OWNERS_GENERATION` as the only protection and describes the shared mark (docs only) |
+| 4. An audit log that couldn't be opened or written, and an unknown data class, escaped as other errors, though the ADR said every failure raises `Refused` | Medium | Fixed: a log that can't be opened or written raises `Refused`, and an answer whose call can't be logged isn't returned; bad arguments raise `ValueError` before anything runs, as the API page now says |
+| 5. `verify-audit` showed a traceback for a dropped table or a file that isn't a database, where `hall_monitor.audit verify` reports tampering | Medium | Fixed: reported as not a readable log, exit 3 |
+| 6. The deployment test passed for the wrong reason (the demo root), and nothing tested a served-model mismatch through the interface | Medium | Fixed: tests with a real root and demo person keys, and with another model answering |
+| 7. A repeated key or an unimportable agent module raised errors other than `ValueError` | Low | Fixed |
+| 8. `sign --demo` in a deployment exited 0 having signed nothing | Low | Fixed: refused |
+| 9. `resume` for an agent with no approval entry gave a traceback | Low | Fixed |
+| 10. The prompt version wasn't checked at run time, and `record` accepted a change without a version bump | Low | Fixed: a prompt version nobody approved is refused; `record` refuses a changed hall pass without a new `version`, and changed instructions or output type without a new `prompt_version` |
+| 11. An agent ID naming a governance file (`owners`, `stops`, ...) was accepted and then failed confusingly | Low | Fixed: refused when declared |
+| 12. The demo with `--dir` failed on a second run in the same directory | Low | Fixed: a non-empty directory is refused |
+| 13. The adopter's stop list told them to run the shipped repository's `approvals resume`, and a broken manifest was reported as a model error | Low | Fixed: an adoption header, and a governance refusal |
+| 14. "A stop blocks it at once" (it is the next run); the docs used `hall_monitor.audit` though only `hall_monitor.adopt` was public; the ADR said all the quickstart's commands ran in tests | Low | Fixed: wording; the audit and stop-list commands are listed as public; `audit head` and `verify-audit` after runs are tested, and the ADR says the live run isn't |

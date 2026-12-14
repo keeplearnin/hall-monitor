@@ -1,0 +1,158 @@
+# The adoption interface: API version 0.1 (pre-stable)
+
+This page is the contract between hall-monitor and a team that adopts it. It is also the
+specification the shared core implements in roadmap release R4 ([ADR 0048](../adr/0048-adoption-interface-is-the-core-contract.md)):
+code written against the names below should not change when the core lands. Today a thin
+adapter (`hall_monitor/adopt/`) implements it over the existing internals.
+
+Start with the [quickstart](quickstart.md). This page says exactly what each call does, what it
+refuses, what it records, and what it does not cover yet.
+
+## Public names
+
+Everything an adopter uses is importable from `hall_monitor.adopt` and listed in its `__all__`.
+Anything else in `hall_monitor` is internal and may change in any release, except the three
+command lines listed below.
+
+| Name | What it is |
+|---|---|
+| `Agent(id, instructions, output, prompt_version)` | An agent as its code declares it: an ID (lowercase, digits, `_`), its instructions (the system prompt), its output type (a pydantic model) and a version label for the instructions. |
+| `Governance.open(config_path, *, provider=None)` | Reads the configuration file. `provider=None` uses the configured provider for live runs; pass a `ScriptedProvider` to run offline. |
+| `Governance.run(agent, *, scope, input, carries)` | Runs the agent once and returns its validated output (an instance of `agent.output`), or raises `Refused`. |
+| `Governance.stop(agent_id, *, by, reason)` | Stops an agent from its next run and returns the stop's ID. Needs no approval. |
+| `Governance.verify_audit()` | Recomputes the audit log's hash chain and keyed MACs; returns an `AuditCheck`. |
+| `Governance.close()` | Closes the audit log. `Governance` is also a context manager. |
+| `Refused` | The run produced no governed answer. `reason` is the refusal's type, `agent_id` and `scope` say which run. |
+| `AuditCheck(ok, entries, problems)` | The result of `verify_audit`. |
+| `ScriptedProvider(answer)` | An offline model for tests and demos: `answer(output_type, input)` returns the output. Counts its calls in `calls`. Makes no network call. |
+| `escape(text)` | Neutralises `<`, `>`, `&` and `"` in untrusted text, so it can be wrapped in tags without closing or forging one. |
+| `AdoptConfig`, `load_config(path)` | The configuration file's schema, and its reader (raises `ValueError` on anything malformed, including an unknown or repeated key, or an agent module that can't be imported). |
+| `API_VERSION` | `"0.1"`. |
+
+Three command lines are public too:
+
+- `python -m hall_monitor.adopt`: `init`, `record`, `sign-owners`, `sign`, `status`, `stop`,
+  `resume` and `verify-audit` (see its `--help`); and the demo, `python -m hall_monitor.adopt.demo`.
+- `python -m hall_monitor.audit --db PATH`: `head` (the chain head to copy somewhere safe),
+  `verify --expect-seq N --expect-hash H` (against that copy) and `show SCOPE`.
+- `python -m hall_monitor.kill_switch check-append-only BASE HEAD`: fails if a pull request
+  removed or edited a stop, for your CI.
+
+Arguments that are wrong in themselves raise `ValueError` before anything runs: a `scope` that
+isn't a plain ID, a `carries` value that isn't a data class. `verify_audit` raises
+`FileNotFoundError` if there is no log yet.
+
+## What `run` guarantees
+
+Before the model is called, in this order, and on every run (approvals and the stop list are
+read again each time, so a change takes effect on the next run without a restart):
+
+1. **A hall pass.** The agent has a manifest in the governance directory, and it is active.
+2. **A stop is honoured.** An agent with a stop its owner hasn't cleared is refused
+   (`AgentStoppedError`). A stop made with `stop` is also in the audit log, so one deleted from
+   the stop list instead of cleared refuses the agent too (`StopRemovedError`).
+3. **A signed approval.** Its approval is signed by its owner and by a risk approver who is
+   someone else, and the governance root signed the list of people and their keys. The approval
+   pins the manifest (model, effort, data classes, owner, version), the instructions' hash, the
+   output schema's hash and the prompt version; any change is refused until approved again
+   (`UnapprovedManifestError`). `record` refuses a changed hall pass whose `version` wasn't raised,
+   and changed instructions or output type whose `prompt_version` wasn't.
+4. **Data it may see.** `carries` must name every data class in the input (`pii`, `health`,
+   `financial`); one the hall pass doesn't allow is refused (`DataClassNotAllowedError`). An
+   empty list declares none. It is your code's declaration: nothing reads the input to check it.
+5. **The pinned configuration.** The call uses the approved model, effort and thinking mode,
+   and a response served by another model is refused (`ServedConfigError`).
+
+After the call, only a complete answer that validates as `agent.output`, and whose call was
+written to the audit log, is returned. A model refusal, a cut-off answer, a provider error, a
+timeout, an audit log that can't be opened or written: each raises `Refused`, and nothing is
+filled in to keep going. The caller's job is to send that work to a person.
+
+## What is recorded
+
+Every run appends to the audit log under its `scope`:
+
+- `agent_call`: the agent and manifest version, manifest digest, model, prompt version and hashes,
+  token counts, request IDs, stop reason and time. The input is kept only as a keyed hash (HMAC),
+  never as text or a plain hash.
+- `agent_refused`: the agent and the refusal's type. A refusal after the model was called records
+  the `agent_call` too, so its cost is kept. A refusal is logged whenever the log can be written;
+  when it can't (no audit key in a deployment, a full disk), `Refused` is still raised.
+- `agent_stopped`: each stop made with `stop`, under the scope `_stops`: the agent, the stop's ID
+  and who made it. The reason stays in the stop list, never in the log.
+
+`scope` must be a plain ID (letters, digits and `._:-`, at most 128 characters), because it is
+kept in a log that can't be edited: never a name or an email address. The log is append-only and
+hash-chained, and each entry carries a MAC under the audit key. `verify_audit` reports an entry
+changed, removed or reordered, a removed append-only trigger, and an entry rewritten by someone
+without the key. A whole log rewritten by someone *with* the key is caught only against a chain
+head copied somewhere they can't change: `python -m hall_monitor.audit --db var/audit.sqlite head`
+prints it, and `verify --expect-seq --expect-hash` checks against it.
+
+## The configuration file
+
+One YAML file, `hall-monitor.yaml` by default; unknown keys are refused. It names the
+governance directory, the audit log, the provider, the people (each a person, never a team; at
+least one `risk_approver`) and each agent's hall pass. `record` writes the governance directory
+from it: a manifest per agent, `owners.yaml`, `approvals.yaml` and `stops.yaml`. Commit that
+directory and review every change to it as an approval; don't edit it by hand. `stops.yaml` is
+append-only: recording again keeps every stop.
+
+## Not covered in 0.1
+
+Said plainly, so nobody relies on what isn't there:
+
+- **Only calls through `run` are governed.** Nothing stops an agent's code calling a model
+  directly; agents run in your process, not in isolation.
+- **No tools or actions.** A hall pass may list no tools: the tool catalogue is still the worked
+  examples' own read-only list. Actions your agent takes itself (writing a record, sending an
+  email) are not checked by hall-monitor. A stop blocks the agent's next model call, so code that
+  acts only on a governed answer is blocked with it.
+- **One live provider.** Live runs use the Claude API through hall-monitor's egress-guarded
+  client (`ANTHROPIC_API_KEY`); other providers come with the shared core. The provider interface
+  itself is internal in 0.1: only `ScriptedProvider` is public.
+- **No spending caps or tracing** for adopted agents: budgets (HM-34) and tracing (HM-11) are
+  wired into the worked examples only. Token counts are in every `agent_call` entry.
+- **Demo keys.** A person without a `public_key` gets a key derived from a public seed, and the
+  governance root is the public demo root: anyone can sign as them. That shows the mechanism, not
+  who approved. A deployment sets `HALL_MONITOR_DEPLOYMENT=1`, its own root in
+  `HALL_MONITOR_ROOT_PUBLIC_KEY`, real public keys for every person (sign with `--key PEM`), the
+  audit key in `HALL_MONITOR_AUDIT_KEY` and a floor in `HALL_MONITOR_MIN_OWNERS_GENERATION`;
+  demo keys then approve nothing.
+- **Rollback of the people file.** An older people file the root signed is refused only below
+  the floor in `HALL_MONITOR_MIN_OWNERS_GENERATION`, which a deployment must set and raise with
+  `people_generation`. Nothing in `hall_monitor.adopt` records a generation mark, so without
+  that variable there is no rollback protection. The worked examples' mark
+  (`HALL_MONITOR_OWNERS_MARK`) is shared by every registry on the machine: if it is higher than
+  your `people_generation`, your agents are refused until you raise it.
+- **Stops made by hand.** A stop typed into `stops.yaml` instead of made with `stop` isn't in the
+  audit log, so only review (`check-append-only` in CI) catches its deletion. A log deleted
+  whole is caught only against a copied chain head.
+- **The audit key** sits in `audit.key` beside the log outside a deployment, readable by anyone
+  who can read the log; a deployment must take it from the environment.
+- **Not timed by an outsider yet.** The quickstart is designed for 15 minutes; nobody outside the
+  project has timed it.
+
+## When the shared core lands (release R4)
+
+These change underneath; the names above do not:
+
+- The run's scope is stored in the audit log's `claim_id` column today, and the core renames it
+  `scope_id`. `verify_audit` and the log's entries keep their meaning.
+- Live runs go through provider adapters instead of one client; `provider` gains documented
+  values and the provider interface becomes public.
+- Tools come through a generic, approved catalogue, with the same allow-list and recording the
+  worked examples have; `Agent` gains an optional `tools` field.
+- The governance directory may gain files; `record` writes them.
+
+## Versioning
+
+`API_VERSION` follows the package's 0.x series. Before 1.0, a breaking change to a public name
+raises the minor version (0.1 to 0.2) and is listed below with what to change; additions don't.
+A test checks this page names every public name.
+
+### Changelog
+
+- **0.1** (2026-12-14): first version: `Agent`, `Governance` (`open`, `run`, `stop`,
+  `verify_audit`, `close`), `Refused`, `AuditCheck`, `ScriptedProvider`, `escape`, `AdoptConfig`,
+  `load_config`, the `hall_monitor.adopt` command line and the offline demo.
