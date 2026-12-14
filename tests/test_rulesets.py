@@ -3,8 +3,9 @@
 .github/rulesets/main.json is the ruleset to apply to main (a repository setting only the owner
 can change; the command is in ADR 0047). These tests keep the file meaning what the docs say: no
 bypass, a pull request, the CI jobs as required checks, merge commits only. Whether GitHub holds
-this ruleset is a setting the tests can't see, so until a check compares the two the ruleset is
-declared, not enforced.
+this ruleset is a setting the tests can't see. GitHub has enforced it on main since 14 December
+2026; the independent verifier (bounded-autonomy-verifier) compares the rules in force with this
+file daily, review count included.
 """
 
 from __future__ import annotations

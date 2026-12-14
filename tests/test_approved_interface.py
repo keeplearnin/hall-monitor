@@ -78,7 +78,7 @@ def test_a_changed_tool_definition_is_refused_before_the_model_is_called():
             coverage_check.AGENT_ID,
             registry=REGISTRY,
             client=_client(calls),
-            system=coverage_check.SYSTEM_PROMPT,
+            system=coverage_check.system_prompt(),
             content="c",
             output_format=CoverageFinding,
             prompt_version=coverage_check.PROMPT_VERSION,

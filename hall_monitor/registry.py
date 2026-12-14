@@ -243,8 +243,9 @@ class Registry:
         output schema's hash (output_schema_sha256) and each tool definition's hash by tool name
         (tool_definitions). When given, an agent offered anything else is refused (P1-6).
 
-        approved_prompts maps agent IDs to the approved system-prompt template hash; when given,
-        an agent run with any other prompt is refused.
+        approved_prompts maps agent IDs to the approved hash of the system prompt as sent (the
+        policy wording filled in, for the agents that carry it); when given, an agent run with
+        any other prompt is refused.
 
         stops_path is the stop list, read again on every check so a stop needs no restart;
         None skips it (from_dir always sets it). cleared_stops maps agent IDs to the stops a

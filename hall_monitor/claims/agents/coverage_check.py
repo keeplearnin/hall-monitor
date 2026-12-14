@@ -14,6 +14,7 @@ from hall_monitor.agents.base import (
     run_agent,
 )
 from hall_monitor.claims.agents.rendering import UNTRUSTED_CLAIM_NOTICE, render_claim
+from hall_monitor.claims.data import load_policy_wording
 from hall_monitor.claims.models import (
     ClaimSubmission,
     CoverageAssessment,
@@ -63,6 +64,13 @@ the claim kept.
 )  # inside the hashed template, so editing it needs an approval
 
 
+def system_prompt(wording: str | None = None) -> str:
+    """The system text this agent sends: the template with the policy wording filled in
+    (default: the wording file). Its hash is what the approval pins (HM-01), so an edit to the
+    wording, like an edit to the template, refuses the agent until it is approved again."""
+    return SYSTEM_PROMPT.format(wording=load_policy_wording() if wording is None else wording)
+
+
 @tracing.observe(name=AGENT_ID, as_type="agent")
 def run_coverage_check(
     claim: ClaimSubmission,
@@ -83,8 +91,7 @@ def run_coverage_check(
         AGENT_ID,
         registry=registry,
         client=client or default_client(),
-        system=SYSTEM_PROMPT.format(wording=wording),
-        prompt_template=SYSTEM_PROMPT,
+        system=system_prompt(wording),
         content=content,
         output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,

@@ -153,7 +153,6 @@ def run_agent[T: BaseModel](
     claim_id: str,
     tools: ToolAccess | None = None,
     economy: bool = False,
-    prompt_template: str | None = None,
     carries: frozenset[DataClass] = ALL_DATA_CLASSES,
     delegated: Delegated | None = None,
 ) -> AgentRun[T]:
@@ -165,9 +164,11 @@ def run_agent[T: BaseModel](
     The system prompt is marked for prompt caching: it is stable across claims, and for agents
     that carry the policy wording it is most of the input.
 
-    prompt_template is the system prompt before the policy wording was filled in (the same as
-    system when nothing is filled in). Its hash must match the approved one, or the agent is
-    refused, and it is recorded on the call so the audit trail ties back to the approval.
+    The hash of system, exactly as sent (the policy wording filled in, for the agents that
+    carry it), must match the approved one, or the agent is refused; it is recorded on the call
+    (prompt_template_sha256, the field's name from when only the template was approved) so the
+    audit trail ties back to the approval. There is no separate template argument: what is
+    checked is what the model receives (architect review item 4).
 
     carries is the set of data classes in the input. Anything beyond the manifest's
     data_classes is refused before the model is called; an input that doesn't say is taken to
@@ -191,7 +192,7 @@ def run_agent[T: BaseModel](
         # Its tool calls go through the gateway, which checks them against the grant and records
         # every one, refused or allowed; without it a refused call would leave no record.
         raise ValueError(f"agent {agent_id!r} runs under a grant and needs its tool gateway")
-    template_sha256 = _sha256(prompt_template if prompt_template is not None else system)
+    template_sha256 = _sha256(system)
     manifest = registry.require(agent_id, prompt_sha256=template_sha256)
     registry.check_data(agent_id, carries)
     use_economy = economy and manifest.economy_model is not None

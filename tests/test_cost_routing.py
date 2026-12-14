@@ -76,15 +76,17 @@ def test_system_prompt_is_cacheable_and_cache_use_is_recorded():
         "coverage_check",
         registry=REGISTRY,
         client=SimpleNamespace(messages=SimpleNamespace(parse=parse)),
-        system="the policy wording",
-        prompt_template=coverage_check.SYSTEM_PROMPT,
+        system=coverage_check.system_prompt(),
         content="c",
         output_format=CoverageFinding,
         prompt_version="v",
         claim_id="claim_001",
     )
     [block] = calls[0]["system"]
-    assert block["cache_control"] == {"type": "ephemeral"} and block["text"] == "the policy wording"
+    assert (
+        block["cache_control"] == {"type": "ephemeral"}
+        and block["text"] == coverage_check.system_prompt()
+    )
     assert run.call.cache_read_input_tokens == 1800 and run.call.input_tokens == 200
 
 
