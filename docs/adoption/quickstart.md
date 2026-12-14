@@ -7,14 +7,22 @@ configuration file. Nothing here calls a model until step 5, and step 5 can run 
 Designed to take 15 minutes; not yet timed by someone outside the project. What this does and
 doesn't cover is on the [API page](api.md#not-covered-in-01).
 
-**You need:** Python 3.12 or later, and [uv](https://docs.astral.sh/uv/) (or pip).
+**You need:** Python 3.12 or later, Linux or macOS (`stop` uses POSIX file locks, so it
+doesn't run on Windows yet), and [uv](https://docs.astral.sh/uv/) (or pip).
 
 ## 1. Install, and watch it work (2 minutes)
+
+In your project's directory (run `uv init --bare` first if it isn't a uv project yet):
 
 ```bash
 uv add "hall-monitor @ git+https://github.com/keeplearnin/hall-monitor"
 uv run python -m hall_monitor.adopt.demo
 ```
+
+With pip instead: `pip install "hall-monitor @ git+https://github.com/keeplearnin/hall-monitor"`,
+then drop `uv run` from the commands below. There are no tagged releases yet, so beyond trying it
+out, pin the commit you reviewed: `...hall-monitor@<commit>`. The package brings the worked
+examples' dependencies with it (about 100 packages); a slimmer core comes with release R4.
 
 The demo is offline: a scripted model, no API key, no cost. It shows an agent refused until it
 is approved, the owner's and a risk approver's signatures, changed instructions refused, a stop
@@ -61,7 +69,10 @@ def summarise(ticket_id: str, ticket_text: str) -> TicketSummary | None:
 
 The model and effort now come from the hall pass, not from your code, and so does which data
 classes the agent may see. `carries` is your code's declaration of what this input holds: it is
-checked against the hall pass, but nothing reads the input to confirm it.
+checked against the hall pass, but nothing reads the input to confirm it. Because this code
+passes `carries=["pii"]`, the hall pass in step 3 must list `pii` in `data_classes`; the starter
+file lists none, and a run carrying a class the hall pass doesn't list is refused
+(`DataClassNotAllowedError`).
 `escape` neutralises tags in untrusted text, so a ticket can't close its own `<ticket>` tag and
 pose as instructions. A full example is in
 [`hall_monitor/adopt/example.py`](../../hall_monitor/adopt/example.py).
@@ -72,8 +83,8 @@ pose as instructions. A full example is in
 uv run python -m hall_monitor.adopt init --agent my_agent:AGENT
 ```
 
-That writes a commented starter `hall-monitor.yaml`. Fill in your people and the hall pass.
-The example agent's, as the demo uses it:
+That writes a commented starter `hall-monitor.yaml`. Fill in your people and the hall pass,
+including `data_classes: [pii]` for the code above. The example agent's, as the demo uses it:
 
 ```yaml
 governance_dir: governance
@@ -107,7 +118,7 @@ gets a public demo key, which is fine for trying it out and refused in a deploym
 ## 4. Record and approve (3 minutes)
 
 ```bash
-uv run python -m hall_monitor.adopt record              # writes governance/: review it, commit it
+uv run python -m hall_monitor.adopt record              # writes governance/ and starts var/audit.sqlite
 uv run python -m hall_monitor.adopt sign-owners --demo  # the governance root signs the people
 uv run python -m hall_monitor.adopt sign --as own-1 --demo
 uv run python -m hall_monitor.adopt status              # still refused: needs the second line
@@ -115,9 +126,12 @@ uv run python -m hall_monitor.adopt sign --as risk-1 --demo
 uv run python -m hall_monitor.adopt status              # ticket_summary: ready
 ```
 
-The approval pins the hall pass, the instructions' hash and the output schema's hash. Change any
-of them and the agent is refused until you `record` again and both people sign: bump the
-`version` and `prompt_version` when you do.
+Review `governance/` and commit it. Each `sign` prints what the signer approved: the version,
+owner, risk tier, model, effort, data classes, prompt version and the hashes. The approval pins
+the hall pass, the instructions' hash and the output schema's hash. Change any of them and the
+agent is refused until you `record` again and both people sign: bump the `version` and
+`prompt_version` when you do (`record` refuses the change otherwise). `status` also notes when
+`hall-monitor.yaml` or the agent changed since the last `record`.
 
 ## 5. Run it (1 minute)
 
@@ -149,11 +163,16 @@ uv run python -m hall_monitor.adopt status                       # refused: stop
 uv run python -m hall_monitor.adopt resume stop-0001 --as own-1 --demo
 ```
 
-A stop needs no approval and takes effect on the next run, with no restart. Only the agent's
-owner can clear it, with a signature. A stop is also written to the audit log, so one deleted
-from `governance/stops.yaml` instead of cleared refuses the agent. Add
-`python -m hall_monitor.kill_switch check-append-only BASE HEAD` to your CI to catch an edited
-stop list in review too.
+A stop needs no approval and takes effect on the next run, with no restart. Anyone listed in
+`people` can stop any agent; only the agent's owner can clear the stop, with a signature. A stop
+is also written to the audit log, so one deleted from `governance/stops.yaml`, or with its agent, author or time changed there,
+refuses the agent (its reason isn't in the log, so an edited reason is caught only in review). To catch an edited stop list in review too, compare it with the base
+branch's copy in CI (BASE and HEAD are files):
+
+```bash
+git show origin/main:governance/stops.yaml > /tmp/base-stops.yaml
+uv run python -m hall_monitor.kill_switch check-append-only /tmp/base-stops.yaml governance/stops.yaml
+```
 
 A stop can also land after the agent answered but before your code acts on the answer. Call
 `before_action` immediately before that step, so the answer of an agent stopped since isn't
@@ -183,7 +202,11 @@ uv run python -m hall_monitor.audit --db var/audit.sqlite head   # copy this som
 
 Every run, approved or refused, is an entry. Verification catches an entry changed, removed or
 reordered, and one rewritten without the audit key. Keeping a copy of the head catches a whole
-log rewritten by someone who has the key.
+log rewritten by someone who has the key. Keep `var/` out of version control.
+
+A run never starts a new log by itself: if `var/audit.sqlite` is deleted, every run is refused
+(`AuditLogMissingError`) until someone starts a new one on purpose with
+`python -m hall_monitor.adopt start-audit-log`, after checking the old head they copied.
 
 ## Before you use it for real
 
