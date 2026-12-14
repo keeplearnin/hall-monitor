@@ -103,6 +103,37 @@ Exit gate (run by the verifier):
 - Every pull request runs the supply-chain checks.
 - hall-monitor audit verification detects tampering.
 
+## Adoption track (first, right after the Phase 1 exit)
+
+Work that others adopt is the strongest proof the architecture can offer. The roadmap proves the
+controls are trustworthy; this track shows someone else can use them in 15 minutes. It is built
+first: it starts as soon as the Phase 1 exit gate passes and runs in the first two weeks after it
+(11 to 24 January), ahead of the shared-core work in Phase 2.
+
+**Honest risk.** The quickstart is built on today's entry point, which is still claims-shaped: the
+governed run needs a claim identifier as its scope, and model calls go through a single provider
+client. When the shared core and `scope_id` land in Phase 2, the quickstart and the published
+interface are reworked onto them. CI runs the quickstart on every change, so the rework cannot be
+skipped silently, and the Phase 2 exit gate requires the quickstart to pass on the shared core.
+Building this first also leaves the Phase 2 core work less slack; if the core slips, Phase 3 is
+still not rushed to compensate.
+
+| Deliverable | Done when |
+|---|---|
+| 15-minute quickstart | A small sample agent (a fixture, not a new example workload) is put under hall-monitor with one install of hall-monitor itself and one configuration file: registered, approved, its model calls governed, a stop shown blocking it and its audit trail verified. CI runs the quickstart's commands from a clean checkout with a scripted model client, so the guide cannot drift from the code. |
+| Public governance interface | The calls an adopter makes are published as a small, documented interface marked pre-stable (0.x), with reference documentation, a versioning policy and a changelog of breaking changes. The Phase 2 contract ADR formalises it; everything else is marked internal. |
+| Verifier as the first experience | An adopter can point the independent verifier's Phase 1 challenges at their own agent's configuration and see which pass and which fail, each failure naming the criterion it breaks and what would fix it. Later challenges join as each phase adds them. |
+| Demo and write-up | A three-minute recording, run offline with a scripted model, of a stop blocking an action and a tampered log being caught; and one write-up that says plainly what is verified and what is not. |
+
+**Adoption metric: time to govern a new agent.** Measured from a clean checkout to an agent whose
+model calls go through the governed path, with a stop and an audit verification demonstrated.
+Target: 15 minutes or less, with one configuration file to edit. It is timed by someone who has
+not worked on the code; until a second person is available, the maintainer times it on a clean
+machine and the result is reported as a self-timed measure. It is measured when the track ends
+and again on the shared core at the Phase 2 exit, and it is part of the v0.2 release gate. A
+supporting measure is how many verifier challenges can run against an agent from outside the two
+repositories.
+
 ## Phase 2: Establish one governance core (11 January to 7 February)
 
 **Make both products use the same controls.** Primary criteria: A2, A6, A9. This is the
@@ -133,27 +164,7 @@ Exit gate (run by the verifier):
 - An anchor mismatch triggers an alert.
 - The restore drill succeeds.
 - Sandboxed tests cannot reach the network.
-
-## Adoption track (alongside Phase 2)
-
-Work that others adopt is the strongest proof the architecture can offer. The roadmap proves the
-controls are trustworthy; this track shows someone else can use them in 15 minutes. It runs
-alongside Phase 2, never ahead of it: each item builds on the shared core and contract, so they
-land in the last two weeks of Phase 2, and if the core slips they slip with it.
-
-| Deliverable | Done when |
-|---|---|
-| 15-minute quickstart | A small sample agent (a fixture, not a new example workload) is put under hall-monitor with one install of hall-monitor itself and one configuration file: registered, approved, its model calls governed, a stop shown blocking it and its audit trail verified. CI runs the quickstart's commands from a clean checkout with a scripted model client, so the guide cannot drift from the code. |
-| Public governance contract | The Phase 2 contract is published as a small, documented interface: the calls an adopter makes, reference documentation and a versioning policy. Everything else is marked internal. |
-| Verifier as the first experience | An adopter can point the independent verifier at their own agent's configuration and see which challenges pass and which fail, each failure naming the criterion it breaks and what would fix it. |
-| Demo and write-up | A three-minute recording, run offline with a scripted model, of a stop blocking an action and a tampered log being caught; and one write-up that says plainly what is verified and what is not. |
-
-**Adoption metric: time to govern a new agent.** Measured from a clean checkout to an agent whose
-model calls go through the governed path, with a stop and an audit verification demonstrated.
-Target: 15 minutes or less, with one configuration file to edit. It is timed by someone who has
-not worked on the code; until a second person is available, the maintainer times it on a clean
-machine and the result is reported as a self-timed measure. A supporting measure is how many
-verifier challenges can run against an agent from outside the two repositories.
+- The quickstart passes in CI on the shared core, and the adoption metric is re-measured there.
 
 ## Phase 3: Establish identity and isolation (8 February to 12 March)
 
@@ -223,8 +234,9 @@ coverage and critic agents will have no live accuracy result before 12 March.
    rather than rebuilding controls.
 4. **One exception process.** Every unmet control or infrastructure limitation has an owner, a
    rationale and a review date.
-5. **One release gate.** No v0.2 tag until all eleven criteria have evidence and both repositories
-   pass the agreed exit checks.
+5. **One release gate.** No v0.2 tag until all eleven criteria have evidence, the adoption metric
+   meets its 15-minute target (reported as self-timed if no second person has timed it), and both
+   repositories pass the agreed exit checks.
 
 ## What done means on 12 March 2027
 
@@ -233,8 +245,8 @@ coverage and critic agents will have no live accuracy result before 12 March.
 3. An independent verification suite with reproducible results.
 4. Evidence integrity, identity, approval and stop behaviour tested across process boundaries.
 5. An honest control register with documented limitations.
-6. A quickstart that governs a new agent in 15 minutes or less, timed and reported as described
-   in the adoption track.
+6. A quickstart that governs a new agent in 15 minutes or less on the shared core, timed and
+   reported as described in the adoption track.
 
 Not implied: production certification, regulatory compliance, production-scale resilience, or
 authorisation to automate every business decision.
