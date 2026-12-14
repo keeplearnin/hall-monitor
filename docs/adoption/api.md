@@ -53,11 +53,13 @@ read again each time, so a change takes effect on the next run without a restart
 0. **An audit log.** The log exists where the configuration says. A run never starts a new one
    by itself (`AuditLogMissingError`): `record` starts it for a new governance directory, and
    after a loss someone starts a new one on purpose with `start-audit-log`.
-1. **A hall pass.** The agent has a manifest in the governance directory, and it is active.
+1. **A hall pass.** The agent has a manifest in the governance directory (whether it is active
+   is checked with its approval, in 3).
 2. **A stop is honoured.** An agent with a stop its owner hasn't cleared is refused
    (`AgentStoppedError`). A stop made with `stop` is also in the audit log, so one deleted from
-   or changed in the stop list instead of cleared refuses the agent too (`StopRemovedError`,
-   checked first).
+   the stop list, or with its agent, author or time changed there, refuses the agent too
+   (`StopRemovedError`, checked first). A signed restart dated before its stop was made was
+   signed for another stop and doesn't clear it.
 3. **A signed approval.** Its approval is signed by its owner and by a risk approver who is
    someone else, and the governance root signed the list of people and their keys. The approval
    pins the manifest (model, effort, data classes, owner, version), the instructions' hash, the
@@ -89,7 +91,8 @@ Every run appends to the audit log under its `scope`:
   when it can't (no audit key in a deployment, a full disk), `Refused` is still raised.
 - `agent_stopped`: each stop made with `stop`, under the scope `_stops`: the agent, the stop's ID,
   when it was made and who made it. The reason stays in the stop list, never in the log. A run
-  is refused if a logged stop is missing from the stop list or differs there. `stop` never
+  is refused if a logged stop is missing from the stop list, or its agent, author or time differs
+  there (the reason isn't logged, so an edited reason is caught only by review). `stop` never
   reuses a stop ID that the stop list, the log or a signed restart has used, so a restart signed
   for an old stop can't clear a new one.
 

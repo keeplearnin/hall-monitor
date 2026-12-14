@@ -2285,3 +2285,17 @@ The project owner asked for an adversarial review of R1 (`hall_monitor.adopt`, t
 | 15. Windows: `stop` needs POSIX file locks | Low | Documented, not fixed |
 
 Not fixed, by decision: the package brings the worked examples' dependencies (about 100 packages; a slimmer core is R4's); the agent's own code and the output type's validators aren't pinned by the approval (now on the API page); `carries` stays the caller's declaration.
+
+The governance reviewer then read the fixes and found 7 more problems, all fixed with a test that fails before the change:
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| R1. The stop ID was chosen before the stop list's lock was taken, so two stops made at once collided and one wasn't written (a regression from main) | High | Fixed: `add_stop` takes the reserved IDs and chooses under the lock; six concurrent stops all take effect |
+| R2. In a deployment without its audit key, `status` said ready while a run was refused (`AuditKeyError`) | Medium | Fixed |
+| R3. A corrupt audit log or stop list made `status` show a traceback | Medium | Fixed: reported as refused, as a run is |
+| R4. The docs said an edited stop is caught; only its agent, author and time are compared (the reason is kept out of the log) | Medium | Fixed (docs): an edited reason is caught only in review |
+| R5. `record` started a new log when `approvals.yaml` and the log were both deleted | Low | Fixed: only for a directory with no governance files |
+| R6. A restart signed for an old stop could be pasted back once every record of that ID was lost | Low | Fixed: a restart dated before its stop was made doesn't clear it |
+| R7. No test covered concurrent stops or `status` on a corrupt log | Low | Fixed: the tests above |
+
+`sign` prints what was signed after signing; reviewing before signing is still `git diff governance/` and `status`.

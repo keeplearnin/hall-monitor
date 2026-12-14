@@ -34,7 +34,8 @@ from hall_monitor.governance.approval_signing import (
     today,
     unsigned_by,
 )
-from hall_monitor.governance.audit import AuditLog
+from hall_monitor.governance.audit import KEY_ENV, AuditKeyError, AuditLog
+from hall_monitor.governance.audit import _deployment_key as _key_from_environment
 from hall_monitor.governance.deployment import in_deployment
 from hall_monitor.governance.signing import load_private_key, public_key_b64
 from hall_monitor.kill_switch import STOPS_FILENAME, load_stops
@@ -138,7 +139,7 @@ def record(config: AdoptConfig) -> list[str]:
         )
     # A new governance directory starts its audit log. Later, a missing log is never replaced
     # quietly: runs refuse until someone starts a new one on purpose (start_audit_log).
-    if not (directory / APPROVALS_FILE).exists() and not config.audit_path.exists():
+    if not any(directory.glob("*.yaml")) and not config.audit_path.exists():
         start_audit_log(config)
     directory.mkdir(parents=True, exist_ok=True)
     if not (directory / ".gitignore").exists():
@@ -184,6 +185,11 @@ def start_audit_log(config: AdoptConfig) -> Path:
     except RuntimeError as exc:  # AuditKeyError: a deployment without its audit key
         raise SetupError(f"can't create the audit log: {exc}") from None
     return path
+
+
+def audit_key_missing() -> bool:
+    """In a deployment, whether the audit key a run needs is missing from the environment."""
+    return _key_from_environment() is None
 
 
 def unrecorded(config: AdoptConfig) -> bool:
@@ -331,9 +337,14 @@ def status(config: AdoptConfig) -> dict[str, str]:
     found = problems(config.registry_dir)
     whole = [p for p in found if not p.startswith(_ITEM_PROBLEMS)]
     gov = Governance(config)
-    if config.audit_path.exists():
-        # Read-only, as verify_audit opens it: a normal open puts back a removed trigger.
-        gov._log = AuditLog(config.audit_path, read_only=True)
+    try:
+        if config.audit_path.exists():
+            # Read-only, as verify_audit opens it: a normal open puts back a removed trigger.
+            gov._log = AuditLog(config.audit_path, read_only=True)
+    except Exception as exc:
+        return {
+            a.agent: f"refused: audit log unreadable ({type(exc).__name__})" for a in config.agents
+        }
     try:
         for agent_id, (_, agent) in manifests(config).items():
             if whole:
@@ -341,6 +352,10 @@ def status(config: AdoptConfig) -> dict[str, str]:
                 continue
             prompt = hashlib.sha256(agent.instructions.encode()).hexdigest()
             try:
+                if in_deployment() and audit_key_missing():
+                    raise AuditKeyError(
+                        f"a run can't write the audit log: set {KEY_ENV} (a deployment)"
+                    )
                 gov._preflight(registry, agent)
                 registry.require(agent_id, prompt_sha256=prompt)
                 registry.check_interface(
@@ -353,6 +368,8 @@ def status(config: AdoptConfig) -> dict[str, str]:
                 why = [p for p in found if p.startswith(f"agent {agent_id}: ")]
                 detail = f" ({why[0].split(': ', 1)[1]})" if why else ""
                 out[agent_id] = f"refused: {exc}{detail}"
+            except Exception as exc:  # as a run refuses it: a corrupt log, a bad stop list
+                out[agent_id] = f"refused: {type(exc).__name__}: {exc}"
     finally:
         gov.close()
     return out

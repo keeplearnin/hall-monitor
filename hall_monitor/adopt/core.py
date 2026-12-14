@@ -24,6 +24,7 @@ from hall_monitor.registry import (
     APPROVALS_FILENAME,
     NON_MANIFEST_FILES,
     RESERVED_AGENT_ID,
+    AgentStoppedError,
     DataClass,
     Registry,
     RegistryError,
@@ -246,8 +247,28 @@ class Governance:
         checks the instructions, the data classes and the output schema."""
         registry.get(agent.id)  # UnregisteredAgentError: no hall pass
         self._check_logged_stops(agent.id)
+        self._check_restarts_postdate_stops(agent.id)
         registry.require(agent.id)  # active, no uncleared stop, a signed approval
         self._check_prompt_version(agent)
+
+    def _check_restarts_postdate_stops(self, agent_id: str) -> None:
+        """A restart is signed for a stop ID and a date. One dated before the stop it names was
+        made was signed for an earlier stop with that ID (pasted back from history after the
+        stop list, the log and the approvals were lost): it doesn't clear this stop."""
+        stops = {s.id: s for s in load_stops(self.config.registry_dir / STOPS_FILENAME).stops}
+        entry = (read_yaml(self.config.registry_dir / APPROVALS_FILENAME).get("agents") or {}).get(
+            agent_id
+        )
+        records = entry.get("cleared_stops") if isinstance(entry, dict) else None
+        for record in records if isinstance(records, list) else []:
+            stop = stops.get(record.get("stop")) if isinstance(record, dict) else None
+            if stop is None or stop.agent != agent_id:
+                continue
+            if str(record.get("at")) < stop.stopped_at.date().isoformat():
+                raise AgentStoppedError(
+                    f"agent {agent_id!r} is stopped ({stop.id}: its signed restart is dated "
+                    "before the stop was made, so it was signed for another stop)"
+                )
 
     def _check_logged_stops(self, agent_id: str) -> None:
         """Every stop made through stop() is in the audit log too. One the stop list no longer
@@ -300,7 +321,7 @@ class Governance:
             agent=agent_id,
             by=by,
             reason=reason,
-            stop_id=self._unused_stop_id(),
+            reserved=self._used_stop_ids(),
             header=STOPS_HEADER,
         )
         # Also in the audit log, so a stop deleted from the file is caught (IDs only: the
@@ -325,16 +346,12 @@ class Governance:
             ) from exc
         return stop.id
 
-    def _unused_stop_id(self) -> str:
-        """The next stop ID that no stop list, audit log or signed restart has used. A restart
-        is signed for a stop ID, so an ID used again after the stop list was lost would let an
-        old restart clear a new stop."""
+    def _used_stop_ids(self) -> set[str]:
+        """Stop IDs the audit log or a signed restart has used; add_stop chooses a new ID above
+        them and the stop list's own, under its lock. A restart is signed for a stop ID, so an
+        ID used again after the stop list was lost would let an old restart clear a new stop."""
         directory = self.config.registry_dir
         used: set[str] = set()
-        try:
-            used |= {s.id for s in load_stops(directory / STOPS_FILENAME).stops}
-        except Exception:
-            pass  # add_stop reads the file again and refuses an ID it holds
         approvals = read_yaml(directory / APPROVALS_FILENAME).get("agents")
         for entry in approvals.values() if isinstance(approvals, dict) else []:
             records = entry.get("cleared_stops") if isinstance(entry, dict) else None
@@ -348,8 +365,7 @@ class Governance:
                         used.add(entry["payload"]["stop_id"])
             except Exception:
                 pass  # the append that follows reports an unusable log
-        numbers = [int(m.group(1)) for u in used if (m := re.fullmatch(r"stop-(\d+)", u))]
-        return f"stop-{max(numbers, default=0) + 1:04d}"
+        return {u for u in used if re.fullmatch(r"stop-\d+", u)}
 
     def verify_audit(self) -> AuditCheck:
         """Recompute the audit log's hash chain and keyed MACs, and report any tampering."""

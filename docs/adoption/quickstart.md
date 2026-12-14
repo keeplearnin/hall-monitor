@@ -165,8 +165,8 @@ uv run python -m hall_monitor.adopt resume stop-0001 --as own-1 --demo
 
 A stop needs no approval and takes effect on the next run, with no restart. Anyone listed in
 `people` can stop any agent; only the agent's owner can clear the stop, with a signature. A stop
-is also written to the audit log, so one deleted or edited in `governance/stops.yaml` instead of
-cleared refuses the agent. To catch an edited stop list in review too, compare it with the base
+is also written to the audit log, so one deleted from `governance/stops.yaml`, or with its agent, author or time changed there,
+refuses the agent (its reason isn't in the log, so an edited reason is caught only in review). To catch an edited stop list in review too, compare it with the base
 branch's copy in CI (BASE and HEAD are files):
 
 ```bash

@@ -21,6 +21,7 @@ import argparse
 import os
 import re
 import sys
+from collections.abc import Iterable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -121,15 +122,18 @@ def add_stop(
     stop_id: str | None = None,
     now: datetime | None = None,
     header: str = HEADER,
+    reserved: Iterable[str] = (),
 ) -> Stop:
     """Append a stop. Only appends: existing entries are written back unchanged. The file is
     replaced in one step, so a reader never sees it half-written. A symlinked stop list (a shared
-    store) is written through the link, keeping the target's permissions."""
+    store) is written through the link, keeping the target's permissions. reserved: stop IDs
+    used elsewhere (an audit log, a signed restart) that a new stop's ID must also be above;
+    the ID is chosen under the lock, so two stops made at once both take effect."""
     path = path.resolve()
     with _exclusive(path):
         existing = _raw(path)
         stop = Stop(
-            id=stop_id or _next_id(existing),
+            id=stop_id or _next_id([*existing, *({"id": r} for r in reserved)]),
             agent=agent,
             stopped_by=by,
             stopped_at=now or datetime.now(UTC).replace(microsecond=0),
