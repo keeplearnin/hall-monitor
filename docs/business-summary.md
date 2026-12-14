@@ -186,7 +186,7 @@ always did.
 
 ## What's next
 
-The plan to 12 March 2027 is in [`ROADMAP.md`](../ROADMAP.md): eleven governance properties shown
+The plan to 12 March 2027 is in [`ROADMAP.md`](../ROADMAP.md): the eleven properties of the Bounded Autonomy Standard shown
 to hold across hall-monitor and its sister project for AI-written software, one shared governance
 core, and an independent test suite that tries to break each control. Claims and complaints stay
 as worked examples to test against.

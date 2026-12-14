@@ -24,6 +24,8 @@ from hall_monitor.registry import Registry
 
 AGENT_ID = "coverage_check"
 PROMPT_VERSION = "coverage-check-v6"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = CoverageFinding
 
 SYSTEM_PROMPT = """\
 You are the coverage check step in a travel insurance claims process. You compare one claim \
@@ -84,7 +86,7 @@ def run_coverage_check(
         system=SYSTEM_PROMPT.format(wording=wording),
         prompt_template=SYSTEM_PROMPT,
         content=content,
-        output_format=CoverageFinding,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim.claim_id,
         tools=tools,

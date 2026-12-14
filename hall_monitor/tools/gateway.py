@@ -92,6 +92,21 @@ def _run[T](coro: Coroutine[Any, Any, T]) -> T:
         return pool.submit(asyncio.run, coro).result()
 
 
+async def _list_definitions(server: FastMCP) -> dict[str, dict]:
+    async with Client(server) as client:
+        tools = await client.list_tools()
+    return {
+        t.name: {"name": t.name, "description": t.description, "input_schema": t.input_schema}
+        for t in tools
+    }
+
+
+def tool_definitions(server: FastMCP) -> dict[str, dict]:
+    """The tool definitions a server offers, by name, as the gateway sends them to the model;
+    the approvals pin each one's hash (P1-6)."""
+    return _run(_list_definitions(server))
+
+
 class ToolGateway:
     def __init__(
         self,
@@ -156,12 +171,7 @@ class ToolGateway:
         return call
 
     async def _list_tools(self) -> dict[str, dict]:
-        async with Client(self.server) as client:
-            tools = await client.list_tools()
-        return {
-            t.name: {"name": t.name, "description": t.description, "input_schema": t.input_schema}
-            for t in tools
-        }
+        return await _list_definitions(self.server)
 
     async def _call(self, tool: str, arguments: dict) -> dict:
         async with Client(self.server) as client:
