@@ -62,6 +62,10 @@ class DeskDecision(BaseModel):
     reason: DeskReason
 
 
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = DeskDecision
+
+
 class DeskStep(BaseModel):
     """One step the desk supervisor chose, as the audit log records it: codes and amounts."""
 
@@ -162,7 +166,7 @@ def run_desk_supervisor(
         client=client,
         system=SYSTEM_PROMPT,
         content=render_view(view),
-        output_format=DeskDecision,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=scope,
         # Codes only: CFPB's labels and the agent's codes, nothing personal or financial.

@@ -17,6 +17,8 @@ from hall_monitor.registry import Registry
 
 AGENT_ID = "intake"
 PROMPT_VERSION = "intake-v3"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = IntakeExtraction
 
 SYSTEM_PROMPT = f"""\
 You are the intake step in a travel insurance claims process. You read one claim submission \
@@ -52,7 +54,7 @@ def run_intake(
         client=client or default_client(),
         system=SYSTEM_PROMPT,
         content=join_content(render_claim(claim), feedback),
-        output_format=IntakeExtraction,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim.claim_id,
     )

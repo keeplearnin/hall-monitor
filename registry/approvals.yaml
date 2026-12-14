@@ -13,99 +13,120 @@ adjusters:
 agents:
   claims_supervisor:
     manifest_digest: 0de7daf4855c679f687afce4f7239ce144bc579c6b42e81ffe1422a586aab47c
+    output_schema_sha256: cdc32c019a320c84f4b9644eb5e040701ed569dddd583c6a5b6f88cd6c83ad36
     prompt_sha256: 807ec7586f140561e69384608f24b12d7cf0c09c4c1afcb13fcbf69cbbdef6ac
     prompt_version: claims-supervisor-v1
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-301
-      signature: d1cSu7yRwkBKhQf8OmUiwJkrxy1328eDE5pYNbllYM3GCoHZ/J6a3Uv2XfY9XI2pUWzskBK51z2NwL976BQzCQ==
-    - at: '2026-12-02'
+      signature: eCd6CMELHmRRY3aTs8cLbM3o4qo+0aAMfIwcC5EB5bcNOR4uAbMUfqEuxXcTMN0akuaoqG9/JRlazQ6Dn7V0Dw==
+    - at: '2026-12-14'
       by: risk-101
-      signature: 3ew6xNZMXq9ExhJcZAsO3EnYIWPwxPXTS8ShW58BZ2NcHHecX69Our7uBgVeOo6cXFEDYuUizn64Nt62xbjYCw==
+      signature: 29fyBaupahgTwHudBW+diG/9YJfZL+QZJ+6YENa9riEWgWkeJ/xdkjQn4Lbh3wt0Ct96FulboXHRbitn8HfBAA==
+    tool_definitions: {}
     version: 0.2.0
   complaint_supervisor:
     manifest_digest: e2b9f18bbb6cbd36569a8b4ac985579849d2b6d0c65143603baa69035acf35ad
+    output_schema_sha256: f53fc496f873a30b773a864637944fafc3034bc2d0af115e1f6c5a5f729a465f
     prompt_sha256: 2502da10e974368ce2d4b1798928801a4f78b6e403c659377f13062a127a34a4
     prompt_version: complaint-supervisor-v1
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-501
-      signature: O4Zr+NsigqLOmfKeo89ZdexUthii67bMiu9kZXGSyoh9yqHDFxM8jbJsMRo1slOXziNcfuYISWoR+IjQM1QeCQ==
-    - at: '2026-12-02'
+      signature: U75bz/LyLdLQ9JWws0rtxkaYScUNpstHHVsJB2bOixl2uYMo0iOF8TwwM4HZqfsfDt/5TWdGvfBlVmLY9PlzBw==
+    - at: '2026-12-14'
       by: risk-101
-      signature: u0mFHo7yjwl903lRjG0jboR3PA9LLBjV/lZcmTglHxGgfVFPowNJ6/MsXBw9IlwyprktaP094F+1tsuMEJYvDA==
+      signature: +giIbS89Pr0FyiIO+mYOSXppDs0DhaCEZwhAro3c6IKaGkeglzSMHN2e1NcGx6OxOIhy/eWIqkECvv/nQ7YNDw==
+    tool_definitions: {}
     version: 0.2.0
   complaint_triage:
     manifest_digest: 7cbbb7a0930af30f4a2e8f427635319b1d55bf41b4fa30ac5940763458925475
+    output_schema_sha256: 5cfbfbfc1720c0aa4577225c23c0459f46de245661d53d6d0923bc8fea66c8ce
     prompt_sha256: d601c2769d208f3af2f44cc89168ca4d5230b8d22075104aaae004e7b3d37039
     prompt_version: complaint-triage-v1
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-501
-      signature: MVGwl2EoHvwcaMK8qrPL5bn511mVXqoFhi62VjD0uLpXUREZC7BZElubza902qiuRFrOPKFMDZde21yf6I9LDw==
-    - at: '2026-12-02'
+      signature: qRGfn4dz/cS7BsccKQv1ETsO72MAdc4gXT25t6ayHeLCr89fJoGf7+HnFxp0QOHKR1pCK1vsG0CezDKNdKTbBg==
+    - at: '2026-12-14'
       by: risk-101
-      signature: LyBiKNcvwQRtY4ieDo94QadKGlkyigQlAIkun0sAkAo2bdxgOkJ+hj7shKFtiTRVNMgGJSujpn9nLpuVTB8aAw==
+      signature: FUlIK/xn/t/K+kKcbk1sdShuTwfHDs7LuOgdHiecpUAdjrcRdh/1Q5T13Hi7JXyVsluvBb0wXYI90xt+eI7DAw==
+    tool_definitions: {}
     version: 0.2.0
   coverage_check:
     manifest_digest: 40153cb65205e7546b9d3c3a57a4f01305a17e3277a8bf0b908ed35a8744b6e2
+    output_schema_sha256: 1c6b797709a20ad2bafeb47874c2ac5db5030224fa6edec96957744f9b1089ff
     prompt_sha256: 835e079e7356d587d0703082bf57bb9086fe891b4fd21521876d206495e98b6c
     prompt_version: coverage-check-v6
     signatures:
-    - at: '2026-12-03'
+    - at: '2026-12-14'
       by: own-301
-      signature: H5vVYfB7P74S9ydkL/3iKvNO+N+wjOYbPwwkj6bF8ggEZlAMJzzCDFyxp2ONWo0zIqeCYVxmD49ba61DYIBEDQ==
-    - at: '2026-12-03'
+      signature: WbEHu0KIOSbSvfqvOXcegVeUlazhiBhbVNWZsAYaxaSb3HcJR7jCGiBkVk8QVmBV21b4kY7/wRkl6cC1+OuKDA==
+    - at: '2026-12-14'
       by: risk-101
-      signature: Rk/Al8Pz4g9G1uMVoqfX/wKMKrq5VQ8iCdk5mpmkRejP3VCvVtL4CHUGaFc79H8zaaEAOep+rIjBB1u7Yd95DA==
+      signature: R1pZbsRPjpNm0XywBVPW0gn0grOR8EMRxvQ8ZrJgfQq11p1KO3WqtpSeThWphl9wRcMn55fUhQ/QWvIPHBFHBw==
+    tool_definitions:
+      policy_lookup: 4d9268a4065c0a406900ff2b223b56ddb3e5f8faa294479a78d6e8344f4b23e8
     version: 0.10.0
   critic:
     manifest_digest: 47246efc15f1cfc30ed2888c7ea6b7850cf77b1bf4238fc47dae1d6ccc302cfa
+    output_schema_sha256: c28e3438a4d1665ae679a3af245b9aca3f06b21c5e1505a7e1cb1fca7874defd
     prompt_sha256: d2cec3e1ad206410ee6bc0279331ccb9c07537168f14f07a6c30faf4dc1c8446
     prompt_version: critic-v4
     signatures:
-    - at: '2026-12-03'
+    - at: '2026-12-14'
       by: own-301
-      signature: vs0gZIAPGOBtqG6cTsw6BBDXDXf+vzD6h7jbmlnMC2bjnkC8O3GQL3dkWT6NbG0Rc3HpE+AL8gq0bBN48yIYBg==
-    - at: '2026-12-03'
+      signature: +iLl9fyl8u2T8RkgpOoSwGwRQ0lKYvp0WIVeaddtNpQO1lvDL0edam8air/NCW7dW5vs53nSw63Gv8LmytRUCA==
+    - at: '2026-12-14'
       by: risk-101
-      signature: CCn3XZHgP6uH/DzOQJ83tndCqw6pndVHoFjpYEOHRxcFQkw1Sv+M7uzS5agPbpiHNtIJzNTBeZ8nKj7AvjQiAA==
+      signature: 6tiNShHbfpWzmtBoHt7oNgmbTrcMqm6NRq9TRFnmo2QP5hMf9A7I7wM6puWCnRJfe1gs8nap2F/bAHltxCSzCQ==
+    tool_definitions:
+      claims_history: 1386c1a4941897fa877c93a2ddcc30e878e7cfb321c6c2f34e5248487b2934c3
+      policy_lookup: 4d9268a4065c0a406900ff2b223b56ddb3e5f8faa294479a78d6e8344f4b23e8
     version: 0.6.0
   intake:
     manifest_digest: 88d88e3e999c8a6e2ae712dc04c8f605e40e7d9cb11cdaf922864a2538a77976
+    output_schema_sha256: 2f382a112822aa85f3e37afb84bfd351e699d60fb400a5800f00f244a27a51e2
     prompt_sha256: a1f3e7edeeebb404eb8bd0ddaf61052278701c1622cfd286e1c5bd59bc2332a0
     prompt_version: intake-v3
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-301
-      signature: wdUd4tsAzAgxYC2148jIgGfCkknwvagi5t+tISFD8GLsQzSb6p9X+UwEyVDcj/CtLoLUF8CAlQ2QLrezR0p1Cw==
-    - at: '2026-12-02'
+      signature: ytDaXJNjvqVq40ygivH6AP0KfhDhw2z4Rzfcn78a9ODzJmDIqz37IcDhtzE+6m49UYGH4jlJ6NIdW9/gtn1CAg==
+    - at: '2026-12-14'
       by: risk-101
-      signature: DDPxOVLnoIexwkS8Q4kDxzhy6lFca2mQ44fGRIba5TH4VarILYNDyDoucbMiys2/9vD54u+IES6IniTxU+SZCA==
+      signature: 9gm9+r2n6NfKtZlhN1XPVDaG6D1WX/wtGyKIeMvPXJNhtAWTyullG60aLQGyf12seTpYalfqrhUsrdYUN5ZLAA==
+    tool_definitions: {}
     version: 0.5.0
   recommendation:
     manifest_digest: b9382a6cb3cc12035ed73ab15532c16579198d79051e710633a3660fef54d8ab
+    output_schema_sha256: 63422a6d4755206405584e704fcf32058bbd2f5b0df4548a57a827b8d8b9b36a
     prompt_sha256: b854d7a2b948e1b08083514787424f2d341b748e998acaf858a5a54a9caf0b84
     prompt_version: recommendation-v3
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-301
-      signature: gjnoPrGF6blY4lDOL6ZgVHc2IfqT9V01Xg9jug+OHyLUM8WYFsOfKai4Y7+QSjuhT/Rw81z+b18YblwvlCYdBQ==
-    - at: '2026-12-02'
+      signature: YAnL7msF7VjqBxwC0hZnXyrrTxtQKfG3AAbYrP1idzEqnIj3prA0o4LrvuwgfjABTHf64p9gHiZ9PmzgZQISBg==
+    - at: '2026-12-14'
       by: risk-101
-      signature: C8Hwoc/pYpREE8+yV/DmvtfchlpWCjmO3dqYiQSHQQNxmCYkmSlwNw9kEFoqT/zYKIFEKFecvLfDLQlXkTrKDw==
+      signature: tLZqX0u9S8EYPAJg8blNQm3XV2wjpvvLW9hIFbewks+FhuMbemH3NV8OQ4uBLbuZvXx9DBq3LaooMI7zSfpjBA==
+    tool_definitions: {}
     version: 0.6.0
   risk_fraud:
     manifest_digest: 6dc219b963b8c2e360116f8aaee7277f4ddc954b5104b8ab215dee763f5f6295
+    output_schema_sha256: d09365ede87e0061a34497522542078891a17aa931a4fa64e5ce2fa53c9d1b94
     prompt_sha256: b69322452de055c6ee520caad71512bcb12194d3baede986f84a9ae1fdec467f
     prompt_version: risk-fraud-v2
     signatures:
-    - at: '2026-12-02'
+    - at: '2026-12-14'
       by: own-302
-      signature: Dc/KpjWRHolbExGNiRvOQ9/SlOGlCOge1o7JGoYebtV+fNxQnSc8DfoQUGd0xzbuvon5gFB/ZbDatmJFL60MAg==
-    - at: '2026-12-02'
+      signature: 9/yHuKPR9WkqeqZVJyS+Voh9EAToGN0wKrf/a5Aa0KDBJs6AD8N1GHcKy6CQUAaabFRYlw73IgoiK+tG1iipCg==
+    - at: '2026-12-14'
       by: risk-101
-      signature: I1KkqeVgF8fyTYyq6p/oFSg/2p5zD5deKUBzoJAhaBJqwxY1lPMoiHnhZ4FC7mj1dtnRgDPboHT1SSaA+PXkAQ==
+      signature: wUnA5os5/8BVq+a2L7gAEREsxqj8CiDbOiGCnfJOCbRGBALfLTR41FFhmqV6A7iyGHCl4/wS1PnS1uL/4hm5Aw==
+    tool_definitions:
+      claims_history: 1386c1a4941897fa877c93a2ddcc30e878e7cfb321c6c2f34e5248487b2934c3
+      policy_lookup: 4d9268a4065c0a406900ff2b223b56ddb3e5f8faa294479a78d6e8344f4b23e8
     version: 0.5.0
 budgets:
   digest: ecd53b15b0f4dd5b163a01a6e9a05f97b5e37efaa551094a374d124c85081180

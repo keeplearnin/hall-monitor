@@ -28,7 +28,9 @@ was accountable or could be asked to act.
   the claim and sends it to a person, like any refusal ([ADR 0007](0007-failures-stop-the-claim.md)).
   Just before routing, the pipeline checks again every agent the result rests on, so a claim
   that used the answer of an agent stopped after it gave it goes to a person. A stop made after
-  that check, before the workflow's automatic finish, isn't caught (see Consequences).
+  that check is caught too: the workflow checks every agent that answered for the claim again
+  just before the automatic decision and inside the automatic step, and sends the claim to a
+  person on any refusal (governance hardening, 2026-12-14).
 - **Doubt stops everything.** A missing or unreadable stop list, one with a key twice (YAML
   would keep the last, so `stops: []` added at the end would hide every stop), a stop naming an
   unknown agent (a typo would otherwise leave the intended agent running) or a person not on the
@@ -64,8 +66,8 @@ was accountable or could be asked to act.
 - Stopping takes one command and no approval; restarting takes a reviewed pull request.
 - Every agent check reads a small YAML file. That is cheap at this scale.
 - A call already in flight finishes; the stop applies from the next model or tool call, and
-  from the routing check for claims already under way. The workflow's automatic finish just
-  after routing isn't checked again.
+  from the routing check for claims already under way, and from the automatic decision for
+  claims routed to it.
 - The file only works as a kill switch if the running process reads the same file. On a laptop
   it does; a deployment needs the file (or its replacement) in a store owners can write to at
   once.
