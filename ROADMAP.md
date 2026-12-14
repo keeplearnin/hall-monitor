@@ -231,7 +231,7 @@ What ships:
 
 - A signer interface with a KMS reference back end and a keyless OIDC direction; the root signing
   key kept offline; real keys replacing demonstration keys (deployment mode already refuses
-  demonstration keys, and hardening fix 1 extends that to the audit key).
+  demonstration keys, and since hardening fix 1 it also refuses an audit key held beside the log).
 - Trusted timestamps, and the existing maximum approval age turned on by default in deployment
   mode (today it is optional and judged by the signer's own date).
 - Panel authentication through OIDC, with four roles.
