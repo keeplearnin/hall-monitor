@@ -137,7 +137,7 @@ Exit gate (run by the verifier):
 ## Adoption track (alongside Phase 2)
 
 Work that others adopt is the strongest proof the architecture can offer. The roadmap proves the
-controls are trustworthy; this track shows someone else can use them in an afternoon. It runs
+controls are trustworthy; this track shows someone else can use them in 15 minutes. It runs
 alongside Phase 2, never ahead of it: each item builds on the shared core and contract, so they
 land in the last two weeks of Phase 2, and if the core slips they slip with it.
 
