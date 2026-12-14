@@ -16,11 +16,12 @@ from types import SimpleNamespace
 
 from pydantic import BaseModel
 
-from hall_monitor.agents.base import AgentRefusedError, run_agent
-from hall_monitor.governance.approval_signing import verified_approvals
+from hall_monitor.agents.base import AgentRefusedError, ServedConfigError, run_agent
+from hall_monitor.governance.approval_signing import read_yaml, verified_approvals
 from hall_monitor.governance.audit import AuditLog, EventRecorder
 from hall_monitor.kill_switch import STOPS_FILENAME, add_stop, load_stops
 from hall_monitor.registry import (
+    APPROVALS_FILENAME,
     NON_MANIFEST_FILES,
     RESERVED_AGENT_ID,
     DataClass,
@@ -48,6 +49,21 @@ STOPS_HEADER = (
 
 class StopRemovedError(RegistryError):
     """A stop the audit log holds was deleted from the stop list instead of cleared."""
+
+
+class AuditLogMissingError(RegistryError):
+    """There is no audit log where the configuration says. A run never starts a new one by
+    itself: a deleted log would otherwise take its history, and the stops it records, with it
+    unnoticed. ``record`` creates it for a new governance directory; ``start-audit-log`` starts
+    a new one on purpose."""
+
+
+class StopNotLoggedError(RuntimeError):
+    """The stop is in force (it is in the stop list) but couldn't be written to the audit log."""
+
+    def __init__(self, message: str, *, stop_id: str):
+        super().__init__(message)
+        self.stop_id = stop_id
 
 
 @dataclass(frozen=True)
@@ -126,6 +142,12 @@ class Governance:
     @property
     def _audit(self) -> AuditLog:
         if self._log is None:
+            if not self.config.audit_path.exists():
+                raise AuditLogMissingError(
+                    f"no audit log at {self.config.audit_path}: a run never starts a new one by "
+                    "itself. If it was lost, compare against the chain head you copied, then "
+                    "start a new one on purpose: python -m hall_monitor.adopt start-audit-log"
+                )
             self._log = AuditLog(self.config.audit_path)
         return self._log
 
@@ -157,13 +179,23 @@ class Governance:
         signed by its owner and a risk approver covering this manifest, these instructions and
         this output type, and have no uncleared stop. The served model must be the approved one.
         """
-        if not SCOPE_PATTERN.fullmatch(scope):
+        if not isinstance(scope, str) or not SCOPE_PATTERN.fullmatch(scope):
             raise ValueError("scope: an ID of letters, digits and ._:- (at most 128)")
+        if isinstance(carries, str | bytes):
+            raise ValueError(f"carries: a list of data classes, such as [{carries!r}]")
         carried = frozenset(DataClass(c) for c in carries)  # ValueError for an unknown class
 
         def refuse(exc: Exception, governed: bool) -> Refused:
             reason = type(exc).__name__
-            message = str(exc) if governed else f"{reason} from the model call"
+            if not governed:
+                message = f"{reason} from the model call"
+            elif isinstance(exc, AgentRefusedError) and not isinstance(exc, ServedConfigError):
+                # The model answered, but not with a complete, valid answer (the message
+                # underneath is worded for the worked examples).
+                stop_reason = exc.call.stop_reason
+                message = f"{agent.id} gave no complete answer for {scope} ({stop_reason})"
+            else:
+                message = str(exc)
             return Refused(message, agent_id=agent.id, scope=scope, reason=reason)
 
         try:
@@ -174,8 +206,7 @@ class Governance:
         governed = True
         try:
             registry = Registry.from_dir(self.config.registry_dir)
-            self._check_logged_stops(agent.id)
-            self._check_prompt_version(agent)
+            self._preflight(registry, agent)
             governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
@@ -208,17 +239,37 @@ class Governance:
             raise refused from exc
         return done.output
 
+    def _preflight(self, registry: Registry, agent: Agent) -> None:
+        """The checks a run makes before its model call, in the documented order: a hall pass;
+        no logged stop deleted or changed; active, no uncleared stop and a signed approval of
+        this manifest (registry.require); the approved prompt version. The model call then
+        checks the instructions, the data classes and the output schema."""
+        registry.get(agent.id)  # UnregisteredAgentError: no hall pass
+        self._check_logged_stops(agent.id)
+        registry.require(agent.id)  # active, no uncleared stop, a signed approval
+        self._check_prompt_version(agent)
+
     def _check_logged_stops(self, agent_id: str) -> None:
         """Every stop made through stop() is in the audit log too. One the stop list no longer
-        holds was deleted, not cleared: refuse, since stops.yaml is append-only only by review."""
-        held = {s.id for s in load_stops(self.config.registry_dir / STOPS_FILENAME).stops}
+        holds, or holds with a different time or author, was deleted or replaced, not cleared:
+        refuse, since stops.yaml is append-only only by review."""
+        held = {s.id: s for s in load_stops(self.config.registry_dir / STOPS_FILENAME).stops}
         for entry in self._audit.entries(STOPS_SCOPE):
             payload = entry["payload"]
-            if payload.get("agent_id") == agent_id and payload.get("stop_id") not in held:
+            if payload.get("agent_id") != agent_id:
+                continue
+            stop = held.get(payload.get("stop_id"))
+            stopped_at = payload.get("stopped_at")
+            if (
+                stop is None
+                or stop.agent != agent_id
+                or stop.stopped_by != payload.get("stopped_by")
+                or (stopped_at is not None and stop.stopped_at.isoformat() != stopped_at)
+            ):
                 raise StopRemovedError(
                     f"{payload.get('stop_id')} for {agent_id!r} is in the audit log but was "
-                    f"removed from {STOPS_FILENAME}; every stop is cleared by signature, never "
-                    "by deleting it"
+                    f"removed from {STOPS_FILENAME} or changed there; every stop is cleared by "
+                    "signature, never by deleting or editing it"
                 )
 
     def _check_prompt_version(self, agent: Agent) -> None:
@@ -231,24 +282,74 @@ class Governance:
             )
 
     def stop(self, agent_id: str, *, by: str, reason: str) -> str:
-        """Stop an agent from its next run. Needs no approval; restarting it does (the owner
-        signs: python -m hall_monitor.adopt resume STOP_ID --as OWNER). Returns the stop's ID."""
-        known = {a.id for a in Registry.from_dir(self.config.registry_dir)}
+        """Stop an agent from its next run. Anyone listed in the configuration's people may
+        stop any agent; it needs no approval. Restarting needs the agent owner's signature
+        (python -m hall_monitor.adopt resume STOP_ID --as OWNER). Returns the stop's ID.
+
+        Only the manifests' file names are read, so a broken manifest or approvals file can't
+        block a stop during an incident. The stop is in force once it is in the stop list; if
+        the audit log can't then be written, StopNotLoggedError says so, naming the stop."""
+        directory = self.config.registry_dir
+        known = {f.stem for f in directory.glob("*.yaml") if f.name not in NON_MANIFEST_FILES}
         if agent_id not in known:
-            raise ValueError(f"no agent {agent_id!r} in {self.config.registry_dir}")
+            raise ValueError(f"no agent {agent_id!r} in {directory}")
         if by not in {p.id for p in self.config.people}:
             raise ValueError(f"{by!r} isn't one of the people in the configuration")
-        stops = self.config.registry_dir / STOPS_FILENAME
-        stop = add_stop(stops, agent=agent_id, by=by, reason=reason, header=STOPS_HEADER)
+        stop = add_stop(
+            directory / STOPS_FILENAME,
+            agent=agent_id,
+            by=by,
+            reason=reason,
+            stop_id=self._unused_stop_id(),
+            header=STOPS_HEADER,
+        )
         # Also in the audit log, so a stop deleted from the file is caught (IDs only: the
         # reason may be personal and stays in the stop list).
-        self._audit.append(
-            STOPS_SCOPE,
-            "agent_stopped",
-            by,
-            {"agent_id": agent_id, "stop_id": stop.id, "stopped_by": by},
-        )
+        try:
+            self._audit.append(
+                STOPS_SCOPE,
+                "agent_stopped",
+                by,
+                {
+                    "agent_id": agent_id,
+                    "stop_id": stop.id,
+                    "stopped_by": by,
+                    "stopped_at": stop.stopped_at.isoformat(),
+                },
+            )
+        except Exception as exc:
+            raise StopNotLoggedError(
+                f"{stop.id} is in force: {agent_id} is stopped from its next run. But it "
+                f"couldn't be written to the audit log ({type(exc).__name__}: {exc})",
+                stop_id=stop.id,
+            ) from exc
         return stop.id
+
+    def _unused_stop_id(self) -> str:
+        """The next stop ID that no stop list, audit log or signed restart has used. A restart
+        is signed for a stop ID, so an ID used again after the stop list was lost would let an
+        old restart clear a new stop."""
+        directory = self.config.registry_dir
+        used: set[str] = set()
+        try:
+            used |= {s.id for s in load_stops(directory / STOPS_FILENAME).stops}
+        except Exception:
+            pass  # add_stop reads the file again and refuses an ID it holds
+        approvals = read_yaml(directory / APPROVALS_FILENAME).get("agents")
+        for entry in approvals.values() if isinstance(approvals, dict) else []:
+            records = entry.get("cleared_stops") if isinstance(entry, dict) else None
+            for record in records if isinstance(records, list) else []:
+                if isinstance(record, dict) and isinstance(record.get("stop"), str):
+                    used.add(record["stop"])
+        if self.config.audit_path.exists():
+            try:
+                for entry in self._audit.entries(STOPS_SCOPE):
+                    if isinstance(entry["payload"].get("stop_id"), str):
+                        used.add(entry["payload"]["stop_id"])
+            except Exception:
+                pass  # the append that follows reports an unusable log
+        numbers = [int(m.group(1)) for u in used if (m := re.fullmatch(r"stop-(\d+)", u))]
+        return f"stop-{max(numbers, default=0) + 1:04d}"
 
     def verify_audit(self) -> AuditCheck:
         """Recompute the audit log's hash chain and keyed MACs, and report any tampering."""

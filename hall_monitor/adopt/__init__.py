@@ -12,7 +12,14 @@ notice, except the command lines the API page lists.
 """
 
 from hall_monitor.adopt.config import AdoptConfig, load_config
-from hall_monitor.adopt.core import Agent, AuditCheck, Governance, Refused, ScriptedProvider
+from hall_monitor.adopt.core import (
+    Agent,
+    AuditCheck,
+    Governance,
+    Refused,
+    ScriptedProvider,
+    StopNotLoggedError,
+)
 from hall_monitor.agents.base import escape
 
 API_VERSION = "0.1"
@@ -25,6 +32,7 @@ __all__ = [
     "Governance",
     "Refused",
     "ScriptedProvider",
+    "StopNotLoggedError",
     "escape",
     "load_config",
 ]

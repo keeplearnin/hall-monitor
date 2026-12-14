@@ -35,6 +35,8 @@ quickstart on today's claims-shaped internals risks reworking it when the core l
    written; an answer whose call can't be logged isn't returned. Nothing is filled in to keep
    going (HM-08). A stop made through the interface is logged too (`agent_stopped`), so one
    deleted from the stop list instead of cleared refuses the agent (HM-19).
+   A run never starts a missing audit log by itself, so a deleted log stops every run until
+   someone starts a new one on purpose (`start-audit-log`; review 81).
 5. **Pre-stable versioning.** `API_VERSION` 0.1; a breaking change raises the minor version and
    is listed in the API page's changelog. Everything outside `__all__` is internal. A test checks
    the page names every public name.

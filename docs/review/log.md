@@ -2261,3 +2261,27 @@ The governance reviewer read the branch and found 14 problems; all are fixed, ea
 | 12. The demo with `--dir` failed on a second run in the same directory | Low | Fixed: a non-empty directory is refused |
 | 13. The adopter's stop list told them to run the shipped repository's `approvals resume`, and a broken manifest was reported as a model error | Low | Fixed: an adoption header, and a governance refusal |
 | 14. "A stop blocks it at once" (it is the next run); the docs used `hall_monitor.audit` though only `hall_monitor.adopt` was public; the ADR said all the quickstart's commands ran in tests | Low | Fixed: wording; the audit and stop-list commands are listed as public; `audit head` and `verify-audit` after runs are tested, and the ADR says the live run isn't |
+
+## Review 81 (2026-12-14): a deep review of release R1, the adoption quickstart
+
+The project owner asked for an adversarial review of R1 (`hall_monitor.adopt`, the quickstart, the API page, the demo and the draft write-up) as an architect would make before a CIO demo, and for every finding to be fixed. The quickstart was run from a clean directory as a newcomer would (cold install about 4 seconds on a fast network, 102 packages; the demo about 3 seconds; every command a second or two; not timed by someone outside the project), and the governance was probed with scripted attacks. Each code fix has a test in `tests/test_adopt.py` that fails before the change.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. After the stop list was lost, stop IDs restarted at `stop-0001`, and an old signed restart for that ID cleared the new stop: the agent kept running | High | Fixed: `stop` never reuses an ID the stop list, the log or a signed restart has used; a logged stop is matched on its author and time, not its ID alone |
+| 2. Deleting the audit log and a stop restarted a stopped agent silently: the next run started a fresh, empty log | High | Fixed: a run never starts a log (`AuditLogMissingError`); `record` starts the first; `start-audit-log` starts a new one on purpose. Still caught only against a copied chain head (API page) |
+| 3. `stop` read every manifest, so a broken one blocked a stop during an incident; in a deployment without its audit key, `stop` showed a traceback though the stop was in force | Medium | Fixed: file names only; `StopNotLoggedError`, exit 4, names the stop in force |
+| 4. `status` said ready while a run was refused (a logged stop deleted), named the wrong reason for a whole-directory problem (a deployment setting, an older people file), and gave no hint of an unrecorded change | Medium | Fixed: the run's own checks, the directory problem first, a note on unrecorded changes |
+| 5. `sign` didn't show the signer what they approved | Medium | Fixed: prints version, owner, risk tier, model, effort, data classes, prompt version and hashes |
+| 6. Quickstart step 1: `uv add` fails outside a uv project; no pip path; installs unpinned `main` | Medium | Fixed (docs): `uv init --bare`, pip, pin a commit. No release tags yet: not fixed |
+| 7. The starter file allows no data classes but the quickstart code passes `carries=["pii"]`, so the first run was refused | Medium | Fixed (docs and the starter's comment) |
+| 8. A model refusal said "declined claim" to an adopter | Low | Fixed |
+| 9. `carries="pii"` was read letter by letter | Low | Fixed: a clear `ValueError` |
+| 10. The checks ran out of the documented order (a stopped agent with another prompt version was reported unapproved) | Low | Fixed |
+| 11. The stop list's lock file sat in the directory the quickstart says to commit | Low | Fixed: `record` writes a `.gitignore` there |
+| 12. `check-append-only` takes files, not git refs, with no example, and its messages named `registry/stops.yaml` | Low | Fixed: a CI example; neutral messages |
+| 13. The API page said `load_config` imports the agent modules (it doesn't), and that the generation mark is shared machine-wide (it is per installation) | Low | Fixed (docs) |
+| 14. The README said the demo runs in about three minutes; it runs in seconds, three minutes is the paced recording | Low | Fixed |
+| 15. Windows: `stop` needs POSIX file locks | Low | Documented, not fixed |
+
+Not fixed, by decision: the package brings the worked examples' dependencies (about 100 packages; a slimmer core is R4's); the agent's own code and the output type's validators aren't pinned by the approval (now on the API page); `carries` stays the caller's declaration.
