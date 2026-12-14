@@ -90,7 +90,7 @@ def _refused_participants(registry: Registry, audit: AuditLog, claim_id: str) ->
         if e["event"] == "agent_call" and e["keyed"] is not False
     }
     # The registry the workflow was given read its approvals once, when it loaded; read them
-    # again from disk, so an approval withdrawn since triage counts too (review 73). A registry
+    # again from disk, so an approval withdrawn since triage counts too (review 74). A registry
     # built in memory has no directory and is checked as it is.
     current = registry
     if registry.directory is not None:

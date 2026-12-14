@@ -2173,7 +2173,7 @@ The governance reviewer read the branch and confirmed seven findings, all fixed 
 | 6. "Demo keys rejected in deployment mode" was planned as new, though built (review 57) | Medium | Fixed: Phase 3 replaces demo keys with real ones; fix 1 extends the refusal to the audit key |
 | 7. "No LangGraph" misdescribed the stack; a vendor name in the import-boundary item; fix 3 could be met without the policy wording and rendering | Low | Fixed: "no wider use of LangGraph"; "issue-tracker integrations"; fix 3 covers the full prompt, and a verifier challenge edits prompt wording |
 
-## Review 73 (governance hardening): fixes from the CIO-grade gap analysis
+## Review 74 (governance hardening): fixes from the CIO-grade gap analysis
 
 A gap analysis of the controls themselves (authority, identity, approval, audit integrity, kill switch, separation of duties) ranked four P0 gaps, mostly outside the code: no required checks or reviews on main, demo keys only, audit key custody and anchoring, and vigilant-engine's unapproved releases. This branch fixes the three code gaps in this repository, test-first; the rest are planned.
 
