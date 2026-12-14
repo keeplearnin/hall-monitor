@@ -5,7 +5,8 @@ can change; the command is in ADR 0047). These tests keep the file meaning what 
 bypass, a pull request, the CI jobs as required checks, merge commits only. Whether GitHub holds
 this ruleset is a setting the tests can't see. GitHub has enforced it on main since 14 December
 2026; the independent verifier (bounded-autonomy-verifier) checks daily that the pull request,
-the required checks and the deletion and force-push blocks are in force.
+the required checks and the deletion and force-push blocks are in force, and that the review
+count and code-owner review are the ones it records.
 """
 
 from __future__ import annotations

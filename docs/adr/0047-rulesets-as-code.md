@@ -73,7 +73,8 @@ The "until a check compares them" limit is partly met outside this repository: t
 verifier (`keeplearnin/bounded-autonomy-verifier`) reads the rules in force on `main` daily and
 checks that a pull request and every required check this file names are enforced and that
 deletion and force pushes are blocked. It doesn't yet compare the rest of the file (bypass
-actors, merge methods, strict checks). A row that records the review count (0) and code-owner
-review (off), so that a later requirement for one review is a deliberate change there as well as
-here, is in the verifier's pull request 3, not yet merged. A change in GitHub between runs shows
+actors, merge methods, strict checks). Since its pull request 3 (merged 14 December 2026) a row
+also compares the approving-review count and code-owner review with this file and with the
+values it records (0 and off), so a later requirement for one review is a deliberate change
+there as well as here. A change in GitHub between runs shows
 only at the next run.

@@ -1299,8 +1299,8 @@ controls:
       GitHub's audit log records, not this repository. The tests here check the file, not
       GitHub; the independent verifier checks daily that GitHub enforces the pull request, the
       required checks the file names and the deletion and force-push blocks, not the rest of
-      the file; its row recording the review count (0), so that requiring a review later is a
-      deliberate change there too, is pending (verifier pull request 3). Governance exception (single maintainer): decision D5, ADR 0047; GitHub
+      the file, and that the approving-review count (0) and code-owner review (off) are the ones
+      it records, so requiring a review later is a deliberate change there too. Governance exception (single maintainer): decision D5, ADR 0047; GitHub
       doesn't count an author's approval of their own pull request, so one person can still
       write and merge a change that passes CI, and the required checks are the only gate:
       status checks, not independent review. When a
