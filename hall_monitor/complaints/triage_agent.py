@@ -80,6 +80,10 @@ class ComplaintTriage(BaseModel):
     draft_acknowledgement: str = Field(max_length=1200)
 
 
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = ComplaintTriage
+
+
 SYSTEM_PROMPT = f"""\
 You prepare consumer complaints for a person on a company's complaint desk. You read one \
 complaint and write a short summary for the person, a category, an urgency, your confidence, \
@@ -146,7 +150,7 @@ def run_complaint_triage(
         client=client,
         system=SYSTEM_PROMPT,
         content=content,
-        output_format=ComplaintTriage,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=scope_id,
         carries=CARRIES,

@@ -35,6 +35,7 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor import strict_yaml
+from hall_monitor.agents.base import output_schema_sha256, tool_definition_sha256
 from hall_monitor.budgets import load_budgets
 from hall_monitor.claims.agents import (
     coverage_check,
@@ -50,6 +51,7 @@ from hall_monitor.claims.rollout import (
     load_rollout,
     load_shadow_agreement,
 )
+from hall_monitor.claims.tool_server import build_server as build_claims_server
 from hall_monitor.complaints import supervisor as complaint_supervisor
 from hall_monitor.complaints import triage_agent
 from hall_monitor.governance.approval_signing import (
@@ -86,6 +88,7 @@ from hall_monitor.registry import (
     AgentManifest,
     check_no_send,
 )
+from hall_monitor.tools.gateway import tool_definitions
 
 CLAIMS_MODULES = (intake, coverage_check, risk_fraud, critic, recommendation, supervisor)
 COMPLAINT_MODULES = (triage_agent, complaint_supervisor)
@@ -96,6 +99,13 @@ AGENT_MODULES: dict[str, ModuleType] = {m.AGENT_ID: m for m in CLAIMS_MODULES + 
 def prompt_sha256(module: ModuleType) -> str:
     """Hash of the agent's system prompt template, before the policy wording is filled in."""
     return hashlib.sha256(module.SYSTEM_PROMPT.encode()).hexdigest()
+
+
+def _tool_definitions() -> dict[str, dict]:
+    """The tool definitions agents can be offered: the claims records server's, built from the
+    synthetic data (no agent is offered the complaint desk's CFPB tool, which only its pipeline
+    calls; an agent offered a tool not recorded here is refused)."""
+    return tool_definitions(build_claims_server())
 
 
 def current_approvals(
@@ -113,6 +123,7 @@ def current_approvals(
     if previous is None:
         previous = read_yaml(DEFAULT_REGISTRY_DIR / APPROVALS_FILENAME).get("agents") or {}
     resume = resume or {}
+    definitions = _tool_definitions()
     agents = {}
     for manifest in manifests if manifests is not None else _manifests():
         check_no_send(manifest)
@@ -121,6 +132,14 @@ def current_approvals(
         if module is not None:
             entry["prompt_version"] = module.PROMPT_VERSION
             entry["prompt_sha256"] = prompt_sha256(module)
+            # What the model is offered besides its prompt (P1-6): the schema it fills and
+            # each tool definition on its allow-list.
+            entry["output_schema_sha256"] = output_schema_sha256(module.OUTPUT_FORMAT)
+            entry["tool_definitions"] = {
+                name: tool_definition_sha256(definitions[name])
+                for name in manifest.allowed_tools
+                if name in definitions
+            }
         cleared = list((previous.get(manifest.id) or {}).get("cleared_stops") or [])
         record = resume.get(manifest.id)
         if record is not None and record not in cleared:
