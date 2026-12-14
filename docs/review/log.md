@@ -2261,3 +2261,20 @@ The governance reviewer read the branch and found 14 problems; all are fixed, ea
 | 12. The demo with `--dir` failed on a second run in the same directory | Low | Fixed: a non-empty directory is refused |
 | 13. The adopter's stop list told them to run the shipped repository's `approvals resume`, and a broken manifest was reported as a model error | Low | Fixed: an adoption header, and a governance refusal |
 | 14. "A stop blocks it at once" (it is the next run); the docs used `hall_monitor.audit` though only `hall_monitor.adopt` was public; the ADR said all the quickstart's commands ran in tests | Low | Fixed: wording; the audit and stop-list commands are listed as public; `audit head` and `verify-audit` after runs are tested, and the ADR says the live run isn't |
+
+## Review 82 (2026-12-14): the quickstart timed, and the afternoon packet
+
+The project owner asked for the quickstart's time to be written down (the commit, the minutes, what was skipped) and for one packet a second team can start from, with a pointer at the top of the README. The quickstart was run from an empty directory on a fresh container at `baedcce`, the head of PR 135 (which changes the quickstart): its commands took 33 seconds including the install. That is command time from a scripted run, not a person's time, and `docs/adoption/timing.md` and the quickstart say so. `docs/adoption/README.md` is the packet: the quickstart, "Not covered in 0.1", and the verifier's limits. Docs only.
+
+The governance reviewer read the branch and found 8 problems; all are fixed in the docs, one with a matching line in the verifier repository.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The quickstart said "every command on this page" took 33 seconds, but the page on main (no `uv init --bare`, no `data_classes` step) fails at step 1 from an empty directory; the run followed PR 135's page | High | Fixed: the sentence names the commands as of `baedcce` and what PR 135 adds; this PR should merge after PR 135 |
+| 2. The pip alternative and step 6's CI check weren't run, and the record didn't say so | Medium | Fixed: both are in Skipped, on the record and the quickstart |
+| 3. The record listed one problem found while timing and left out the two that would block a literal run of main's page | Medium | Fixed: all three listed, with where each is fixed |
+| 4. The verifier's Limits section doesn't say it can't drive an adopter's agent, though the packet sends readers there for that | Medium | Fixed: a Limits line in the verifier repository, and the packet's row also points to its own "What the verifier checks today" |
+| 5. "104 packages" counted the list's header lines | Low | Fixed: "about 100" |
+| 6. Quoted `ok, 4 entries`; the CLI prints `ok: 4 entries` | Low | Fixed |
+| 7. The packet said the verifier attacks the claims example and vigilant-engine; open verifier PR 2 also drives `hall_monitor.adopt` with its own configuration | Low | Fixed: "the project's own examples, each with its own configuration" |
+| 8. If PR 135 changes again before merging, `baedcce` isn't the page that ships | Low | Logged in the timing record: check the merged page against it, or time it again |
