@@ -17,7 +17,7 @@ on:
           - baseline        # 36 claims x 3 trials, about $4
           - critic_seeded   # planted errors, about $2
           - adversarial     # attack suite, about $1
-          - fairness        # name swap, about $10
+          - fairness        # name swap, about $11
 
 permissions:
   contents: read
