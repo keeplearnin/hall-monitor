@@ -38,7 +38,9 @@ uv run python -m hall_monitor.no_send check        # nothing in the tree can sen
 - **Change control:** a prompt or manifest change needs a version bump and a reviewed, signed
   approval (see "Record and sign an approval"); until it is approved the agent is refused at
   run time.
-  `main` has no required status check or review, so CI failing doesn't block a merge (a known gap).
+  Since 14 December 2026 `main` requires a pull request and both CI checks, so CI failing blocks
+  a merge; it requires zero approving reviews, there is one maintainer, CODEOWNERS doesn't bind,
+  and the owner can edit the ruleset in GitHub (a known gap, ADR 0047).
 
 ## Stop an agent (the kill switch)
 

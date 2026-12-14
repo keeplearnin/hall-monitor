@@ -126,8 +126,8 @@ What ships:
   Since 14 December, `main` in both repositories requires a pull request and the two named checks
   ("Lint and tests", "Dependency scan and SBOM") and blocks deletion and force pushes; it requires
   zero approving reviews, there is one maintainer, CODEOWNERS still does not bind, and the owner
-  can edit the ruleset in GitHub (the verifier records the review count, so requiring one is a
-  deliberate change). Approvals now bind the coverage and critic agents' system prompt with the
+  can edit the ruleset in GitHub (a verifier row recording the review count, so requiring one is
+  a deliberate change, is in review). Approvals now bind the coverage and critic agents' system prompt with the
   policy wording filled in. Still to do in R1: how the claim and earlier answers are rendered
   into the request (`render_claim`, `render_feedback`) is not yet bound by the approval.
 - The verifier skeleton with the four R1 challenges.
