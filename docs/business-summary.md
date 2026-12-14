@@ -186,12 +186,12 @@ always did.
 
 ## What's next
 
-The plan to 12 March 2027 is in [`ROADMAP.md`](../ROADMAP.md): the eleven properties of the Bounded Autonomy Standard shown
+The four-week plan to 10 January 2027 is in [`ROADMAP.md`](../ROADMAP.md): the eleven properties of the Bounded Autonomy Standard shown
 to hold across hall-monitor and its sister project for AI-written software, one shared governance
 core, and an independent test suite that tries to break each control. Claims and complaints stay
 as worked examples to test against.
 
-| Deferred until after 12 March | Why |
+| Deferred until after 10 January | Why |
 |---|---|
 | Live results: a scored run of the current AI steps, the attack tests and the fairness test | Each is a paid model run; none is planned in this period |
 | A team of AIs on one complaint | A new workload feature; the rules it would run under are built |
