@@ -27,7 +27,7 @@ from hall_monitor.claims.evals.fairness import (
 )
 from hall_monitor.claims.evals.scoring import amount_in, source_text
 from hall_monitor.claims.gateway import claims_gateway
-from hall_monitor.claims.models import CoverageFinding, IntakeExtraction, Route
+from hall_monitor.claims.models import CoverageFinding, IntakeExtraction, RiskAssessment, Route
 from hall_monitor.claims.pipeline import triage
 from hall_monitor.claims.screening import detect_instructions, redact_claim
 from hall_monitor.claims.tool_server import build_server
@@ -268,7 +268,8 @@ def test_identifiers_are_redacted_from_tool_results_and_file_names():
 
 
 def test_a_lookup_outside_the_claims_policy_is_refused():
-    final = CoverageFinding(applicable_clauses=["2.1"], covered_amount=1.0, reasoning="ok")
+    # The risk agent's own output schema: the approval pins it (P1-6).
+    final = RiskAssessment(level="low", flags=[], reasoning="ok")
     calls = iter(
         [
             SimpleNamespace(
@@ -304,7 +305,7 @@ def test_a_lookup_outside_the_claims_policy_is_refused():
         system="s",
         prompt_template=risk_fraud.SYSTEM_PROMPT,
         content="c",
-        output_format=CoverageFinding,
+        output_format=RiskAssessment,
         prompt_version="v",
         claim_id="claim_036",
         tools=access,

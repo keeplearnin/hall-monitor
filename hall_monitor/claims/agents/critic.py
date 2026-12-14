@@ -25,6 +25,8 @@ from hall_monitor.registry import Registry
 
 AGENT_ID = "critic"
 PROMPT_VERSION = "critic-v4"
+# The schema the model must fill: pinned by hash in the agent's approval (P1-6).
+OUTPUT_FORMAT = CriticReview
 
 SYSTEM_PROMPT = """\
 You are the critic in a travel insurance claims process. Three steps have already worked on \
@@ -87,7 +89,7 @@ def run_critic(
         system=SYSTEM_PROMPT.format(wording=wording),
         prompt_template=SYSTEM_PROMPT,
         content=content,
-        output_format=CriticReview,
+        output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
         claim_id=claim.claim_id,
         tools=tools,
