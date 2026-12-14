@@ -799,3 +799,56 @@ def test_the_drill_still_counts_a_call_whose_check_ran_after_the_stop(monkeypatc
     monkeypatch.setattr(Registry, "_check_stops", lambda self, agent_id: None)
     row = _drill_with_stop_at(monkeypatch, "claims_supervisor")
     assert row["calls_started_after_stop"] >= 1
+
+
+def test_a_stop_after_triage_keeps_the_claim_from_the_automatic_decision(registry_dir, monkeypatch):
+    """A stop written between triage and the automatic decision must still send the claim to a
+    person: the automatic route is where money moves with no one looking (P1-5)."""
+    import hall_monitor.claims.workflow as workflow_module
+    from hall_monitor.claims.workflow import open_workflow
+
+    registry = Registry.from_dir(registry_dir)
+    claim = next(c for c in iter_claims() if c.claim_id == "claim_001")
+    pack = workflow_module.build_evidence_pack
+
+    def stop_then_pack(*args, **kwargs):
+        _stop(registry_dir)  # triage is done and routed the claim automatically; now a stop
+        return pack(*args, **kwargs)
+
+    monkeypatch.setattr(workflow_module, "build_evidence_pack", stop_then_pack)
+    db = registry_dir.parent / "checkpoints.sqlite"
+    with open_workflow(
+        db,
+        audit_db=db.with_name("audit.sqlite"),
+        registry=registry,
+        gateway=claims_gateway(registry),
+        wording=load_policy_wording(),
+        client=fake_client(outputs_from_truth(load_ground_truth(claim.claim_id))),
+    ) as workflow:
+        status = workflow.submit(claim)
+    assert status["state"] == "waiting_for_adjuster"
+    assert "final" not in status or not status["final"]
+
+
+def test_the_automatic_step_checks_the_participants_again(registry_dir, monkeypatch):
+    """Defence in depth: should a stop land between the route and the automatic step, that step
+    refuses too, and the claim needs a person rather than being paid."""
+    import hall_monitor.claims.workflow as workflow_module
+    from hall_monitor.claims.workflow import open_workflow
+
+    registry = Registry.from_dir(registry_dir)
+    claim = next(c for c in iter_claims() if c.claim_id == "claim_001")
+    answers = iter([[], ["intake"]])  # allowed at the route, refused at the automatic step
+    monkeypatch.setattr(workflow_module, "_refused_participants", lambda *a: next(answers))
+    db = registry_dir.parent / "checkpoints.sqlite"
+    with open_workflow(
+        db,
+        audit_db=db.with_name("audit.sqlite"),
+        registry=registry,
+        gateway=claims_gateway(registry),
+        wording=load_policy_wording(),
+        client=fake_client(outputs_from_truth(load_ground_truth(claim.claim_id))),
+    ) as workflow:
+        with pytest.raises(ValueError, match="intake may no longer run"):
+            workflow.submit(claim)
+        assert workflow.status(claim.claim_id)["state"] == "needs_a_person"
