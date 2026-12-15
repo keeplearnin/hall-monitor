@@ -101,8 +101,11 @@ controls:
       - tests/test_signed_approvals.py::test_a_key_swapped_in_the_owners_file_approves_nothing
       - tests/test_signed_approvals.py::test_loosening_the_rollout_needs_a_risk_approver
       - tests/test_day_one_drill.py::test_the_drill_fails_when_approval_signatures_are_not_checked
-      - tests/test_rendering_approval.py::test_a_changed_renderer_refuses_the_agent_before_the_model
+      - tests/test_rendering_approval.py::test_a_changed_rendering_refuses_the_agent_before_the_model
       - tests/test_rendering_approval.py::test_each_claim_readers_approval_pins_its_request_rendering
+      - tests/test_rendering_approval.py::test_the_pin_covers_the_agents_own_module_and_the_shared_renderers
+      - tests/test_rendering_approval.py::test_a_call_that_declares_no_rendering_is_refused_when_the_approval_pins_one
+      - tests/test_rendering_approval.py::test_feedback_reaches_an_agent_only_as_typed_problems_it_renders_itself
     evidence:
       - evals/results/day-one-drill/report.md
     nist: [GOVERN 1.6, GOVERN 2.1, MAP 1.1, MANAGE 2.4]
@@ -149,14 +152,15 @@ controls:
       are the claims records server's, so an agent offered another server's tool is refused
       until its approval records it. The handoff tool's definition is code built from the
       manifest's may_delegate_to, which the manifest digest pins, not hashed itself. How the
-      claim and earlier answers are rendered into the request (render_claim, escape,
-      join_content, render_json, render_feedback) is pinned since review 88 for the four agents
-      that read the claim (intake, coverage, risk, critic) as a hash of those functions' own
-      source; code they call that isn't listed with them isn't covered, and a change there
-      doesn't make published results stale (the gate compares the manifest and prompt hashes).
-      The recommendation agent and the claims supervisor (render_json of agent outputs and a
-      code-built view), the complaint triage agent (render_complaint) and the desk supervisor
-      declare no renderers yet: a change to how theirs is rendered needs no new approval.
+      claim and earlier answers are rendered into the request is pinned since review 88 for
+      the four agents that read the claim (intake, coverage, risk, critic): a hash of the agent's
+      own module, claims/agents/rendering.py and the shared renderers, as imported; revision
+      feedback reaches them only as typed problems they render themselves. Code changed in
+      memory by the running process isn't covered, and results scored before review 88 recorded
+      no rendering hash, so they are judged on the manifest and prompt. The recommendation agent
+      and the claims supervisor (render_json of agent outputs and a code-built view), the
+      complaint triage agent (render_complaint) and the desk supervisor pin no rendering yet: a
+      change to how theirs is rendered needs no new approval.
       The owner is checked against the list of people when the registry
       loads, and the kill switch (HM-19) records the owner ID given for each stop; risk tier is an inventory
       field that nothing reads at run time.

@@ -36,10 +36,10 @@ from dataclasses import dataclass, field
 
 import anthropic
 
-from hall_monitor.agents.base import ToolAccess, render_feedback
+from hall_monitor.agents.base import Feedback, ToolAccess
 from hall_monitor.claims.agents.coverage_check import run_coverage_check
 from hall_monitor.claims.agents.critic import run_critic
-from hall_monitor.claims.agents.intake import run_intake
+from hall_monitor.claims.agents.intake import policy_number_feedback, run_intake
 from hall_monitor.claims.agents.recommendation import run_recommendation
 from hall_monitor.claims.agents.risk_fraud import run_risk_fraud
 from hall_monitor.claims.agents.supervisor import (
@@ -299,11 +299,7 @@ def _run_intake(ctx: _Context, state: _State) -> None:
     run, claim = ctx.run, ctx.claim
     feedback = None
     if run.extraction is not None and state.policy is None:
-        problem = (
-            f"No policy record matches policy_number {run.extraction.policy_number!r}. Find the "
-            "policy number in the claim and copy it exactly."
-        )
-        feedback = render_feedback(run.extraction, [problem])
+        feedback = policy_number_feedback(run.extraction)
     state.intake_runs += 1
     _check_spend(ctx)
     state.agents.append("intake")
@@ -336,7 +332,7 @@ def _run_intake(ctx: _Context, state: _State) -> None:
 
 
 def _run_coverage(
-    ctx: _Context, state: _State, feedback: str | None = None, *, revision: bool = False
+    ctx: _Context, state: _State, feedback: Feedback | None = None, *, revision: bool = False
 ) -> CoverageAssessment:
     _check_spend(ctx)
     _recheck(ctx)  # a stop since the last agent answered (inside a revision round too)
@@ -363,7 +359,7 @@ def _run_coverage(
     return coverage
 
 
-def _run_risk(ctx: _Context, state: _State, feedback: str | None = None) -> RiskAssessment:
+def _run_risk(ctx: _Context, state: _State, feedback: Feedback | None = None) -> RiskAssessment:
     _check_spend(ctx)
     _recheck(ctx)
     state.agents.append("risk_fraud")

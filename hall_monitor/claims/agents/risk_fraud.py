@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+
 import anthropic
 
 from hall_monitor import tracing
 from hall_monitor.agents.base import (
     AgentRun,
+    Feedback,
     ToolAccess,
     default_client,
     escape,
@@ -16,6 +19,7 @@ from hall_monitor.agents.base import (
     rendering_sha256,
     run_agent,
 )
+from hall_monitor.claims.agents import rendering
 from hall_monitor.claims.agents.rendering import UNTRUSTED_CLAIM_NOTICE, render_claim
 from hall_monitor.claims.models import ClaimSubmission, IntakeExtraction, RiskAssessment
 from hall_monitor.registry import Registry
@@ -24,14 +28,6 @@ AGENT_ID = "risk_fraud"
 PROMPT_VERSION = "risk-fraud-v3"
 # The schema the model must fill: pinned by hash in the agent's approval (P1-6).
 OUTPUT_FORMAT = RiskAssessment
-# The code that renders the claim and earlier answers into its request: pinned by hash in
-# its approval (rendering_sha256), so an edit to it needs a new approval.
-RENDERERS = (render_json, render_claim, join_content, render_feedback, escape)
-
-
-def request_rendering_sha256() -> str:
-    return rendering_sha256(*RENDERERS)
-
 
 SYSTEM_PROMPT = f"""\
 You are the risk and fraud step in a travel insurance claims process. You look for signs that \
@@ -75,13 +71,13 @@ def run_risk_fraud(
     extraction: IntakeExtraction,
     registry: Registry,
     client: anthropic.Anthropic | None = None,
-    feedback: str | None = None,
+    feedback: Feedback | None = None,
     tools: ToolAccess | None = None,
 ) -> AgentRun[RiskAssessment]:
     content = join_content(
         render_json("intake_extraction", extraction),
         render_claim(claim),
-        feedback,
+        Feedback.rendered(feedback),
     )
     return run_agent(
         AGENT_ID,
@@ -91,7 +87,21 @@ def run_risk_fraud(
         content=content,
         output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
-        rendering_sha256=request_rendering_sha256(),
+        rendering_sha256=REQUEST_RENDERING_SHA256,
         claim_id=claim.claim_id,
         tools=tools,
     )
+
+
+# How its request is built: this module (run_*, the tags and order, the feedback it accepts) and
+# the shared renderers, as imported. Its approval pins the hash (rendering_sha256), so an edit to
+# any of them refuses the agent until it is approved again (review 88).
+REQUEST_RENDERING_SHA256 = rendering_sha256(
+    sys.modules[__name__],
+    rendering,
+    escape,
+    render_json,
+    join_content,
+    render_feedback,
+    Feedback,
+)

@@ -307,6 +307,7 @@ def test_a_lookup_outside_the_claims_policy_is_refused():
         content="c",
         output_format=RiskAssessment,
         prompt_version="v",
+        rendering_sha256=risk_fraud.REQUEST_RENDERING_SHA256,
         claim_id="claim_036",
         tools=access,
     )

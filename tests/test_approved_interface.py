@@ -60,6 +60,7 @@ def test_a_changed_output_schema_is_refused_before_the_model_is_called():
             content="c",
             output_format=Loosened,
             prompt_version=intake.PROMPT_VERSION,
+            rendering_sha256=intake.REQUEST_RENDERING_SHA256,
             claim_id="claim_001",
         )
     assert calls == []
@@ -82,6 +83,7 @@ def test_a_changed_tool_definition_is_refused_before_the_model_is_called():
             content="c",
             output_format=CoverageFinding,
             prompt_version=coverage_check.PROMPT_VERSION,
+            rendering_sha256=coverage_check.REQUEST_RENDERING_SHA256,
             claim_id="claim_001",
             tools=ToolAccess(gateway, scope_policy="WTP-ESS-123456"),
         )

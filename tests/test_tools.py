@@ -130,6 +130,7 @@ def test_tool_loop_runs_calls_through_the_gateway(tool, allowed):
         content="c",
         output_format=CoverageFinding,
         prompt_version="v",
+        rendering_sha256=coverage_check.REQUEST_RENDERING_SHA256,
         claim_id="claim_001",
         tools=access,
     )

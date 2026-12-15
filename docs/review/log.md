@@ -2361,3 +2361,19 @@ The governance reviewer read the draft section and confirmed 7 findings. All are
 | 5. The afternoon packet said the verifier's daily run asks the adoption questions. The scheduled run uses the verifier's default branch, an older branch that doesn't have them | Medium | Fixed: the packet says every change to the verifier's `main` runs them, and the daily run will once `main` is the default |
 | 6. README roadmap item 36 still listed the verifier challenges and branch protection as the rest of R1. vigilant-engine's README said its ruleset isn't applied | Medium | Fixed in both READMEs |
 | 7. The 33 seconds didn't say which steps were skipped. The default-branch bullet named only two of the missing probes | Low | Fixed |
+
+## Review 88 (2026-12-15): approvals pin how the claim and earlier answers are rendered
+
+The last open part of HM-01 for the claims agents: an approval pinned the manifest, the system prompt (with the policy wording filled in), the output schema and the tool definitions, but not the code that renders the claim and earlier answers into the request (`render_claim`, `render_feedback`), so a change there (such as review 6's ampersand escaping) needed no new approval. Now the four agents that read the claim (intake, coverage, risk, critic) compute, when imported, a hash of their own module, `claims/agents/rendering.py` and the shared renderers (`REQUEST_RENDERING_SHA256`); the approval pins it as `rendering_sha256`, and `run_agent` refuses before the model is called when the two differ. Revision feedback reaches these agents only as a typed `Feedback` (the previous answer and the problems) that the agent renders itself. `PROMPT_VERSION`s raised (intake-v4, coverage-check-v7, risk-fraud-v3, critic-v5) and re-approved with the demo keys; the bytes the model receives are unchanged. Results now record the rendering hash, and the gate and model cards treat a different one as stale. The recommendation agent, both supervisors and the complaint triage agent pin no rendering yet (HM-01 gaps).
+
+The governance reviewer read the first version of the branch and confirmed 7 findings. Six are fixed here; one belongs to the roadmap's own pull request.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The pin hashed a list of renderer functions, not the agent's `run_*` body, its tags or the feedback strings callers build, so an edit to any of those still ran unapproved | High | Fixed: the hash covers the agent's whole module, `rendering.py` and the shared renderers; feedback is a typed `Feedback` the agent renders, so callers can't pass free text; the policy-number problem is written in intake's module (`policy_number_feedback`) |
+| 2. ADR 0003 said a changed rendering makes results stale, but nothing compared it | High | Fixed: eval results record `rendering_sha256`; `evals.gate` and the model cards compare it when it is recorded; results scored before this review recorded none and are judged on the manifest and prompt, as the ADR now says |
+| 3. A call that gave no rendering hash skipped the check | Medium | Fixed: when the approval pins one, a call that gives none is refused |
+| 4. The source was re-read from disk on every call, and an unreadable source crashed the run | Medium | Fixed: computed once at import; unreadable source gives `source-unavailable`, which `approvals` refuses to record and `run_agent` refuses to run |
+| 5. `ROADMAP.md` still says `render_claim` and `render_feedback` aren't bound | Medium | Not here: `ROADMAP.md`'s "Where it stands" is edited in the roadmap's own pull requests (hall-monitor 139, vigilant-engine 30); passed on to them |
+| 6. No review log entry | Low | Fixed: this entry |
+| 7. A malformed pin in `approvals.yaml` wasn't tested | Low | Fixed: it refuses only that agent |

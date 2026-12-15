@@ -428,17 +428,21 @@ class Registry:
             )
 
     def check_rendering(self, agent_id: str, rendering_sha256: str | None) -> None:
-        """Refuse an agent whose request was rendered by code its approval doesn't pin. An agent
-        that declares its renderers (rendering_sha256 given) needs an approval that pins exactly
-        that hash; one that declares none is not checked (the adoption interface's agents, and
-        the claims agents that render no claim; HM-01 gaps)."""
-        if self._approved_interfaces is None or rendering_sha256 is None:
+        """Refuse an agent whose request was rendered by code its approval doesn't pin. The hash
+        given must be the approved one; an agent whose approval pins none and that declares
+        none is not checked (the adoption interface's agents, and the claims agents that render
+        no claim; HM-01 gaps)."""
+        if self._approved_interfaces is None:
             return
         approved = (self._approved_interfaces.get(agent_id) or {}).get("rendering_sha256")
+        if approved is None and rendering_sha256 is None:
+            return
         if approved != rendering_sha256:
+            # A call that declares none where the approval pins one is refused too, so leaving
+            # the hash out of a call can't turn the check off (review 88).
+            shown = "none" if rendering_sha256 is None else rendering_sha256[:12]
             raise UnapprovedManifestError(
-                f"agent {agent_id!r} request rendering {rendering_sha256[:12]} is not the "
-                "approved version"
+                f"agent {agent_id!r} request rendering {shown} is not the approved version"
             )
 
     def check_data(self, agent_id: str, carries: frozenset[DataClass]) -> None:

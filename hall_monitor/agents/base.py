@@ -123,13 +123,27 @@ def output_schema_sha256(output_format: type[BaseModel]) -> str:
     return _canonical_sha256(output_format.model_json_schema())
 
 
-def rendering_sha256(*functions: Callable[..., str]) -> str:
-    """Hash of the code that renders an agent's request: each function's module, name and
-    source, in order. The approval pins it for the agents that declare their renderers
-    (RENDERERS), so an edit to how the claim or earlier answers reach the model, such as a
-    change to escaping, refuses the agent until it is approved again. It covers these
-    functions' own source, not code they call that isn't listed with them."""
-    parts = [f"{f.__module__}.{f.__qualname__}\n{inspect.getsource(f)}" for f in functions]
+# What rendering_sha256 gives when the source can't be read (a bytecode-only or frozen
+# deployment): never a hex digest, so it matches no approval and the agent is refused.
+RENDERING_UNAVAILABLE = "source-unavailable"
+
+
+def rendering_sha256(*sources: object) -> str:
+    """Hash of the code that renders an agent's request: each module's, class's or
+    function's source, with its name, in order. The claim-reading claims agents compute it once
+    when they are imported, over their own module and the shared renderers (REQUEST_RENDERING_
+    SHA256), and their approval pins it, so an edit to how the claim or earlier answers reach
+    the model refuses the agent until it is approved again. Source that can't be read gives
+    RENDERING_UNAVAILABLE."""
+    parts = []
+    for source in sources:
+        name = getattr(source, "__qualname__", None) or getattr(source, "__name__", "?")
+        module = getattr(source, "__module__", None) or ""
+        try:
+            text = inspect.getsource(source)
+        except (OSError, TypeError):
+            return RENDERING_UNAVAILABLE
+        parts.append(f"{module}.{name}\n{text}")
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
@@ -390,6 +404,26 @@ def escape(text: str) -> str:
 def render_json(tag: str, model: BaseModel) -> str:
     # Agent outputs can quote the claim, so they are escaped like the claim itself.
     return f"<{tag}>\n{escape(model.model_dump_json(indent=2))}\n</{tag}>"
+
+
+@dataclass(frozen=True)
+class Feedback:
+    """What a revision asks of an agent: its previous answer and the problems raised. The agent
+    renders it itself (render_feedback), with code its approval pins, so a caller can't hand
+    the model text of its own."""
+
+    previous: BaseModel
+    problems: tuple[str, ...]
+
+    @staticmethod
+    def rendered(feedback: Feedback | None) -> str | None:
+        """The feedback as the agent sends it; anything but a Feedback is refused, so no
+        pre-rendered text of a caller's reaches the model."""
+        if feedback is None:
+            return None
+        if not isinstance(feedback, Feedback):
+            raise TypeError("feedback: a Feedback (previous answer and problems), not text")
+        return render_feedback(feedback.previous, list(feedback.problems))
 
 
 def render_feedback(previous: BaseModel, problems: list[str]) -> str:

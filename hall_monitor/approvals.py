@@ -35,7 +35,11 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor import strict_yaml
-from hall_monitor.agents.base import output_schema_sha256, tool_definition_sha256
+from hall_monitor.agents.base import (
+    RENDERING_UNAVAILABLE,
+    output_schema_sha256,
+    tool_definition_sha256,
+)
 from hall_monitor.budgets import load_budgets
 from hall_monitor.claims.agents import (
     coverage_check,
@@ -101,7 +105,7 @@ def prompt_sha256(module: ModuleType) -> str:
     its template (coverage_check, critic: their system_prompt()), that is the filled text, so
     the approval covers the wording too; for the others it is the template itself. How the
     claim and earlier answers are rendered into the request is pinned separately, as
-    rendering_sha256, for the agents that declare RENDERERS."""
+    rendering_sha256, for the agents that declare REQUEST_RENDERING_SHA256."""
     fill = getattr(module, "system_prompt", None)
     text = fill() if fill is not None else module.SYSTEM_PROMPT
     return hashlib.sha256(text.encode()).hexdigest()
@@ -143,8 +147,11 @@ def current_approvals(
             entry["output_schema_sha256"] = output_schema_sha256(module.OUTPUT_FORMAT)
             # How the claim and earlier answers are rendered into its request, for the agents
             # that declare their renderers (the claim readers).
-            if hasattr(module, "RENDERERS"):
-                entry["rendering_sha256"] = module.request_rendering_sha256()
+            rendering = getattr(module, "REQUEST_RENDERING_SHA256", None)
+            if rendering == RENDERING_UNAVAILABLE:
+                raise SystemExit(f"{manifest.id}: its source can't be read, so can't be approved")
+            if rendering is not None:
+                entry["rendering_sha256"] = rendering
             entry["tool_definitions"] = {
                 name: tool_definition_sha256(definitions[name])
                 for name in manifest.allowed_tools

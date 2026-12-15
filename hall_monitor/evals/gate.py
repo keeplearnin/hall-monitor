@@ -246,14 +246,19 @@ def unsafe_under_current_key(data: dict) -> int:
 
 
 def stale_agents(data: dict, approvals: dict) -> list[str]:
-    """Agents whose scored manifest digest or prompt template isn't the approved one. Empty if
-    not recorded. Results from before prompt hashes were recorded are checked on the digest."""
+    """Agents whose scored manifest digest, prompt template or request rendering isn't the
+    approved one. Empty if not recorded. Results from before prompt hashes were recorded are
+    checked on the digest, and those from before the rendering was (review 88) on the digest
+    and prompt."""
     stale = []
     for agent in data.get("meta", {}).get("agents", []):
         approved = approvals.get(agent["agent_id"], {})
         prompt = agent.get("prompt_template_sha256")
-        if approved.get("manifest_digest") != agent.get("manifest_digest") or (
-            prompt is not None and approved.get("prompt_sha256") != prompt
+        rendering = agent.get("rendering_sha256")
+        if (
+            approved.get("manifest_digest") != agent.get("manifest_digest")
+            or (prompt is not None and approved.get("prompt_sha256") != prompt)
+            or (rendering is not None and approved.get("rendering_sha256") != rendering)
         ):
             stale.append(f"{agent['agent_id']} {agent.get('agent_version', '?')}")
     return stale
