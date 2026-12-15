@@ -229,7 +229,7 @@ is a separate repository that attacks your agent's controls and reports PASS, FA
 NOT_COVERED. From the directory that holds `my-service`:
 
 ```bash
-git clone -b main https://github.com/keeplearnin/bounded-autonomy-verifier
+git clone https://github.com/keeplearnin/bounded-autonomy-verifier
 cd bounded-autonomy-verifier
 uv sync --locked
 uv run python -m verifier.adopt --config ../my-service/hall-monitor.yaml \
