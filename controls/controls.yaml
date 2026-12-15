@@ -101,6 +101,8 @@ controls:
       - tests/test_signed_approvals.py::test_a_key_swapped_in_the_owners_file_approves_nothing
       - tests/test_signed_approvals.py::test_loosening_the_rollout_needs_a_risk_approver
       - tests/test_day_one_drill.py::test_the_drill_fails_when_approval_signatures_are_not_checked
+      - tests/test_rendering_approval.py::test_a_changed_renderer_refuses_the_agent_before_the_model
+      - tests/test_rendering_approval.py::test_each_claim_readers_approval_pins_its_request_rendering
     evidence:
       - evals/results/day-one-drill/report.md
     nist: [GOVERN 1.6, GOVERN 2.1, MAP 1.1, MANAGE 2.4]
@@ -146,12 +148,15 @@ controls:
       agents whose code this repository ships (AGENT_MODULES); the tool definitions recorded
       are the claims records server's, so an agent offered another server's tool is refused
       until its approval records it. The handoff tool's definition is code built from the
-      manifest's may_delegate_to, which the manifest digest pins, not hashed itself. Nor do
-      they pin how the claim and earlier answers are rendered into the request (render_claim,
-      escape): a change there, such as escaping ampersands in review 6, changes what the model
-      receives without a new approval or making published results stale. Nor do they pin the
-      reviewer-feedback instructions written by render_feedback: an edit there changes what the
-      model reads without a new approval.
+      manifest's may_delegate_to, which the manifest digest pins, not hashed itself. How the
+      claim and earlier answers are rendered into the request (render_claim, escape,
+      join_content, render_json, render_feedback) is pinned since review 88 for the four agents
+      that read the claim (intake, coverage, risk, critic) as a hash of those functions' own
+      source; code they call that isn't listed with them isn't covered, and a change there
+      doesn't make published results stale (the gate compares the manifest and prompt hashes).
+      The recommendation agent and the claims supervisor (render_json of agent outputs and a
+      code-built view), the complaint triage agent (render_complaint) and the desk supervisor
+      declare no renderers yet: a change to how theirs is rendered needs no new approval.
       The owner is checked against the list of people when the registry
       loads, and the kill switch (HM-19) records the owner ID given for each stop; risk tier is an inventory
       field that nothing reads at run time.

@@ -222,7 +222,14 @@ def _approved_interface(entry: dict) -> dict | None:
         return None
     if not all(isinstance(k, str) and isinstance(v, str) for k, v in tools.items()):
         return None
-    return {"output_schema_sha256": schema, "tool_definitions": dict(tools)}
+    rendering = entry.get("rendering_sha256")
+    if rendering is not None and not isinstance(rendering, str):
+        return None
+    return {
+        "output_schema_sha256": schema,
+        "tool_definitions": dict(tools),
+        "rendering_sha256": rendering,
+    }
 
 
 class Registry:
@@ -418,6 +425,20 @@ class Registry:
         if changed:
             raise UnapprovedManifestError(
                 f"agent {agent_id!r} tool definitions not approved: {', '.join(changed)}"
+            )
+
+    def check_rendering(self, agent_id: str, rendering_sha256: str | None) -> None:
+        """Refuse an agent whose request was rendered by code its approval doesn't pin. An agent
+        that declares its renderers (rendering_sha256 given) needs an approval that pins exactly
+        that hash; one that declares none is not checked (the adoption interface's agents, and
+        the claims agents that render no claim; HM-01 gaps)."""
+        if self._approved_interfaces is None or rendering_sha256 is None:
+            return
+        approved = (self._approved_interfaces.get(agent_id) or {}).get("rendering_sha256")
+        if approved != rendering_sha256:
+            raise UnapprovedManifestError(
+                f"agent {agent_id!r} request rendering {rendering_sha256[:12]} is not the "
+                "approved version"
             )
 
     def check_data(self, agent_id: str, carries: frozenset[DataClass]) -> None:

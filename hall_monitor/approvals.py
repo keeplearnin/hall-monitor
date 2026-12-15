@@ -100,8 +100,8 @@ def prompt_sha256(module: ModuleType) -> str:
     """Hash of the system text the agent sends. For an agent that fills the policy wording into
     its template (coverage_check, critic: their system_prompt()), that is the filled text, so
     the approval covers the wording too; for the others it is the template itself. How the
-    claim and earlier answers are rendered into the request (render_claim, render_feedback) is
-    still not covered (HM-01 gaps)."""
+    claim and earlier answers are rendered into the request is pinned separately, as
+    rendering_sha256, for the agents that declare RENDERERS."""
     fill = getattr(module, "system_prompt", None)
     text = fill() if fill is not None else module.SYSTEM_PROMPT
     return hashlib.sha256(text.encode()).hexdigest()
@@ -141,6 +141,10 @@ def current_approvals(
             # What the model is offered besides its prompt (P1-6): the schema it fills and
             # each tool definition on its allow-list.
             entry["output_schema_sha256"] = output_schema_sha256(module.OUTPUT_FORMAT)
+            # How the claim and earlier answers are rendered into its request, for the agents
+            # that declare their renderers (the claim readers).
+            if hasattr(module, "RENDERERS"):
+                entry["rendering_sha256"] = module.request_rendering_sha256()
             entry["tool_definitions"] = {
                 name: tool_definition_sha256(definitions[name])
                 for name in manifest.allowed_tools

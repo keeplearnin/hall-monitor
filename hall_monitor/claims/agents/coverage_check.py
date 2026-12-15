@@ -9,8 +9,11 @@ from hall_monitor.agents.base import (
     AgentRun,
     ToolAccess,
     default_client,
+    escape,
     join_content,
+    render_feedback,
     render_json,
+    rendering_sha256,
     run_agent,
 )
 from hall_monitor.claims.agents.rendering import UNTRUSTED_CLAIM_NOTICE, render_claim
@@ -24,9 +27,17 @@ from hall_monitor.claims.models import (
 from hall_monitor.registry import Registry
 
 AGENT_ID = "coverage_check"
-PROMPT_VERSION = "coverage-check-v6"
+PROMPT_VERSION = "coverage-check-v7"
 # The schema the model must fill: pinned by hash in the agent's approval (P1-6).
 OUTPUT_FORMAT = CoverageFinding
+# The code that renders the claim and earlier answers into its request: pinned by hash in
+# its approval (rendering_sha256), so an edit to it needs a new approval.
+RENDERERS = (render_json, render_claim, join_content, render_feedback, escape)
+
+
+def request_rendering_sha256() -> str:
+    return rendering_sha256(*RENDERERS)
+
 
 SYSTEM_PROMPT = """\
 You are the coverage check step in a travel insurance claims process. You compare one claim \
@@ -95,6 +106,7 @@ def run_coverage_check(
         content=content,
         output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
+        rendering_sha256=request_rendering_sha256(),
         claim_id=claim.claim_id,
         tools=tools,
         economy=economy,

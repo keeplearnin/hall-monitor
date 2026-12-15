@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import time
 from collections.abc import Callable
@@ -122,6 +123,16 @@ def output_schema_sha256(output_format: type[BaseModel]) -> str:
     return _canonical_sha256(output_format.model_json_schema())
 
 
+def rendering_sha256(*functions: Callable[..., str]) -> str:
+    """Hash of the code that renders an agent's request: each function's module, name and
+    source, in order. The approval pins it for the agents that declare their renderers
+    (RENDERERS), so an edit to how the claim or earlier answers reach the model, such as a
+    change to escaping, refuses the agent until it is approved again. It covers these
+    functions' own source, not code they call that isn't listed with them."""
+    parts = [f"{f.__module__}.{f.__qualname__}\n{inspect.getsource(f)}" for f in functions]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
 def tool_definition_sha256(definition: dict) -> str:
     """Hash of one tool definition as offered to the model: name, description and input
     schema. The approval pins it per tool (P1-6): a reworded description changes it."""
@@ -155,6 +166,7 @@ def run_agent[T: BaseModel](
     economy: bool = False,
     carries: frozenset[DataClass] = ALL_DATA_CLASSES,
     delegated: Delegated | None = None,
+    rendering_sha256: str | None = None,
 ) -> AgentRun[T]:
     """Call the model named on the agent's hall pass and return validated, typed output.
 
@@ -194,6 +206,8 @@ def run_agent[T: BaseModel](
         raise ValueError(f"agent {agent_id!r} runs under a grant and needs its tool gateway")
     template_sha256 = _sha256(system)
     manifest = registry.require(agent_id, prompt_sha256=template_sha256)
+    # How the request's content was rendered, for an agent that declares its renderers.
+    registry.check_rendering(agent_id, rendering_sha256)
     registry.check_data(agent_id, carries)
     use_economy = economy and manifest.economy_model is not None
     model = manifest.economy_model if use_economy else manifest.model
