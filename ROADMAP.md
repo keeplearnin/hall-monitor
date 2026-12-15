@@ -123,8 +123,9 @@ release gate passes.
   (`hall_monitor.adopt`, ADR 0048), with a stop that reaches the step that acts on an agent's
   answer (`Governance.before_action`, ADR 0049). CI runs the quickstart's command-line steps
   offline against the shipped example configuration (`tests/test_adopt.py`); the page itself is not
-  run from a clean checkout (the install, step 5's snippet and step 8 are not), and the timing run
-  found two places it had drifted.
+  yet run from a clean checkout, and the timing run found two places it had drifted. Pull request
+  140 (open) runs the page top to bottom from an empty directory, offline, leaving out only the
+  install and step 8, and fixes the problems a literal run found.
 - A first timing record (hall-monitor's `docs/adoption/timing.md`): a scripted run of steps 1 to 7
   took 33 seconds of command time, including the install, with the live model call and step 6's CI
   check skipped. It is machine time, not a person's: reading the page and writing the agent and its
@@ -167,11 +168,9 @@ core implements.
 
 - The decisions due 20 December (below): the AWS account, the identity provider, holiday capacity
   and a second person.
-- The verifier repository's settings: its default branch is still an older working branch, not
-  `main`, so its scheduled daily run uses that branch's code, which has none of the probes added
-  since (adoption, mid-run stop, stop after triage, review count) and no control report (all of
-  them run on every change to the verifier's `main` and on demand); and it has no ruleset on
-  `main`.
+- The verifier repository's `main` requires a pull request and blocks deletion and force
+  pushes, but requires no status checks. (Since 15 December its default branch is `main`, so its
+  scheduled daily run uses the current probes and the control report.)
 
 ## Four weeks: what it takes
 
