@@ -30,8 +30,11 @@ uses the worked examples' gateway as it is.
    catalogue and their `returns` as its data-class table. Offering, the per-call allow-list and
    data-class checks, schema-only arguments, identifier redaction, injection screening and the
    record are the worked examples' own. Every call, allowed or refused, is logged as
-   `tool_call`. The existing tool loop re-reads the hall pass and the stop list before every
-   call and every later round, so a stop reaches it.
+   `tool_call` as it is made. The existing tool loop re-reads the stop list before every call
+   and every later round, so a stop reaches it; the hall pass and approvals are read once per
+   run. A tool that raises refuses the run (`ToolFailedError`), recorded by the error's type.
+   A tool's `returns` is required, so leaving it out never declares that it returns nothing,
+   and a tool needs a return annotation, so the gateway always has a result to screen.
 4. **A held-back result refuses the run.** A result that reads as instructions to the AI is not
    given to the model, and the answer it produced without it is not returned
    (`ToolResultHeldError`). In claims, routing reads the same signal and sends the case to a

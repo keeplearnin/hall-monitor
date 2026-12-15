@@ -46,9 +46,8 @@ class ToolConfig(BaseModel):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]*$", description="The tool function's name.")
     reads: str = Field(min_length=1, description="What it reads, in a sentence, for reviewers.")
     returns: tuple[DataClass, ...] = Field(
-        default=(),
-        description="The data classes its results may carry. The agent's data_classes must "
-        "include them, or the tool is neither offered nor callable.",
+        description="Required: the data classes its results may carry ([] for none). The "
+        "agent's data_classes must include them, or the tool is neither offered nor callable.",
     )
 
 

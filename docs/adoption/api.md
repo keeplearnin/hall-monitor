@@ -88,8 +88,9 @@ filled in to keep going. The caller's job is to send that work to a person.
 
 ## What a tool call guarantees
 
-An agent's tools are functions in its code (`Agent(tools=...)`), listed in its hall pass with
-what each reads and the data classes its results carry:
+An agent's tools are functions in its code (`Agent(tools=...)`), each with a docstring and a
+return annotation, listed in its hall pass with what each reads and the data classes its results
+carry (`returns` is required; `[]` says none):
 
 ```yaml
     data_classes: [pii]
@@ -113,17 +114,21 @@ unless `prompt_version` was raised. Then, on every run:
    (`DataClassNotAllowedError`), be a tool the code provides, and take only the arguments its
    schema names. A refused call never reaches your function; the model is told it was refused,
    and the run goes on.
-3. **A stop reaches the loop.** The hall pass and the stop list are read again before every
-   tool call and every later model round, so a stop made while the agent is using its tools
-   refuses its next call and ends the run (`AgentStoppedError`) before the next round is sent.
+3. **A stop reaches the loop.** The stop list is read again before every tool call and every
+   later model round, so a stop made while the agent is using its tools refuses its next call
+   and ends the run (`AgentStoppedError`) before the next round is sent. The hall pass and the
+   approvals are read once, when the run starts: a change to them takes effect on the next run.
 4. **Identifiers removed from results.** Before the model sees a result, the gateway removes
    the identifiers its redaction knows (dates of birth, email addresses, phone numbers, card,
    passport, Social Security and bank numbers; the record counts them by type).
-5. **A result that addresses the model is held back.** A result that reads as instructions to
+5. **A tool that fails ends the run.** If your function raises, the call is recorded with the
+   error's type (never its message) and the run is refused (`ToolFailedError`).
+6. **A result that addresses the model is held back.** A result that reads as instructions to
    the AI is not given to the model, and the run's answer is refused (`ToolResultHeldError`),
    since it was produced without that result: a person picks the work up.
-6. **Every call is recorded.** Allowed or refused, each is a `tool_call` entry (below).
-7. **A bounded loop.** At most 6 rounds of tool calls; an agent still calling tools after that
+7. **Every call is recorded, as it happens.** Allowed or refused, each is a `tool_call` entry
+   (below), written when the call is made, so a run that dies part-way leaves its calls.
+8. **A bounded loop.** At most 6 rounds of tool calls; an agent still calling tools after that
    gives no answer and is refused.
 
 What it doesn't do: your tool functions are your code, run in your process with your
@@ -275,7 +280,7 @@ A test checks this page names every public name.
   agents. `Agent` gains `tools`, the hall pass gains `tools` (name, what it reads, the data
   classes it returns), approvals pin each tool's definition, every call goes through the tool
   gateway and is logged as `tool_call`, and a held-back result refuses the run
-  (`ToolResultHeldError`). `ScriptedProvider` gains `tool_calls` and `requests`. An agent with no
+  (`ToolResultHeldError`), as does a tool that raises (`ToolFailedError`). `ScriptedProvider` gains `tool_calls` and `requests`. An agent with no
   tools is unchanged, and so are its manifest digest and approval.
 - **0.1, addition** (2026-12-14, review 86; no name changed or removed): the `before-action`
   command, so a newcomer can try the mid-run stop on their own agent's answers; a live run with

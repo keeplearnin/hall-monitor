@@ -101,6 +101,34 @@ class ToolResultHeldError(Exception):
     picks the work up."""
 
 
+class ToolFailedError(Exception):
+    """One of the agent's own tools raised. The call is recorded with the error's type; the run
+    has no answer."""
+
+
+class _RecordedCalls(list):
+    """The gateway's record of tool calls, written to the audit log as each is added, so a run
+    that dies part-way still leaves the calls it made."""
+
+    def __init__(self, recorder: EventRecorder):
+        super().__init__()
+        self._recorder = recorder
+
+    def append(self, call) -> None:
+        super().append(call)
+        self._recorder("tool_call", call)
+
+
+def _failed_tool(access):
+    """The last tool call, if it was allowed and then failed in the tool itself."""
+    if access is None or not access.log:
+        return None
+    last = access.log[-1]
+    if last.allowed and last.error is not None and last.result_sha256 is None:
+        return last
+    return None
+
+
 class StopNotLoggedError(RuntimeError):
     """The stop is in force (it is in the stop list) but couldn't be written to the audit log."""
 
@@ -139,6 +167,13 @@ class Agent[T: BaseModel]:
             name = getattr(tool, "__name__", "")
             if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
                 raise ValueError(f"tool {name!r}: a named function, lowercase letters, digits, _")
+            returns = inspect.signature(tool).return_annotation
+            if returns in (inspect.Signature.empty, None, type(None), "None"):
+                # Without one, the tool server gives the gateway no structured result to
+                # screen, record and pass on (review 87).
+                raise ValueError(
+                    f"tool {name!r}: give it a return annotation (dict, a pydantic model, str)"
+                )
             if SCOPE_ARGUMENT in inspect.signature(tool).parameters:
                 # The gateway reserves it for the worked examples' policy scope check.
                 raise ValueError(f"tool {name!r}: the argument name {SCOPE_ARGUMENT!r} is reserved")
@@ -313,19 +348,12 @@ class Governance:
         recorder = EventRecorder(log, scope)
         governed = True
         access: ToolAccess | None = None
-        written = 0
-
-        def record_tool_calls() -> None:
-            nonlocal written
-            for call in access.log[written:] if access is not None else ():
-                recorder("tool_call", call)
-                written += 1
 
         try:
             registry = Registry.from_dir(self.config.registry_dir)
             self._preflight(registry, agent)
             if agent.tools:
-                access = self._tool_access(registry, agent)
+                access = self._tool_access(registry, agent, recorder)
             governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
@@ -339,8 +367,7 @@ class Governance:
                 tools=access,
                 carries=carried,
             )
-            record_tool_calls()  # no evidence, no answer
-            recorder("agent_call", done.call)
+            recorder("agent_call", done.call)  # no evidence, no answer
             held = [c for c in access.log if c.injection_signals] if access is not None else []
             if held:
                 governed = True
@@ -361,12 +388,17 @@ class Governance:
                 },
             )
         except Exception as exc:
+            failed = _failed_tool(access)
+            if failed is not None and not isinstance(exc, RegistryError | AgentRefusedError):
+                # The adopter's tool raised: the gateway recorded the call and the error's type
+                # (never its message, which can quote a record); the run is refused for it.
+                exc = ToolFailedError(f"{agent.id}: tool {failed.tool} failed ({failed.error})")
             governed = governed or isinstance(
-                exc, RegistryError | AgentRefusedError | ModelCredentialsMissingError
+                exc,
+                RegistryError | AgentRefusedError | ModelCredentialsMissingError | ToolFailedError,
             )
             refused = refuse(exc, governed)
             try:
-                record_tool_calls()  # calls made before the failure, allowed or refused
                 call = exc.call if isinstance(exc, AgentRefusedError) else None
                 call = call or getattr(exc, "partial_call", None)
                 if call is not None:
@@ -453,7 +485,7 @@ class Governance:
         except Exception as exc:  # no evidence, no action
             raise refused(exc) from exc
 
-    def _tool_access(self, registry: Registry, agent: Agent) -> ToolAccess:
+    def _tool_access(self, registry: Registry, agent: Agent, recorder: EventRecorder) -> ToolAccess:
         """The agent's tools behind the tool gateway: offered only if its hall pass lists them
         and its data classes cover what they return, checked again on every call, and recorded.
         The definitions the model is offered must be the approved ones (run_agent checks)."""
@@ -464,7 +496,7 @@ class Governance:
             tool_data_classes={d.name: frozenset(d.returns) for d in manifest.declared_tools},
             catalogue=manifest.tool_catalogue(),
         )
-        return ToolAccess(gateway=gateway)
+        return ToolAccess(gateway=gateway, log=_RecordedCalls(recorder))
 
     def _preflight(self, registry: Registry, agent: Agent) -> None:
         """The checks a run makes before its model call, in the documented order: a hall pass;

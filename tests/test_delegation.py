@@ -383,6 +383,7 @@ def test_an_empty_handoff_list_leaves_the_digest_unchanged():
     with_field = _manifest("loner", ("policy_lookup",), ("pii",))
     fields = with_field.model_dump(mode="json")
     fields.pop("may_delegate_to")
+    fields.pop("declared_tools")  # empty too, and left out the same way (review 87)
     import hashlib
     import json
 

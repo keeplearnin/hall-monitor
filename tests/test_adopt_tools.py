@@ -270,3 +270,113 @@ def test_record_writes_the_tools_into_the_hall_pass_and_their_definitions_into_t
     assert manifest["allowed_tools"] == ["lookup_order", "lookup_card"]
     assert [d["returns"] for d in manifest["declared_tools"]] == [["pii"], ["financial"]]
     assert sorted(approval["tool_definitions"]) == ["lookup_card", "lookup_order"]
+
+
+# --- Review 87: the governance reviewer's findings ------------------------------------------
+
+
+def test_a_hall_pass_tool_must_say_what_data_it_returns(tmp_path):
+    """Finding 2: an omitted returns declared no data class (fail-open); it is required, and
+    an explicit empty list says the tool returns none of the classes."""
+    path = tmp_path / "hall-monitor.yaml"
+    path.write_text(CONFIG.replace("        returns: [pii]\n", ""))
+    with pytest.raises(ValueError, match="returns"):
+        load_config(path)
+
+
+def test_a_tool_must_declare_what_it_returns_in_code():
+    """Finding 3: a tool with no return annotation gave the gateway no structured result, and
+    the model got an invented {}."""
+
+    def lookup(order_id: str):
+        """An order."""
+        return "shipped"
+
+    def nothing(order_id: str) -> None:
+        """An order."""
+
+    for tool in (lookup, nothing):
+        with pytest.raises(ValueError, match="return annotation"):
+            replace(TOOL_AGENT, tools=(tool,))
+
+
+def test_a_tool_that_raises_refuses_the_run_as_the_tools_failure(approved):
+    """Finding 4: the refusal blamed the model call."""
+
+    def lookup_order(order_id: str) -> dict:
+        """The status and expected delivery date of one order."""
+        raise ValueError("customer Jane Doe not found")
+
+    agent = replace(TOOL_AGENT, tools=(lookup_order, lookup_card))
+    model = _model(("lookup_order", {"order_id": "A-1"}))
+    with Governance(approved, provider=model) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov, agent=agent)
+        entries = gov._audit.entries("order-1")
+    assert refused.value.reason == "ToolFailedError"
+    assert "lookup_order" in str(refused.value) and "Jane" not in str(refused.value)
+    assert [e["event"] for e in entries][-1] == "agent_refused"
+    assert "Jane" not in json.dumps(entries)
+
+
+def test_tool_calls_are_logged_as_they_happen(approved):
+    """Finding 6: calls were written only after the loop, so an interrupt mid-run lost them."""
+
+    class Interrupting(ScriptedProvider):
+        def parse(self, **request):
+            if self.calls == 1:
+                raise KeyboardInterrupt
+            return super().parse(**request)
+
+    model = Interrupting(
+        lambda o, t: Reply(status="x"), tool_calls=[("lookup_order", {"order_id": "A-1"})]
+    )
+    with Governance(approved, provider=model) as gov:
+        with pytest.raises(KeyboardInterrupt):
+            _run(gov)
+        assert [e["payload"]["tool"] for e in _tool_entries(gov)] == ["lookup_order"]
+
+
+def test_a_changed_tool_argument_is_refused_until_approved_again(approved):
+    def lookup_order(order_id: str, include_address: bool = False) -> dict:
+        """The status and expected delivery date of one order."""
+        return {}
+
+    model = _model()
+    with Governance(approved, provider=model) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov, agent=replace(TOOL_AGENT, tools=(lookup_order, lookup_card)))
+    assert refused.value.reason == "UnapprovedManifestError" and model.calls == 0
+
+
+def test_a_tool_added_to_the_code_without_record_is_refused(approved):
+    def lookup_refund(order_id: str) -> dict:
+        """The refund status of one order."""
+        return {}
+
+    model = _model()
+    agent = replace(TOOL_AGENT, tools=(*TOOL_AGENT.tools, lookup_refund))
+    with Governance(approved, provider=model) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov, agent=agent)
+    assert refused.value.reason == "SendCapabilityError"  # not in the hall pass's catalogue
+    assert "lookup_refund" in str(refused.value) and model.calls == 0
+
+
+def test_a_declared_tool_must_be_on_the_allow_list():
+    from hall_monitor.registry import AgentManifest
+
+    with pytest.raises(ValueError, match="must be in allowed_tools"):
+        AgentManifest(
+            id="a",
+            name="A",
+            version="0.1.0",
+            owner="own-1",
+            purpose="p",
+            risk_tier="low",
+            status="active",
+            model="m",
+            effort="low",
+            thinking="adaptive",
+            declared_tools=({"name": "x", "reads": "r", "returns": []},),
+        )

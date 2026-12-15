@@ -35,8 +35,7 @@
           "type": "string"
         },
         "returns": {
-          "default": [],
-          "description": "The data classes its results may carry.",
+          "description": "The data classes its results may carry; required, so leaving it out never declares none.",
           "items": {
             "$ref": "#/$defs/DataClass"
           },
@@ -46,7 +45,8 @@
       },
       "required": [
         "name",
-        "reads"
+        "reads",
+        "returns"
       ],
       "title": "DeclaredTool",
       "type": "object"

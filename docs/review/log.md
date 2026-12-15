@@ -2396,3 +2396,36 @@ The governance reviewer confirmed 5 findings on the change. All are fixed.
 Not changed here: `ROADMAP.md`'s "Where it stands" still says the page isn't run from a clean
 checkout. Pull request 139 rewrites that section, so it is updated there or right after it
 merges, not here, to avoid a conflict.
+
+## Review 87 (2026-12-15): an adopted agent's tool calls go through the tool gateway
+
+Week 1 promises an adopted agent's model and tool calls on the governed path; until now the
+adoption interface governed model calls only. [ADR 0050](../adr/0050-adopted-agents-tools-through-the-gateway.md):
+`Agent(tools=...)` takes the agent's own functions, the hall pass lists each with what it reads
+and the data classes it returns (`declared_tools` in the manifest, so the digest pins them), the
+approval pins each tool definition's hash, and every call goes through the existing tool gateway
+with the manifest's declared tools as its catalogue. Calls are logged as `tool_call` as they
+happen; a stop reaches the tool loop; a result that reads as instructions to the AI, or a tool
+that raises, refuses the run. The worked examples stay on the read-only catalogue: their
+approvals refuse a manifest that declares tools and their gateways are unchanged. Rule 7 held:
+no shared-core extraction, the gateway is used as it is.
+
+The governance reviewer found no way to get an unapproved, changed, stopped or data-forbidden
+tool called, and confirmed 6 findings. All are fixed, test-first where code changed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. A digest test rebuilt the digest leaving out only `may_delegate_to`, so it failed once manifests had an empty `declared_tools` (the code was right: empty is left out of the digest, and every shipped approval still verifies) | High (CI red) | Fixed: the test leaves out both |
+| 2. A hall-pass tool without `returns` declared that it returned no data class: fail-open, unlike the gateway's default for an undeclared tool (every class) | Medium | Fixed: `returns` is required, `[]` says none |
+| 3. A tool with no return annotation gave the gateway no structured result, and the model got an invented `{}` past redaction and screening | Medium | Fixed: `Agent` refuses a tool without a return annotation (or `-> None`) |
+| 4. A tool that raised was refused as an error "from the model call" | Medium | Fixed: `ToolFailedError`, naming the tool and the error's type, never its message |
+| 5. The API page said the hall pass is read again before every tool call; only the stop list is, and the approvals are read once per run | Low | Fixed: the page and the ADR say what is re-read |
+| 6. Tool calls were written to the log only after the loop, so an interrupted run lost them | Low | Fixed: each call is written as the gateway records it |
+
+Also added: tests for a changed tool argument, a tool added to the code without `record`, and
+a declared tool missing from the allow-list. Not covered, and recorded in HM-03 and HM-25's
+gaps and on the API page: hall-monitor checks an adopted tool's name, definition and data
+classes, not what the function does; the run's scope limits nothing a tool reads unless the
+function checks it; the verifier doesn't probe adopted tools yet. FastMCP prints a raising
+tool's message to the console (stderr), outside the audit log; an adopter's logging setup
+decides where that goes.

@@ -85,7 +85,8 @@ class DeclaredTool(BaseModel):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     reads: str = Field(min_length=1, description="What the tool reads, for its reviewers.")
     returns: tuple[DataClass, ...] = Field(
-        default=(), description="The data classes its results may carry."
+        description="The data classes its results may carry; required, so leaving it out "
+        "never declares none."
     )
 
 
