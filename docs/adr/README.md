@@ -49,6 +49,7 @@ system is built the way it is, and each links to the code and the control it sup
 | [0047](0047-rulesets-as-code.md) | The ruleset main should have is kept in the repository and checked against the CI jobs | HM-17 |
 | [0048](0048-adoption-interface-is-the-core-contract.md) | The adoption interface is the contract the shared core implements | HM-01, HM-02, HM-06, HM-08, HM-19 |
 | [0049](0049-a-stop-reaches-the-consequential-step.md) | A stop reaches the consequential step, not only the next model call | HM-19, HM-06, HM-08 |
+| [0050](0050-adopted-agents-tools-through-the-gateway.md) | An adopted agent's tool calls go through the tool gateway | HM-03, HM-25, HM-01 |
 
 ## Retired
 

@@ -7,6 +7,7 @@ names its scope ``claim_id`` and calls one provider's client; nothing here expos
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import sqlite3
@@ -14,10 +15,18 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
+from fastmcp import FastMCP
 from pydantic import BaseModel
 
-from hall_monitor.agents.base import AgentRefusedError, ServedConfigError, run_agent
+from hall_monitor.agents.base import (
+    AgentRefusedError,
+    ServedConfigError,
+    ToolAccess,
+    run_agent,
+    tool_definition_sha256,
+)
 from hall_monitor.governance.approval_signing import read_yaml, verified_approvals
 from hall_monitor.governance.audit import AuditLog, EventRecorder
 from hall_monitor.kill_switch import STOPS_FILENAME, add_stop, load_stops
@@ -31,6 +40,7 @@ from hall_monitor.registry import (
     RegistryError,
     UnapprovedManifestError,
 )
+from hall_monitor.tools.gateway import SCOPE_ARGUMENT, ToolGateway, tool_definitions
 
 from .config import AdoptConfig, load_config
 
@@ -85,6 +95,12 @@ class _NoCredentials:
         )
 
 
+class ToolResultHeldError(Exception):
+    """A tool result read as instructions to the model (HM-07), so the gateway held it back. The
+    run's answer could have been steered by it being refused, so no answer is returned: a person
+    picks the work up."""
+
+
 class StopNotLoggedError(RuntimeError):
     """The stop is in force (it is in the stop list) but couldn't be written to the audit log."""
 
@@ -103,6 +119,7 @@ class Agent[T: BaseModel]:
     instructions: str
     output: type[T]
     prompt_version: str
+    tools: tuple[Callable[..., Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z][a-z0-9_]*", self.id):
@@ -111,6 +128,42 @@ class Agent[T: BaseModel]:
             raise ValueError(f"agent id {self.id!r} is reserved: it names a governance file")
         if not (isinstance(self.output, type) and issubclass(self.output, BaseModel)):
             raise TypeError("output must be a pydantic model class")
+        object.__setattr__(self, "tools", tuple(self.tools))
+        names = []
+        for tool in self.tools:
+            if not callable(tool) or not (getattr(tool, "__doc__", None) or "").strip():
+                raise ValueError(
+                    f"tool {tool!r}: a function with a docstring (the docstring is the "
+                    "description the model reads, and the approval pins it)"
+                )
+            name = getattr(tool, "__name__", "")
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+                raise ValueError(f"tool {name!r}: a named function, lowercase letters, digits, _")
+            if SCOPE_ARGUMENT in inspect.signature(tool).parameters:
+                # The gateway reserves it for the worked examples' policy scope check.
+                raise ValueError(f"tool {name!r}: the argument name {SCOPE_ARGUMENT!r} is reserved")
+            names.append(name)
+        if len(set(names)) != len(names):
+            raise ValueError(f"agent {self.id!r}: two tools share a name")
+
+
+def tool_server(agent: Agent) -> FastMCP:
+    """An in-process tool server holding the agent's tool functions, for the tool gateway. Each
+    tool's definition (name, docstring, argument schema) is what the model is offered."""
+    server = FastMCP(f"{agent.id}-tools")
+    for tool in agent.tools:
+        server.tool(tool)
+    return server
+
+
+def approved_tool_definitions(agent: Agent) -> dict[str, str]:
+    """The hash of each of the agent's tool definitions, as its approval pins them (P1-6)."""
+    if not agent.tools:
+        return {}
+    return {
+        name: tool_definition_sha256(definition)
+        for name, definition in tool_definitions(tool_server(agent)).items()
+    }
 
 
 class Refused(RuntimeError):
@@ -132,17 +185,43 @@ class AuditCheck:
 
 class ScriptedProvider:
     """An offline model for tests and demos: it answers every call with answer(agent_output_type,
-    input) and costs nothing. It never reaches a network."""
+    input) and costs nothing. It never reaches a network.
+
+    tool_calls: (tool name, arguments) pairs the model asks for first, one per round, before it
+    answers; each goes through the governance like a live model's. ``requests`` keeps every
+    request it was sent."""
 
     MODEL_REQUEST_ID = "scripted"
 
-    def __init__(self, answer: Callable[[type[BaseModel], str], BaseModel]):
+    def __init__(
+        self,
+        answer: Callable[[type[BaseModel], str], BaseModel],
+        *,
+        tool_calls: Iterable[tuple[str, dict]] = (),
+    ):
         self._answer = answer
+        self._tool_calls = list(tool_calls)
         self.calls = 0
+        self.requests: list[dict] = []
         self.messages = self  # the adapter underneath expects client.messages.parse
 
     def parse(self, **request):
         self.calls += 1
+        self.requests.append(request)
+        if self._tool_calls:
+            name, arguments = self._tool_calls.pop(0)
+            return SimpleNamespace(
+                model=request["model"],
+                stop_reason="tool_use",
+                parsed_output=None,
+                content=[
+                    SimpleNamespace(
+                        type="tool_use", id=f"toolu_{self.calls}", name=name, input=arguments
+                    )
+                ],
+                usage=SimpleNamespace(input_tokens=0, output_tokens=0),
+                _request_id=self.MODEL_REQUEST_ID,
+            )
         output_type = request["output_format"]
         text = request["messages"][0]["content"]
         return SimpleNamespace(
@@ -233,9 +312,20 @@ class Governance:
             raise refuse(exc, governed=True) from exc
         recorder = EventRecorder(log, scope)
         governed = True
+        access: ToolAccess | None = None
+        written = 0
+
+        def record_tool_calls() -> None:
+            nonlocal written
+            for call in access.log[written:] if access is not None else ():
+                recorder("tool_call", call)
+                written += 1
+
         try:
             registry = Registry.from_dir(self.config.registry_dir)
             self._preflight(registry, agent)
+            if agent.tools:
+                access = self._tool_access(registry, agent)
             governed = False  # from here, a failure that isn't a refusal is the model call's
             done = run_agent(
                 agent.id,
@@ -246,9 +336,18 @@ class Governance:
                 output_format=agent.output,
                 prompt_version=agent.prompt_version,
                 claim_id=scope,
+                tools=access,
                 carries=carried,
             )
-            recorder("agent_call", done.call)  # no evidence, no answer
+            record_tool_calls()  # no evidence, no answer
+            recorder("agent_call", done.call)
+            held = [c for c in access.log if c.injection_signals] if access is not None else []
+            if held:
+                governed = True
+                raise ToolResultHeldError(
+                    f"{agent.id}: a result of {held[0].tool} read as instructions to the model "
+                    "and was held back, so the answer isn't used"
+                )
             # A refused run logs its agent_call too (to keep its cost); this entry is what says
             # an answer was returned, and which approved version gave it (before_action).
             log.append(
@@ -267,6 +366,7 @@ class Governance:
             )
             refused = refuse(exc, governed)
             try:
+                record_tool_calls()  # calls made before the failure, allowed or refused
                 call = exc.call if isinstance(exc, AgentRefusedError) else None
                 call = call or getattr(exc, "partial_call", None)
                 if call is not None:
@@ -352,6 +452,19 @@ class Governance:
             log.append(scope, "action_allowed", ACTION_ACTOR, {"action": action, "agents": agents})
         except Exception as exc:  # no evidence, no action
             raise refused(exc) from exc
+
+    def _tool_access(self, registry: Registry, agent: Agent) -> ToolAccess:
+        """The agent's tools behind the tool gateway: offered only if its hall pass lists them
+        and its data classes cover what they return, checked again on every call, and recorded.
+        The definitions the model is offered must be the approved ones (run_agent checks)."""
+        manifest = registry.get(agent.id)
+        gateway = ToolGateway(
+            registry,
+            tool_server(agent),
+            tool_data_classes={d.name: frozenset(d.returns) for d in manifest.declared_tools},
+            catalogue=manifest.tool_catalogue(),
+        )
+        return ToolAccess(gateway=gateway)
 
     def _preflight(self, registry: Registry, agent: Agent) -> None:
         """The checks a run makes before its model call, in the documented order: a hall pass;

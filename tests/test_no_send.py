@@ -192,6 +192,26 @@ def test_a_send_capable_manifest_cannot_be_approved():
         current_approvals(previous={}, manifests=[_manifest(allowed_tools=("send_email",))])
 
 
+def test_a_worked_example_manifest_may_not_declare_its_own_tools():
+    """Review 87: an adopted agent's hall pass declares its own tools (hall_monitor.adopt); the
+    worked examples' tools stay in the read-only catalogue, so their approvals refuse one."""
+    declared = {"name": "order_lookup", "reads": "an order", "returns": []}
+    manifest = _manifest(allowed_tools=("order_lookup",), declared_tools=(declared,))
+    with pytest.raises(SendCapabilityError, match="read-only catalogue"):
+        current_approvals(previous={}, manifests=[manifest])
+
+
+def test_a_declared_tool_is_still_refused_by_a_worked_example_gateway():
+    server = FastMCP("probe")
+
+    @server.tool(name="order_lookup")
+    def order_lookup(order: str) -> dict:
+        return {}
+
+    with pytest.raises(SendCapabilityError, match="order_lookup"):
+        ToolGateway(Registry.from_dir(TEST_REGISTRY_DIR), server, tool_data_classes={})
+
+
 def test_the_gateway_refuses_to_start_on_a_server_exposing_a_send_tool():
     server = FastMCP("probe")
 

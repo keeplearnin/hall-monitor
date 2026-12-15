@@ -24,6 +24,7 @@ import ast
 import re
 import sys
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -53,13 +54,21 @@ def _words(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)).lower()
 
 
-def tool_problems(tools: tuple[str, ...] | list[str]) -> list[str]:
-    """Why each tool may not be granted or served: empty when every tool is read-only."""
+def tool_problems(
+    tools: tuple[str, ...] | list[str], catalogue: Mapping[str, str] | None = None
+) -> list[str]:
+    """Why each tool may not be granted or served: empty when every tool is read-only.
+
+    catalogue: the tools that may be granted, with what each reads; READ_ONLY_TOOLS unless
+    given. An adopted agent's hall pass declares its own (hall_monitor.adopt), and the
+    adoption interface passes them here added to READ_ONLY_TOOLS: a name that reads as sending
+    is refused whichever catalogue lists it."""
+    catalogue = READ_ONLY_TOOLS if catalogue is None else catalogue
     problems = []
     for tool in tools:
         if SEND_WORDS.search(_words(tool)):
             problems.append(f"{tool!r} reads as a sending tool")
-        elif tool not in READ_ONLY_TOOLS:
+        elif tool not in catalogue:
             problems.append(f"{tool!r} is not in the read-only tool catalogue")
     return problems
 

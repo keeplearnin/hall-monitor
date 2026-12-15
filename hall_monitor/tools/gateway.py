@@ -116,6 +116,7 @@ class ToolGateway:
         tool_data_classes: dict[str, frozenset[DataClass]],
         pipeline_tools: frozenset[str] = frozenset(),
         argument_shapes: Mapping[str, ArgumentShape] | None = None,
+        catalogue: Mapping[str, str] | None = None,
     ):
         """Each example passes its own server, what each tool returns (tool_data_classes; a
         tool missing from it counts as returning every data class), the tools its pipeline's
@@ -125,7 +126,9 @@ class ToolGateway:
         is no default server, so no example runs on another's tools or data classes by leaving
         an argument out (claims_gateway, in hall_monitor.claims.gateway, passes the claims
         ones). The gateway
-        refuses to start on a server exposing any tool that could send (HM-25)."""
+        refuses to start on a server exposing any tool that could send (HM-25), or any outside
+        catalogue (no_send.READ_ONLY_TOOLS unless given; the adoption interface passes its
+        agents' declared tools too)."""
         self.registry = registry
         if type(server) is not FastMCP:
             # fastmcp's Client would treat a URL or a command as a remote server and post tool
@@ -136,6 +139,7 @@ class ToolGateway:
         self.tool_data_classes = tool_data_classes
         self.pipeline_tools = pipeline_tools
         self.argument_shapes = dict(argument_shapes or {})
+        self.catalogue = catalogue
         self._definitions = _run(self._list_tools())
         # Tool names code or a reviewed manifest declares: the only ones a record may copy.
         self._known = (
@@ -143,7 +147,7 @@ class ToolGateway:
             | set(pipeline_tools)
             | {t for m in registry for t in m.allowed_tools}
         )
-        problems = tool_problems(sorted(self._definitions))
+        problems = tool_problems(sorted(self._definitions), catalogue)
         if problems:
             raise SendCapabilityError("the tool server may never send: " + "; ".join(problems))
 
@@ -250,7 +254,7 @@ class ToolGateway:
         # The values are the model's too: only one in its declared shape is kept.
         recorded, withheld = self._split(named)
         try:
-            if tool_problems([tool]):
+            if tool_problems([tool], self.catalogue):
                 raise SendCapabilityError(f"tool {tool!r} may never be called: it could send")
             if actor == PIPELINE_ACTOR:
                 if tool not in self.pipeline_tools:

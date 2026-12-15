@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from hall_monitor import strict_yaml
 from hall_monitor.kill_switch import STOPS_FILENAME, load_stops
-from hall_monitor.no_send import tool_problems
+from hall_monitor.no_send import READ_ONLY_TOOLS, tool_problems
 
 RESERVED_AGENT_ID = "pipeline"  # the tool gateway's PIPELINE_ACTOR
 DEFAULT_REGISTRY_DIR = Path(__file__).resolve().parents[1] / "registry"
@@ -75,6 +75,20 @@ class DataClass(StrEnum):
     FINANCIAL = "financial"
 
 
+class DeclaredTool(BaseModel):
+    """A tool an adopted agent's own code provides (hall_monitor.adopt): what it reads and the
+    data classes its results carry. Reviewed and approved with the manifest. The worked
+    examples' tools come from the read-only catalogue instead (no_send.READ_ONLY_TOOLS)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    reads: str = Field(min_length=1, description="What the tool reads, for its reviewers.")
+    returns: tuple[DataClass, ...] = Field(
+        default=(), description="The data classes its results may carry."
+    )
+
+
 class AgentManifest(BaseModel):
     """The hall pass. Changing any field changes the digest recorded in the audit trail."""
 
@@ -117,6 +131,12 @@ class AgentManifest(BaseModel):
     economy_effort: Effort | None = Field(
         default=None, description="Effort level the economy model runs at."
     )
+    declared_tools: tuple[DeclaredTool, ...] = Field(
+        default=(),
+        description="Tools the agent's own code provides (the adoption interface), each with "
+        "what it reads and the data classes it returns. Each must be in allowed_tools. Empty "
+        "for the worked examples, whose tools are in the read-only catalogue.",
+    )
     may_delegate_to: tuple[str, ...] = Field(
         default=(),
         description="Agents this agent may hand work to, each under a narrower grant "
@@ -140,13 +160,28 @@ class AgentManifest(BaseModel):
             raise ValueError("may_delegate_to must list agent IDs")
         return self
 
+    @model_validator(mode="after")
+    def _declared_tools_are_allowed(self) -> AgentManifest:
+        names = [d.name for d in self.declared_tools]
+        if len(set(names)) != len(names):
+            raise ValueError("declared_tools: a tool is declared twice")
+        if not set(names) <= set(self.allowed_tools):
+            raise ValueError("declared_tools: every declared tool must be in allowed_tools")
+        return self
+
+    def tool_catalogue(self) -> dict[str, str]:
+        """The tools this manifest may be granted, with what each reads: the read-only
+        catalogue and its own declared tools."""
+        return {**READ_ONLY_TOOLS, **{d.name: d.reads for d in self.declared_tools}}
+
     def digest(self) -> str:
         """SHA-256 of the canonical manifest, so a run can prove which hall pass it used. An
-        empty may_delegate_to is left out, so manifests from before the field keep their
-        approved digests."""
+        empty may_delegate_to or declared_tools is left out, so manifests from before the field
+        keep their approved digests."""
         fields = self.model_dump(mode="json")
-        if not fields["may_delegate_to"]:
-            del fields["may_delegate_to"]
+        for optional in ("may_delegate_to", "declared_tools"):
+            if not fields[optional]:
+                del fields[optional]
         canonical = json.dumps(fields, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -184,8 +219,9 @@ class SendCapabilityError(RegistryError):
 
 
 def check_no_send(manifest: AgentManifest) -> None:
-    """Refuse a manifest that lists any tool outside the read-only catalogue (no_send.py)."""
-    problems = tool_problems(manifest.allowed_tools)
+    """Refuse a manifest that lists any tool outside the read-only catalogue (no_send.py) and
+    its own declared tools, or any whose name reads as sending."""
+    problems = tool_problems(manifest.allowed_tools, manifest.tool_catalogue())
     if problems:
         raise SendCapabilityError(f"agent {manifest.id!r} may never send: " + "; ".join(problems))
 

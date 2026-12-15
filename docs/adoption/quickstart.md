@@ -92,6 +92,14 @@ A refusal never invents an answer: your code gets `Refused`, with the reason, an
 picks the work up. A fuller example is in
 [`hall_monitor/adopt/example.py`](../../hall_monitor/adopt/example.py).
 
+If your agent calls tools, pass them as plain functions with a docstring,
+`Agent(..., tools=(lookup_order,))`, and list each in the hall pass in step 3 with what it reads
+and the data classes it returns. Every call then goes through hall-monitor's tool gateway: only
+listed tools are offered or callable, their definitions are part of the approval, a stop
+reaches the tool loop, and every call is in the audit log. hall-monitor checks the tool's name
+and definition, not what your function does. See
+[what a tool call guarantees](api.md#what-a-tool-call-guarantees).
+
 ## 3. Write the one configuration file (4 minutes)
 
 ```bash

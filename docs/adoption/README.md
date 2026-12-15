@@ -9,7 +9,7 @@ need it to adopt 0.1.
 | Read | What you learn | Time |
 |---|---|---|
 | 1. [Quickstart](quickstart.md) | Put one agent of yours under governance: a signed approval before it runs, a stop that blocks its next run, an audit log you can verify. Offline, no API key. | Its commands ran in under a minute on a fresh machine; your reading and writing time isn't measured yet ([timing record](timing.md)) |
-| 2. [Not covered in 0.1](api.md#not-covered-in-01) | The gaps, stated plainly: model calls only (no tools), one live provider, `carries` declared by your code, demo keys, and the rest | 10 minutes |
+| 2. [Not covered in 0.1](api.md#not-covered-in-01) | The gaps, stated plainly: tools are your code (hall-monitor checks their names and definitions, not what they do), no spending caps or tracing, one live provider, `carries` declared by your code, demo keys, and the rest | 10 minutes |
 | 3. [The verifier's limits](https://github.com/keeplearnin/bounded-autonomy-verifier/blob/main/README.md#limits) | What a PASS from the separate verifier shows about your agent, and what it doesn't: it checks a copy with demo keys, not your deployment, and can't see whether every model call goes through `run` | 5 minutes |
 
 The reading times for pages 2 and 3 are estimates, not measurements.
