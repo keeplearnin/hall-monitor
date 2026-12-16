@@ -2362,70 +2362,18 @@ The governance reviewer read the draft section and confirmed 7 findings. All are
 | 6. README roadmap item 36 still listed the verifier challenges and branch protection as the rest of R1. vigilant-engine's README said its ruleset isn't applied | Medium | Fixed in both READMEs |
 | 7. The 33 seconds didn't say which steps were skipped. The default-branch bullet named only two of the missing probes | Low | Fixed |
 
-## Review 86 (2026-12-14): a newcomer's walk through the quickstart
+## Review 88 (2026-12-15): approvals pin how the claim and earlier answers are rendered
 
-Week 1's first job is a newcomer governing an agent in 15 minutes, so the quickstart was followed
-literally from an empty directory, installing from the git URL, as someone new to the project
-would. Six problems, two of which broke the page as written:
+The last open part of HM-01 for the claims agents: an approval pinned the manifest, the system prompt (with the policy wording filled in), the output schema and the tool definitions, but not the code that renders the claim and earlier answers into the request (`render_claim`, `render_feedback`), so a change there (such as review 6's ampersand escaping) needed no new approval. Now the four agents that read the claim (intake, coverage, risk, critic) compute, when imported, a hash of their own module, `claims/agents/rendering.py` and the shared renderers (`REQUEST_RENDERING_SHA256`); the approval pins it as `rendering_sha256`, and `run_agent` refuses before the model is called when the two differ. Revision feedback reaches these agents only as a typed `Feedback` (the previous answer and the problems) that the agent renders itself. `PROMPT_VERSION`s raised (intake-v4, coverage-check-v7, risk-fraud-v3, critic-v5) and re-approved with the demo keys; the bytes the model receives are unchanged. Results now record the rendering hash, and the gate and model cards treat a different one as stale. The recommendation agent, both supervisors and the complaint triage agent pin no rendering yet (HM-01 gaps). Manifests are unchanged, so their versions are not raised. The two pipelines now pass typed feedback, and the gate counts them as routing code, so the scripted day-one drill and agentic comparison were re-run on the new approvals (both pass); tests that call `run_agent` directly on a claims agent now pass its rendering hash.
 
-| Found walking the page | Fix |
-|---|---|
-| Step 6's mid-run stop used the example agent's command line. In a newcomer's project the example agent has the same ID as theirs but different instructions, so `summarise` was refused (`UnapprovedManifestError`), and `queue` then printed the "REFUSED, exit 3" the page promised for the wrong reason (no governed answer, not the stop) | New `before-action` command (`Governance.before_action` from the command line, recorded the same way); step 6 uses it on the newcomer's own answer |
-| Step 8 said "from a clone of it" with no command. A plain clone checks out the verifier's default branch, an older one without `verifier.adopt`. Its own example, `--python ../my-service/.venv/bin/python`, gave 5 ERROR: the challenges run that relative path from a throwaway copy | The page gives the clone command (the verifier's default branch has since been switched to `main`, so a plain clone works); the verifier makes a relative interpreter path and uv's `--project` absolute |
-| Step 5's live run with no API key was refused as "TypeError from the model call", and step 2's code swallowed `Refused` and returned `None` with no word | `ModelCredentialsMissingError`, saying what to set; step 2's code logs the refusal's reason |
-| Step 5's snippets had no file names, the live one had no import, and the offline one printed nothing | Named files (`try_offline.py`, `try_live.py`) with their imports and output |
-| Step 3 showed the example agent's configuration (`hall_monitor.adopt.example:AGENT`), so copying it governs the example instead of the newcomer's agent | Step 3 lists the edits to the starter `init` wrote, which points at the newcomer's agent |
-| The starter file and the demo pointed to repo-relative doc paths a package user doesn't have, and the demo pointed to a temporary directory it had just removed | Links; the demo says the directory is gone and how to keep it |
-
-`tests/test_quickstart_page.py` now runs the page top to bottom from an empty directory,
-offline, checking each command's exit code against the page's own comment, so it can't drift
-again. Only the install and step 8 are left out. A scripted run of the new page took 47 seconds
-for steps 1 to 7 and 86 more for step 8 ([timing record](../adoption/timing.md)); still machine
-time, not a person's.
-
-The governance reviewer confirmed 5 findings on the change. All are fixed.
+The governance reviewer read the first version of the branch and confirmed 7 findings. Six are fixed here; one belongs to the roadmap's own pull request.
 
 | Finding | Severity | Outcome |
 |---|---|---|
-| 1. The credentials check ran before `run_agent`'s instructions, data-class and schema checks, so with no key a changed prompt or a disallowed data class was logged as `ModelCredentialsMissingError`, hiding the violation (still refused, no model call) | Medium | Fixed test-first: the check is a client that raises only when the request is made, after every governance check |
-| 2. The page cited 77 seconds for step 8, which the timing record didn't have, and misstated what CI leaves out | High (false claim) | Fixed: the page cites the new timing row, which the record now has, and says what CI runs |
-| 3. The API changelog cited review 86 before this entry existed | Low | Fixed: this entry |
-| 4. The verifier didn't make `--project=PATH` absolute, and its README claimed uv's `--directory` worked, which moves the challenges out of their copy | Low | Fixed: `--project=` handled and tested; README says `--directory` doesn't work |
-| 5. No test that either credential lets a run through; step 6's `check-append-only` not run by the page test | Low | Fixed: both credentials tested; the page test runs the check against a copy of the stop list. Still not run: the install from git and step 8 |
-
-Not changed here: `ROADMAP.md`'s "Where it stands" still says the page isn't run from a clean
-checkout. Pull request 139 rewrites that section, so it is updated there or right after it
-merges, not here, to avoid a conflict.
-
-## Review 87 (2026-12-15): an adopted agent's tool calls go through the tool gateway
-
-Week 1 promises an adopted agent's model and tool calls on the governed path; until now the
-adoption interface governed model calls only. [ADR 0050](../adr/0050-adopted-agents-tools-through-the-gateway.md):
-`Agent(tools=...)` takes the agent's own functions, the hall pass lists each with what it reads
-and the data classes it returns (`declared_tools` in the manifest, so the digest pins them), the
-approval pins each tool definition's hash, and every call goes through the existing tool gateway
-with the manifest's declared tools as its catalogue. Calls are logged as `tool_call` as they
-happen; a stop reaches the tool loop; a result that reads as instructions to the AI, or a tool
-that raises, refuses the run. The worked examples stay on the read-only catalogue: their
-approvals refuse a manifest that declares tools and their gateways are unchanged. Rule 7 held:
-no shared-core extraction, the gateway is used as it is.
-
-The governance reviewer found no way to get an unapproved, changed, stopped or data-forbidden
-tool called, and confirmed 6 findings. All are fixed, test-first where code changed.
-
-| Finding | Severity | Outcome |
-|---|---|---|
-| 1. A digest test rebuilt the digest leaving out only `may_delegate_to`, so it failed once manifests had an empty `declared_tools` (the code was right: empty is left out of the digest, and every shipped approval still verifies) | High (CI red) | Fixed: the test leaves out both |
-| 2. A hall-pass tool without `returns` declared that it returned no data class: fail-open, unlike the gateway's default for an undeclared tool (every class) | Medium | Fixed: `returns` is required, `[]` says none |
-| 3. A tool with no return annotation gave the gateway no structured result, and the model got an invented `{}` past redaction and screening | Medium | Fixed: `Agent` refuses a tool without a return annotation (or `-> None`) |
-| 4. A tool that raised was refused as an error "from the model call" | Medium | Fixed: `ToolFailedError`, naming the tool and the error's type, never its message |
-| 5. The API page said the hall pass is read again before every tool call; only the stop list is, and the approvals are read once per run | Low | Fixed: the page and the ADR say what is re-read |
-| 6. Tool calls were written to the log only after the loop, so an interrupted run lost them | Low | Fixed: each call is written as the gateway records it |
-
-Also added: tests for a changed tool argument, a tool added to the code without `record`, and
-a declared tool missing from the allow-list. Not covered, and recorded in HM-03 and HM-25's
-gaps and on the API page: hall-monitor checks an adopted tool's name, definition and data
-classes, not what the function does; the run's scope limits nothing a tool reads unless the
-function checks it; the verifier doesn't probe adopted tools yet. FastMCP prints a raising
-tool's message to the console (stderr), outside the audit log; an adopter's logging setup
-decides where that goes.
+| 1. The pin hashed a list of renderer functions, not the agent's `run_*` body, its tags or the feedback strings callers build, so an edit to any of those still ran unapproved | High | Fixed: the hash covers the agent's whole module, `rendering.py` and the shared renderers; feedback is a typed `Feedback` the agent renders, so callers can't pass free text; the policy-number problem is written in intake's module (`policy_number_feedback`) |
+| 2. ADR 0003 said a changed rendering makes results stale, but nothing compared it | High | Fixed: eval results record `rendering_sha256`; `evals.gate` and the model cards compare it when it is recorded; results scored before this review recorded none and are judged on the manifest and prompt, as the ADR now says |
+| 3. A call that gave no rendering hash skipped the check | Medium | Fixed: when the approval pins one, a call that gives none is refused |
+| 4. The source was re-read from disk on every call, and an unreadable source crashed the run | Medium | Fixed: computed once at import; unreadable source gives `source-unavailable`, which `approvals` refuses to record and `run_agent` refuses to run |
+| 5. `ROADMAP.md` still says `render_claim` and `render_feedback` aren't bound | Medium | Not here: `ROADMAP.md`'s "Where it stands" is edited in the roadmap's own pull requests (hall-monitor 139, vigilant-engine 30); passed on to them |
+| 6. No review log entry | Low | Fixed: this entry |
+| 7. A malformed pin in `approvals.yaml` wasn't tested | Low | Fixed: it refuses only that agent |

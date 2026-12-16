@@ -45,7 +45,24 @@ still not checked at run time, which is now fixed.
   accepts a separate template, so an edit to the wording file refuses both agents until a new
   approval, as an edited template does. The gap above is closed for the system prompt; how the
   claim and earlier answers are rendered into the request (`render_claim`, `render_feedback`)
-  is still not pinned (HM-01 gaps).
+  was still not pinned (HM-01 gaps).
+- Since 2026-12-15 (review 88) it is, for the four agents that read the claim (intake,
+  coverage, risk, critic). Each computes, when it is imported, a hash of the code that builds
+  its request (`REQUEST_RENDERING_SHA256`): its own module (the `run_*` function, the tags and
+  their order, the feedback it accepts), `claims/agents/rendering.py` (`render_claim`) and the
+  shared renderers (`escape`, `render_json`, `join_content`, `render_feedback`, `Feedback`).
+  The approval pins it (`rendering_sha256`), and `run_agent` refuses the agent before the
+  model is called when it differs, or when a call gives none and the approval pins one; source
+  that can't be read refuses too. Revision feedback reaches these agents only as a `Feedback`
+  (the previous answer and the problems), which the agent renders itself, so a caller can't
+  hand the model text of its own; the policy-number problem intake is asked about is written in
+  intake's module. A change such as review 6's ampersand escaping now needs a new approval.
+  Their `PROMPT_VERSION`s were raised; the bytes the model receives are unchanged, so results
+  scored before recorded no rendering hash and are judged on the manifest and prompt, as before.
+  From now on results record it, and a different rendering makes them stale. The hash is of the
+  code as imported: code changed in memory by the running process isn't covered. The
+  recommendation agent, the two supervisors and the complaint triage agent pin no rendering yet
+  (HM-01 gaps).
 - Eval results record the digests they were scored on, so the gate can tell when published
   results no longer describe the approved agents ([ADR 0013](0013-published-results-and-gate.md)).
 - Approvals are a file in Git, so who may approve is enforced by repository settings, not by

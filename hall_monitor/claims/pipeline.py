@@ -27,15 +27,15 @@ from hall_monitor import tracing
 from hall_monitor.agents.base import (
     AgentRefusedError,
     AgentRun,
+    Feedback,
     ServedConfigError,
     ToolAccess,
     default_client,
-    render_feedback,
 )
 from hall_monitor.budgets import CaseBudget, SpendRefused
 from hall_monitor.claims.agents.coverage_check import run_coverage_check
 from hall_monitor.claims.agents.critic import run_critic
-from hall_monitor.claims.agents.intake import run_intake
+from hall_monitor.claims.agents.intake import policy_number_feedback, run_intake
 from hall_monitor.claims.agents.recommendation import run_recommendation
 from hall_monitor.claims.agents.risk_fraud import run_risk_fraud
 from hall_monitor.claims.amounts import documents_text, source_text
@@ -206,8 +206,9 @@ def _keep_partial(run: _Run, exc: Exception) -> None:
 
 def _feedback(
     problems: dict[ReviewedStage, list[str]], stage: ReviewedStage, previous: BaseModel
-) -> str | None:
-    return render_feedback(previous, problems[stage]) if stage in problems else None
+) -> Feedback | None:
+    """The critic's problems for one stage, for the agent to render itself (review 88)."""
+    return Feedback(previous, tuple(problems[stage])) if stage in problems else None
 
 
 @tracing.observe(name="triage", as_type="chain")
@@ -431,11 +432,7 @@ def _triage(
             run.extraction = run.extraction.model_copy(update={"policy_number": found[0]})
             policy = _lookup(claim, run.extraction, gateway, run)
     if policy is None:
-        problem = (
-            f"No policy record matches policy_number {run.extraction.policy_number!r}. Find the "
-            "policy number in the claim and copy it exactly."
-        )
-        feedback = render_feedback(run.extraction, [problem])
+        feedback = policy_number_feedback(run.extraction)
         run.extraction = run.output(run_intake(claim, registry, client, feedback=feedback))
         policy = _lookup(claim, run.extraction, gateway, run)
     if policy is None:

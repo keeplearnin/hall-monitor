@@ -100,8 +100,10 @@ def _evidence(agent_id: str, approved: dict, results) -> list[str]:
         if scored is None:
             continue
         kind = "scripted" if (meta.get("mode") or "").startswith("scripted") else "live"
-        current = scored.get("manifest_digest") == approved.get("manifest_digest") and (
-            scored.get("prompt_template_sha256") in (None, approved.get("prompt_sha256"))
+        current = (
+            scored.get("manifest_digest") == approved.get("manifest_digest")
+            and scored.get("prompt_template_sha256") in (None, approved.get("prompt_sha256"))
+            and scored.get("rendering_sha256") in (None, approved.get("rendering_sha256"))
         )
         when = f"{scored.get('agent_version', '?')}, {'current' if current else 'older version'}"
         rows.append(f"[{name}](../evals/results/{name}/report.md) ({kind}, {when})")
