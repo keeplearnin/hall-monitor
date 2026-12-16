@@ -16,7 +16,7 @@ command lines listed below.
 
 | Name | What it is |
 |---|---|
-| `Agent(id, instructions, output, prompt_version)` | An agent as its code declares it: an ID (lowercase, digits, `_`), its instructions (the system prompt), its output type (a pydantic model) and a version label for the instructions. |
+| `Agent(id, instructions, output, prompt_version, tools=())` | An agent as its code declares it: an ID (lowercase, digits, `_`), its instructions (the system prompt), its output type (a pydantic model), a version label for the instructions, and the tools it may be offered: plain functions with typed arguments and a docstring, which is the description the model reads. A tool's name is its function's name; the argument name `policy_number` is reserved. |
 | `Governance.open(config_path, *, provider=None)` | Reads the configuration file. `provider=None` uses the configured provider for live runs; pass a `ScriptedProvider` to run offline. |
 | `Governance.run(agent, *, scope, input, carries)` | Runs the agent once and returns its validated output (an instance of `agent.output`), or raises `Refused`. |
 | `Governance.before_action(*, scope, action)` | Call just before a consequential step that acts on a scope's answers. Returns if every agent that answered in the scope may still run now, or raises `Refused`. |
@@ -26,7 +26,7 @@ command lines listed below.
 | `Governance.close()` | Closes the audit log. `Governance` is also a context manager. |
 | `Refused` | The run produced no governed answer. `reason` is the refusal's type, `agent_id` and `scope` say which run. |
 | `AuditCheck(ok, entries, problems)` | The result of `verify_audit`. |
-| `ScriptedProvider(answer)` | An offline model for tests and demos: `answer(output_type, input)` returns the output. Counts its calls in `calls`. Makes no network call. |
+| `ScriptedProvider(answer, *, tool_calls=())` | An offline model for tests and demos: `answer(output_type, input)` returns the output. `tool_calls` is a list of `(tool name, arguments)` it asks for first, one per round, each through the same governance as a live model's. Counts its calls in `calls` and keeps each request in `requests`. Makes no network call. |
 | `escape(text)` | Neutralises `<`, `>`, `&` and `"` in untrusted text, so it can be wrapped in tags without closing or forging one. |
 | `AdoptConfig`, `load_config(path)` | The configuration file's schema, and its reader (raises `ValueError` on anything malformed, including an unknown or repeated key). It doesn't import the agents: an agent module that can't be imported is a `ValueError` from `record`, `sign` and `status`. |
 | `API_VERSION` | `"0.1"`. |
@@ -68,8 +68,8 @@ read again each time, so a change takes effect on the next run without a restart
    signed for another stop and doesn't clear it.
 3. **A signed approval.** Its approval is signed by its owner and by a risk approver who is
    someone else, and the governance root signed the list of people and their keys. The approval
-   pins the manifest (model, effort, data classes, owner, version), the instructions' hash, the
-   output schema's hash and the prompt version; any change is refused until approved again
+   pins the manifest (model, effort, data classes, tools, owner, version), the instructions'
+   hash, the output schema's hash, each tool definition's hash and the prompt version; any change is refused until approved again
    (`UnapprovedManifestError`). `record` refuses a changed hall pass whose `version` wasn't raised,
    and changed instructions or output type whose `prompt_version` wasn't.
 4. **Data it may see.** `carries` must name every data class in the input (`pii`, `health`,
@@ -81,9 +81,62 @@ read again each time, so a change takes effect on the next run without a restart
    and a response served by another model is refused (`ServedConfigError`).
 
 After the call, only a complete answer that validates as `agent.output`, and whose call was
-written to the audit log, is returned. A model refusal, a cut-off answer, a provider error, a
+written to the audit log, is returned. An agent with tools can ask for them in between: see the
+next section. A model refusal, a cut-off answer, a provider error, a
 timeout, an audit log that can't be opened or written: each raises `Refused`, and nothing is
 filled in to keep going. The caller's job is to send that work to a person.
+
+## What a tool call guarantees
+
+An agent's tools are functions in its code (`Agent(tools=...)`), each with a docstring and a
+return annotation, listed in its hall pass with what each reads and the data classes its results
+carry (`returns` is required; `[]` says none):
+
+```yaml
+    data_classes: [pii]
+    tools:
+      - name: lookup_order
+        reads: The order system's status and delivery date for one order
+        returns: [pii]
+```
+
+`record` refuses a hall pass whose tools aren't exactly the agent's, and a tool whose name reads
+as sending (`send_`, `email`, `notify`, `post` and the rest of hall-monitor's no-send word list).
+The approval pins the hall pass, tools included, and each tool's definition (name, docstring,
+argument schema) as the model is offered it; change a docstring or an argument and the agent is
+refused until it is approved again (`UnapprovedManifestError`), and `record` refuses the change
+unless `prompt_version` was raised. Then, on every run:
+
+1. **Offered only what it may use.** The model is offered the hall pass's tools whose `returns`
+   the agent's `data_classes` cover; no others.
+2. **Every call checked again, through the tool gateway.** The tool the model names must be on
+   the hall pass (`ToolNotAllowedError`), return only data classes the agent may see
+   (`DataClassNotAllowedError`), be a tool the code provides, and take only the arguments its
+   schema names. A refused call never reaches your function; the model is told it was refused,
+   and the run goes on.
+3. **A stop reaches the loop.** The stop list is read again before every tool call and every
+   later model round, so a stop made while the agent is using its tools refuses its next call
+   and ends the run (`AgentStoppedError`) before the next round is sent. The hall pass and the
+   approvals are read once, when the run starts: a change to them takes effect on the next run.
+4. **Identifiers removed from results.** Before the model sees a result, the gateway removes
+   the identifiers its redaction knows (dates of birth, email addresses, phone numbers, card,
+   passport, Social Security and bank numbers; the record counts them by type).
+5. **A tool that fails ends the run.** If your function raises, the call is recorded with the
+   error's type (never its message) and the run is refused (`ToolFailedError`).
+6. **A result that addresses the model is held back.** A result that reads as instructions to
+   the AI is not given to the model, and the run's answer is refused (`ToolResultHeldError`),
+   since it was produced without that result: a person picks the work up.
+7. **Every call is recorded, as it happens.** Allowed or refused, each is a `tool_call` entry
+   (below), written when the call is made, so a run that dies part-way leaves its calls.
+8. **A bounded loop.** At most 6 rounds of tool calls; an agent still calling tools after that
+   gives no answer and is refused.
+
+What it doesn't do: your tool functions are your code, run in your process with your
+credentials. hall-monitor checks a tool's name, not what its code does, so it can't tell whether
+a function writes or sends; review them as you review any code (hall-monitor's own no-send scan
+covers hall-monitor's code, not yours). A tool's arguments are written by the model: check them
+in the function as you would any untrusted input. The scope of a run limits nothing a tool reads
+unless your function checks it.
 
 ## What `before_action` guarantees
 
@@ -126,6 +179,10 @@ Every run appends to the audit log under its `scope`:
 - `agent_refused`: the agent and the refusal's type. A refusal after the model was called records
   the `agent_call` too, so its cost is kept. A refusal is logged whenever the log can be written;
   when it can't (no audit key in a deployment, a full disk), `Refused` is still raised.
+- `tool_call`: each tool call, allowed or refused: the agent, the tool's name (shown as
+  `<not a known tool>` if the model named one nobody declared), whether it was allowed and why
+  not, the names of the arguments (each value kept only as a keyed hash, never as text), a keyed
+  hash of the result, identifier redaction counts, injection signals and time.
 - `agent_answered`: each run that returned an answer: the agent, the manifest digest and the
   instructions' hash it ran under. A refused run has an `agent_call` but no `agent_answered`.
 - `action_allowed` / `action_refused`: each `before_action`, with the action's name and the
@@ -160,8 +217,9 @@ Said plainly, so nobody relies on what isn't there:
 
 - **Only calls through `run` are governed.** Nothing stops an agent's code calling a model
   directly; agents run in your process, not in isolation.
-- **No tools; actions only where you ask.** A hall pass may list no tools: the tool catalogue is
-  still the worked examples' own read-only list. hall-monitor doesn't see the actions your code
+- **Tools are your code; actions only where you ask.** Tool calls go through the gateway and
+  the log, but hall-monitor checks a tool's name, its definition and its data classes, not what
+  the function does. hall-monitor doesn't see the actions your code
   takes (writing a record, sending an email). A stop blocks the agent's next model call, and
   `before_action` blocks an action on its earlier answers, but only where your code calls it.
 - **One live provider.** Live runs use the Claude API through hall-monitor's egress-guarded
@@ -188,9 +246,10 @@ Said plainly, so nobody relies on what isn't there:
   is noticed; but the new log can't show what the old one held, and stops it recorded are then
   protected only by the stop list and review. Only a chain head copied somewhere else shows what
   was lost.
-- **Only the instructions and the output schema are pinned.** Your agent's own code, the
-  output type's Python validators and anything your code does with the answer are not covered
-  by the approval: review them as you review any code.
+- **Only the instructions, the output schema and the tool definitions are pinned.** Your
+  agent's own code, its tool functions' bodies, the output type's Python validators and
+  anything your code does with the answer are not covered by the approval: review them as you
+  review any code.
 - **The audit key** sits in `audit.key` beside the log outside a deployment, readable by anyone
   who can read the log; a deployment must take it from the environment.
 - **Not timed by an outsider yet.** The quickstart is designed for 15 minutes; nobody outside the
@@ -204,8 +263,9 @@ These change underneath; the names above do not:
   `scope_id`. `verify_audit` and the log's entries keep their meaning.
 - Live runs go through provider adapters instead of one client; `provider` gains documented
   values and the provider interface becomes public.
-- Tools come through a generic, approved catalogue, with the same allow-list and recording the
-  worked examples have; `Agent` gains an optional `tools` field.
+- Tools keep the shape they have in 0.1 (`Agent(tools=...)`, the hall pass's `tools`); the
+  core's tool gateway stops sharing the worked examples' claim-scope rule, so `policy_number` is
+  no longer reserved.
 - The governance directory may gain files; `record` writes them.
 
 ## Versioning
@@ -216,6 +276,12 @@ A test checks this page names every public name.
 
 ### Changelog
 
+- **0.1, addition** (2026-12-15, review 87; no name changed or removed): tools for adopted
+  agents. `Agent` gains `tools`, the hall pass gains `tools` (name, what it reads, the data
+  classes it returns), approvals pin each tool's definition, every call goes through the tool
+  gateway and is logged as `tool_call`, and a held-back result refuses the run
+  (`ToolResultHeldError`), as does a tool that raises (`ToolFailedError`). `ScriptedProvider` gains `tool_calls` and `requests`. An agent with no
+  tools is unchanged, and so are its manifest digest and approval.
 - **0.1, addition** (2026-12-14, review 86; no name changed or removed): the `before-action`
   command, so a newcomer can try the mid-run stop on their own agent's answers; a live run with
   no model credentials in the environment (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`) is

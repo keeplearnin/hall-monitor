@@ -38,6 +38,19 @@ class Person(BaseModel):
     )
 
 
+class ToolConfig(BaseModel):
+    """A tool the agent's code provides, as its hall pass lists it: reviewed and approved."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]*$", description="The tool function's name.")
+    reads: str = Field(min_length=1, description="What it reads, in a sentence, for reviewers.")
+    returns: tuple[DataClass, ...] = Field(
+        description="Required: the data classes its results may carry ([] for none). The "
+        "agent's data_classes must include them, or the tool is neither offered nor callable.",
+    )
+
+
 class AgentConfig(BaseModel):
     """One agent's hall pass, and where its code declares the agent (module:attribute)."""
 
@@ -57,6 +70,7 @@ class AgentConfig(BaseModel):
     thinking: Thinking = "adaptive"
     inference_geo: InferenceGeo | None = None
     data_classes: tuple[DataClass, ...] = ()
+    tools: tuple[ToolConfig, ...] = ()
 
 
 class AdoptConfig(BaseModel):

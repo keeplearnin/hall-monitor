@@ -86,6 +86,7 @@ from hall_monitor.registry import (
     OWNERS_FILENAME,
     ROLLOUT_FILENAME,
     AgentManifest,
+    SendCapabilityError,
     check_no_send,
 )
 from hall_monitor.tools.gateway import tool_definitions
@@ -133,6 +134,12 @@ def current_approvals(
     agents = {}
     for manifest in manifests if manifests is not None else _manifests():
         check_no_send(manifest)
+        if manifest.declared_tools:
+            # Only an adopted agent's hall pass declares its own tools (hall_monitor.adopt).
+            raise SendCapabilityError(
+                f"agent {manifest.id!r}: a worked example's tools come from the read-only "
+                "catalogue only, never declared in its manifest"
+            )
         entry: dict = {"manifest_digest": manifest.digest(), "version": manifest.version}
         module = AGENT_MODULES.get(manifest.id)
         if module is not None:
