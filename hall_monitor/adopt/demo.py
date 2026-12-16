@@ -35,8 +35,8 @@ TICKET = f"<ticket>{escape("I'm locked out of my account since the reset this mo
 
 
 class Demo:
-    def __init__(self, workdir: Path, pace: float, out=None):
-        self.workdir, self.pace, self.out = workdir, pace, out
+    def __init__(self, workdir: Path, pace: float, out=None, *, kept: bool = True):
+        self.workdir, self.pace, self.out, self.kept = workdir, pace, out, kept
         self.failures: list[str] = []
 
     def say(self, text: str = "") -> None:
@@ -143,8 +143,12 @@ class Demo:
         if self.failures:
             self.say(f"demo FAILED: {len(self.failures)} scene(s) didn't come out as expected")
             return 1
-        self.say(f"Done. Every step is in {config.audit_path} and {config.registry_dir}.")
-        self.say("This used a scripted model and public demo keys: see docs/adoption/api.md")
+        if self.kept:
+            self.say(f"Done. Every step is in {config.audit_path} and {config.registry_dir}.")
+        else:
+            self.say("Done. It ran in a temporary directory, removed now: --dir DIR keeps it.")
+        self.say("This used a scripted model and public demo keys: see")
+        self.say("https://github.com/keeplearnin/hall-monitor/blob/main/docs/adoption/api.md")
         self.say("for what is and isn't covered.")
         return 0
 
@@ -173,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         args.dir.mkdir(parents=True, exist_ok=True)
         return Demo(args.dir.resolve(), args.pace).run()
     with tempfile.TemporaryDirectory() as workdir:
-        return Demo(Path(workdir), args.pace).run()
+        return Demo(Path(workdir), args.pace, kept=False).run()
 
 
 if __name__ == "__main__":

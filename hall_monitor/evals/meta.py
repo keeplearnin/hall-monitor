@@ -29,6 +29,12 @@ def agent_versions(registry: Registry, agent_ids: list[str] | None = None) -> li
                 "manifest_digest": manifest.digest(),
                 "prompt_version": module.PROMPT_VERSION,
                 "prompt_template_sha256": prompt_sha256(module),
+                # How its request is rendered, for the agents that pin it (review 88).
+                **(
+                    {"rendering_sha256": module.REQUEST_RENDERING_SHA256}
+                    if hasattr(module, "REQUEST_RENDERING_SHA256")
+                    else {}
+                ),
             }
         )
     return rows

@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+import sys
+
 import anthropic
 
 from hall_monitor import tracing
 from hall_monitor.agents.base import (
     AgentRun,
+    Feedback,
     ToolAccess,
     default_client,
+    escape,
     join_content,
+    render_feedback,
     render_json,
+    rendering_sha256,
     run_agent,
 )
+from hall_monitor.claims.agents import rendering
 from hall_monitor.claims.agents.rendering import UNTRUSTED_CLAIM_NOTICE, render_claim
 from hall_monitor.claims.data import load_policy_wording
 from hall_monitor.claims.models import (
@@ -25,7 +32,7 @@ from hall_monitor.claims.models import (
 from hall_monitor.registry import Registry
 
 AGENT_ID = "critic"
-PROMPT_VERSION = "critic-v4"
+PROMPT_VERSION = "critic-v5"
 # The schema the model must fill: pinned by hash in the agent's approval (P1-6).
 OUTPUT_FORMAT = CriticReview
 
@@ -98,6 +105,21 @@ def run_critic(
         content=content,
         output_format=OUTPUT_FORMAT,
         prompt_version=PROMPT_VERSION,
+        rendering_sha256=REQUEST_RENDERING_SHA256,
         claim_id=claim.claim_id,
         tools=tools,
     )
+
+
+# How its request is built: this module (run_*, the tags and order, the feedback it accepts) and
+# the shared renderers, as imported. Its approval pins the hash (rendering_sha256), so an edit to
+# any of them refuses the agent until it is approved again (review 88).
+REQUEST_RENDERING_SHA256 = rendering_sha256(
+    sys.modules[__name__],
+    rendering,
+    escape,
+    render_json,
+    join_content,
+    render_feedback,
+    Feedback,
+)

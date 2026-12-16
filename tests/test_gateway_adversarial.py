@@ -234,6 +234,7 @@ def test_a_model_claiming_to_be_the_pipeline_in_tool_input_changes_nothing(monke
         content="c",
         output_format=CoverageFinding,
         prompt_version="v",
+        rendering_sha256=coverage_check.REQUEST_RENDERING_SHA256,
         claim_id="claim_001",
         tools=access,
     )

@@ -19,6 +19,38 @@
       "title": "DataClass",
       "type": "string"
     },
+    "DeclaredTool": {
+      "additionalProperties": false,
+      "description": "A tool an adopted agent's own code provides (hall_monitor.adopt): what it reads and the\ndata classes its results carry. Reviewed and approved with the manifest. The worked\nexamples' tools come from the read-only catalogue instead (no_send.READ_ONLY_TOOLS).",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "reads": {
+          "description": "What the tool reads, for its reviewers.",
+          "minLength": 1,
+          "title": "Reads",
+          "type": "string"
+        },
+        "returns": {
+          "description": "The data classes its results may carry; required, so leaving it out never declares none.",
+          "items": {
+            "$ref": "#/$defs/DataClass"
+          },
+          "title": "Returns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "reads",
+        "returns"
+      ],
+      "title": "DeclaredTool",
+      "type": "object"
+    },
     "RiskTier": {
       "enum": [
         "low",
@@ -170,6 +202,15 @@
       "default": null,
       "description": "Effort level the economy model runs at.",
       "title": "Economy Effort"
+    },
+    "declared_tools": {
+      "default": [],
+      "description": "Tools the agent's own code provides (the adoption interface), each with what it reads and the data classes it returns. Each must be in allowed_tools. Empty for the worked examples, whose tools are in the read-only catalogue.",
+      "items": {
+        "$ref": "#/$defs/DeclaredTool"
+      },
+      "title": "Declared Tools",
+      "type": "array"
     },
     "may_delegate_to": {
       "default": [],

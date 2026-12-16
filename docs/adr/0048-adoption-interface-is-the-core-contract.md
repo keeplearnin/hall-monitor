@@ -52,7 +52,8 @@ quickstart on today's claims-shaped internals risks reworking it when the core l
   run, cleared only by the owner's signature) and HM-06 (a keyed, hash-chained log) through one
   call.
 - It does not get tools, spending caps or tracing yet, and nothing stops its code calling a
-  model directly. The API page lists these under "Not covered in 0.1".
+  model directly. The API page lists these under "Not covered in 0.1". (Tools were added in
+  review 87, [ADR 0050](0050-adopted-agents-tools-through-the-gateway.md).)
 - The register gains the `agent_refused` and `agent_stopped` events, and HM-25 records the one
   dynamic import the static no-send check allows: `hall_monitor/adopt/config.py` importing the
   adopter's own agent module, which is their code and isn't scanned.

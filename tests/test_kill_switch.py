@@ -400,6 +400,7 @@ def test_a_stop_during_an_agents_tool_rounds_halts_its_next_model_request(regist
             content="c",
             output_format=CoverageFinding,
             prompt_version=coverage_check.PROMPT_VERSION,
+            rendering_sha256=coverage_check.REQUEST_RENDERING_SHA256,
             claim_id="claim_001",
             tools=access,
         )

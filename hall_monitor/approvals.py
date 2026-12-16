@@ -35,7 +35,11 @@ import yaml
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hall_monitor import strict_yaml
-from hall_monitor.agents.base import output_schema_sha256, tool_definition_sha256
+from hall_monitor.agents.base import (
+    RENDERING_UNAVAILABLE,
+    output_schema_sha256,
+    tool_definition_sha256,
+)
 from hall_monitor.budgets import load_budgets
 from hall_monitor.claims.agents import (
     coverage_check,
@@ -86,6 +90,7 @@ from hall_monitor.registry import (
     OWNERS_FILENAME,
     ROLLOUT_FILENAME,
     AgentManifest,
+    SendCapabilityError,
     check_no_send,
 )
 from hall_monitor.tools.gateway import tool_definitions
@@ -100,8 +105,8 @@ def prompt_sha256(module: ModuleType) -> str:
     """Hash of the system text the agent sends. For an agent that fills the policy wording into
     its template (coverage_check, critic: their system_prompt()), that is the filled text, so
     the approval covers the wording too; for the others it is the template itself. How the
-    claim and earlier answers are rendered into the request (render_claim, render_feedback) is
-    still not covered (HM-01 gaps)."""
+    claim and earlier answers are rendered into the request is pinned separately, as
+    rendering_sha256, for the agents that declare REQUEST_RENDERING_SHA256."""
     fill = getattr(module, "system_prompt", None)
     text = fill() if fill is not None else module.SYSTEM_PROMPT
     return hashlib.sha256(text.encode()).hexdigest()
@@ -133,6 +138,12 @@ def current_approvals(
     agents = {}
     for manifest in manifests if manifests is not None else _manifests():
         check_no_send(manifest)
+        if manifest.declared_tools:
+            # Only an adopted agent's hall pass declares its own tools (hall_monitor.adopt).
+            raise SendCapabilityError(
+                f"agent {manifest.id!r}: a worked example's tools come from the read-only "
+                "catalogue only, never declared in its manifest"
+            )
         entry: dict = {"manifest_digest": manifest.digest(), "version": manifest.version}
         module = AGENT_MODULES.get(manifest.id)
         if module is not None:
@@ -141,6 +152,13 @@ def current_approvals(
             # What the model is offered besides its prompt (P1-6): the schema it fills and
             # each tool definition on its allow-list.
             entry["output_schema_sha256"] = output_schema_sha256(module.OUTPUT_FORMAT)
+            # How the claim and earlier answers are rendered into its request, for the agents
+            # that declare their renderers (the claim readers).
+            rendering = getattr(module, "REQUEST_RENDERING_SHA256", None)
+            if rendering == RENDERING_UNAVAILABLE:
+                raise SystemExit(f"{manifest.id}: its source can't be read, so can't be approved")
+            if rendering is not None:
+                entry["rendering_sha256"] = rendering
             entry["tool_definitions"] = {
                 name: tool_definition_sha256(definitions[name])
                 for name in manifest.allowed_tools
