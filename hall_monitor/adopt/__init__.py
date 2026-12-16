@@ -6,7 +6,7 @@
     summary = gov.run(AGENT, scope="ticket-1042", input=text, carries=[])
 
 The public names are the ones in __all__, documented in docs/adoption/api.md. That page is the
-contract the shared core implements (roadmap release R4), so code written against it shouldn't
+contract the shared core implements (roadmap week 3), so code written against it shouldn't
 change when the core lands. Everything else in hall_monitor is internal and may change without
 notice, except the command lines the API page lists.
 """
