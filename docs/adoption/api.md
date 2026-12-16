@@ -34,9 +34,10 @@ command lines listed below.
 Four command lines are public too:
 
 - `python -m hall_monitor.adopt`: `init`, `record`, `sign-owners`, `sign`, `status`, `stop`,
-  `resume`, `verify-audit` and `start-audit-log` (see its `--help`); and the demo,
-  `python -m hall_monitor.adopt.demo`. `stop` exits 4 when the stop is in force but couldn't be
-  logged.
+  `resume`, `before-action`, `verify-audit` and `start-audit-log` (see its `--help`); and the
+  demo, `python -m hall_monitor.adopt.demo`. `stop` exits 4 when the stop is in force but
+  couldn't be logged. `before-action --scope ID --action NAME` is `Governance.before_action`
+  from the command line, recorded the same way: exit 0 if allowed, 3 if refused.
 - `python -m hall_monitor.adopt.example --config PATH`: the example agent's two steps one at a
   time, `summarise --scope ID [--offline]` (the agent answers) and `queue --scope ID` (the
   consequential step, through `before_action`; exit 3 if refused), so a stop can be made between
@@ -215,6 +216,11 @@ A test checks this page names every public name.
 
 ### Changelog
 
+- **0.1, addition** (2026-12-14, review 86; no name changed or removed): the `before-action`
+  command, so a newcomer can try the mid-run stop on their own agent's answers; a live run with
+  no model credentials in the environment (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`) is
+  refused before the model call as `ModelCredentialsMissingError`, saying what to set, where it
+  was refused as an opaque `TypeError` from the model client.
 - **0.1, addition** (2026-12-14): `Governance.before_action`, the `agent_answered`,
   `action_allowed` and `action_refused` entries (one more entry per answered run), and the example's `summarise` / `queue` command line. Nothing
   existing changed.

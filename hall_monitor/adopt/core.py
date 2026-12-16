@@ -7,6 +7,7 @@ names its scope ``claim_id`` and calls one provider's client; nothing here expos
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from collections.abc import Callable, Iterable
@@ -63,6 +64,25 @@ class AuditLogMissingError(RegistryError):
     itself: a deleted log would otherwise take its history, and the stops it records, with it
     unnoticed. ``record`` creates it for a new governance directory; ``start-audit-log`` starts
     a new one on purpose."""
+
+
+class ModelCredentialsMissingError(Exception):
+    """A live run with no model credentials in the environment: refused before the model call,
+    with what to do, rather than as an opaque error from the model client."""
+
+
+class _NoCredentials:
+    """The live client when no credentials are set. run_agent makes every governance check
+    (approval, instructions, data classes, output schema) before it touches the client, so a
+    run that breaks one is refused for that; one that passes them all is refused here, before
+    any request, with what to do."""
+
+    @property
+    def messages(self):
+        raise ModelCredentialsMissingError(
+            "no model credentials: set ANTHROPIC_API_KEY for a live run, or pass "
+            "provider=ScriptedProvider(...) to Governance.open to run offline"
+        )
 
 
 class StopNotLoggedError(RuntimeError):
@@ -166,6 +186,8 @@ class Governance:
 
     def _client(self):
         if self._provider is None:
+            if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
+                return _NoCredentials()  # not kept: a key set later is used on the next run
             from hall_monitor.agents.base import default_client
 
             self._provider = default_client()
@@ -240,7 +262,9 @@ class Governance:
                 },
             )
         except Exception as exc:
-            governed = governed or isinstance(exc, RegistryError | AgentRefusedError)
+            governed = governed or isinstance(
+                exc, RegistryError | AgentRefusedError | ModelCredentialsMissingError
+            )
             refused = refuse(exc, governed)
             try:
                 call = exc.call if isinstance(exc, AgentRefusedError) else None

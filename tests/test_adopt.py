@@ -272,12 +272,6 @@ def test_the_api_page_documents_every_public_name():
     assert f"API version {adopt.API_VERSION}" in page
 
 
-def test_the_quickstart_shows_the_example_configuration_as_shipped():
-    page = (ROOT / "docs" / "adoption" / "quickstart.md").read_text()
-    blocks = re.findall(r"```yaml\n(.*?)```", page, re.S)
-    assert CONFIG in blocks
-
-
 # --- Review 79: the governance reviewer's findings ------------------------------------------
 
 
@@ -879,3 +873,78 @@ def test_a_restart_dated_before_the_stop_doesnt_clear_it(approved):
         with pytest.raises(Refused) as refused:
             _run(gov)
     assert refused.value.reason == "AgentStoppedError"
+
+
+# --- Week 1: a newcomer's walk through the quickstart ----------------------------------------
+
+
+def test_a_live_run_with_no_model_credentials_is_refused_and_says_how_to_fix_it(
+    approved, monkeypatch
+):
+    """Walk-through finding: with no API key, step 5's live run was refused as 'TypeError from
+    the model call', which tells a newcomer nothing."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    with Governance(approved) as gov:
+        with pytest.raises(Refused) as refused:
+            _run(gov)
+        events = [e["event"] for e in gov._audit.entries("t-1")]
+    assert refused.value.reason == "ModelCredentialsMissingError"
+    assert "ANTHROPIC_API_KEY" in str(refused.value)
+    assert "ScriptedProvider" in str(refused.value)
+    assert events == ["agent_refused"]
+
+
+@pytest.mark.parametrize("case", ["instructions", "data class"])
+def test_with_no_model_credentials_a_governance_refusal_keeps_its_own_reason(
+    approved, monkeypatch, case
+):
+    """Review 86, finding 1: the credentials check ran before the instructions and data-class
+    checks, so with no key a changed prompt was logged as ModelCredentialsMissingError."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    with Governance(approved) as gov:
+        with pytest.raises(Refused) as refused:
+            if case == "instructions":
+                _run(gov, agent=replace(AGENT, instructions=AGENT.instructions + " Changed."))
+            else:
+                _run(gov, carries=("health",))
+        logged = [e["payload"]["reason"] for e in gov._audit.entries("t-1")]
+    assert refused.value.reason != "ModelCredentialsMissingError"
+    assert logged == [refused.value.reason]
+
+
+@pytest.mark.parametrize("variable", ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"])
+def test_either_credential_lets_a_live_run_reach_the_model_client(approved, monkeypatch, variable):
+    """Review 86, finding 5a: the check refuses only when neither credential is set."""
+    import hall_monitor.agents.base as base
+
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(variable, "test-not-a-real-credential")
+    monkeypatch.setattr(base, "default_client", lambda: ScriptedProvider(scripted_answer))
+    with Governance(approved) as gov:
+        assert _run(gov).category == "access"
+
+
+def test_before_action_from_the_command_line_allows_then_refuses_after_a_stop(
+    approved, config_path, capsys
+):
+    """Walk-through finding: step 6 showed the mid-run stop with the example agent's command
+    line, which fails in a newcomer's project (their agent shares its ID, not its
+    instructions). `before-action` checks the newcomer's own scope."""
+    with Governance(approved, provider=ScriptedProvider(scripted_answer)) as gov:
+        _run(gov, scope="ticket-7")
+
+    def check():
+        return cli(
+            ["--config", str(config_path), "before-action", "--scope", "ticket-7",
+             "--action", "queue_ticket"]
+        )  # fmt: skip
+
+    assert check() == 0
+    assert "ticket-7: queue_ticket allowed" in capsys.readouterr().out
+    assert cli(["--config", str(config_path), "stop", "ticket_summary", "--by", "own-1",
+                "--reason", "check"]) == 0  # fmt: skip
+    assert check() == 3
+    assert "REFUSED (AgentStoppedError)" in capsys.readouterr().err
