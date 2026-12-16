@@ -2329,21 +2329,7 @@ The governance reviewer read the branch and confirmed 4 findings; all are fixed.
 
 ## Review 83 (2026-12-14): the quickstart timed, and the afternoon packet
 
-The project owner asked for the quickstart's time to be written down (the commit, the minutes, what was skipped) and for one packet a second team can start from, with a pointer at the top of the README. The quickstart was run from an empty directory on a fresh container at `baedcce`, the head of PR 135 (which changes the quickstart): its commands took 33 seconds including the install. That is command time from a scripted run, not a person's time, and `docs/adoption/timing.md` and the quickstart say so. `docs/adoption/README.md` is the packet: the quickstart, "Not covered in 0.1", and the verifier's limits. Docs only, apart from three docstrings and a comment.
-
-The governance reviewer read the branch and confirmed 9 findings. All are fixed.
-
-| Finding | Severity | Outcome |
-|---|---|---|
-| 1. W3's exit check (no vigilant-engine model call bypasses the governed path) could pass only if the second-provider stretch goal was met, since vigilant-engine already calls Bedrock directly | Medium | Fixed: if the stretch goal is not met, vigilant-engine's direct Bedrock option is refused until it is behind the governed path, and the exit check names any provider |
-| 2. This entry said vigilant-engine's ROADMAP.md was updated before it was | Medium | Fixed: vigilant-engine's pull request carries the same text |
-| 3. The adoption reference and a comment in `hall_monitor/adopt/setup.py` still put tools with the shared core and a second provider as certain | Medium | Fixed: tools are planned for week 1, a second provider is a stretch goal |
-| 4. The quickstart promised a slimmer install with the shared core, which the plan doesn't contain (D6 keeps the core inside hall-monitor) | Medium | Fixed: says no slimmer install is planned before v0.2 |
-| 5. The scope-isolation challenge (W3) was in no exit check | Medium | Fixed: added to W3's exit check |
-| 6. The direct SDK call challenge (W2, hall-monitor) was not in W2's exit check | Low | Fixed |
-| 7. W4's exit check left out a revoked approver, and its Standard line left out A4 | Low | Fixed |
-| 8. Old R4's pinned model configuration snapshots were dropped in the mapping | Low | Fixed: in W3's provider adapter item |
-| 9. "Weeks 3 and 4 are where that changes" overstated how model-agnostic the plan makes it | Low | Fixed: "begins to change" |
+The project owner asked for the quickstart's time to be written down (the commit, the minutes, what was skipped) and for one packet a second team can start from, with a pointer at the top of the README. The quickstart was run from an empty directory on a fresh container at `baedcce`, the head of PR 135 (which changes the quickstart): its commands took 33 seconds including the install. That is command time from a scripted run, not a person's time, and `docs/adoption/timing.md` and the quickstart say so. `docs/adoption/README.md` is the packet: the quickstart, "Not covered in 0.1", and the verifier's limits. Docs only.
 
 The governance reviewer read the branch and found 8 problems; all are fixed in the docs, one with a matching line in the verifier repository.
 
@@ -2376,10 +2362,44 @@ The governance reviewer read the draft section and confirmed 7 findings. All are
 | 6. README roadmap item 36 still listed the verifier challenges and branch protection as the rest of R1. vigilant-engine's README said its ruleset isn't applied | Medium | Fixed in both READMEs |
 | 7. The 33 seconds didn't say which steps were skipped. The default-branch bullet named only two of the missing probes | Low | Fixed |
 
+## Review 88 (2026-12-15): approvals pin how the claim and earlier answers are rendered
+
+The last open part of HM-01 for the claims agents: an approval pinned the manifest, the system prompt (with the policy wording filled in), the output schema and the tool definitions, but not the code that renders the claim and earlier answers into the request (`render_claim`, `render_feedback`), so a change there (such as review 6's ampersand escaping) needed no new approval. Now the four agents that read the claim (intake, coverage, risk, critic) compute, when imported, a hash of their own module, `claims/agents/rendering.py` and the shared renderers (`REQUEST_RENDERING_SHA256`); the approval pins it as `rendering_sha256`, and `run_agent` refuses before the model is called when the two differ. Revision feedback reaches these agents only as a typed `Feedback` (the previous answer and the problems) that the agent renders itself. `PROMPT_VERSION`s raised (intake-v4, coverage-check-v7, risk-fraud-v3, critic-v5) and re-approved with the demo keys; the bytes the model receives are unchanged. Results now record the rendering hash, and the gate and model cards treat a different one as stale. The recommendation agent, both supervisors and the complaint triage agent pin no rendering yet (HM-01 gaps). Manifests are unchanged, so their versions are not raised. The two pipelines now pass typed feedback, and the gate counts them as routing code, so the scripted day-one drill and agentic comparison were re-run on the new approvals (both pass); tests that call `run_agent` directly on a claims agent now pass its rendering hash.
+
+The governance reviewer read the first version of the branch and confirmed 7 findings. Six are fixed here; one belongs to the roadmap's own pull request.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. The pin hashed a list of renderer functions, not the agent's `run_*` body, its tags or the feedback strings callers build, so an edit to any of those still ran unapproved | High | Fixed: the hash covers the agent's whole module, `rendering.py` and the shared renderers; feedback is a typed `Feedback` the agent renders, so callers can't pass free text; the policy-number problem is written in intake's module (`policy_number_feedback`) |
+| 2. ADR 0003 said a changed rendering makes results stale, but nothing compared it | High | Fixed: eval results record `rendering_sha256`; `evals.gate` and the model cards compare it when it is recorded; results scored before this review recorded none and are judged on the manifest and prompt, as the ADR now says |
+| 3. A call that gave no rendering hash skipped the check | Medium | Fixed: when the approval pins one, a call that gives none is refused |
+| 4. The source was re-read from disk on every call, and an unreadable source crashed the run | Medium | Fixed: computed once at import; unreadable source gives `source-unavailable`, which `approvals` refuses to record and `run_agent` refuses to run |
+| 5. `ROADMAP.md` still says `render_claim` and `render_feedback` aren't bound | Medium | Not here: `ROADMAP.md`'s "Where it stands" is edited in the roadmap's own pull requests (hall-monitor 139, vigilant-engine 30); passed on to them |
+| 6. No review log entry | Low | Fixed: this entry |
+| 7. A malformed pin in `approvals.yaml` wasn't tested | Low | Fixed: it refuses only that agent |
+
 ## Review 85 (2026-12-14): the roadmap becomes four weekly releases
 
-The project owner shared an updated external review of the roadmap and chose to restructure it into the review's four weekly releases, with two safeguards: independent anchoring starts in week 2 on a local write-once store, labelled as such, unless the cloud account is decided by 20 December; and the second model provider becomes a week 3 stretch goal rather than a commitment. `ROADMAP.md` (here and in vigilant-engine) now has the review's vision, an architecture table with five components (each with where it is today), the architectural principles, the Govern, Verify and Adopt strategy with the verifier as the front door, four releases (W1 adopt and enforce, W2 verify and prove, W3 unify and integrate, W4 trust and release), the review's guardrails and its seven 10 January success criteria. R1 became W1; R2 became W2 with anchoring brought forward from R5; R3 and R4's shared core became W3; R4's execution isolation and R5 became W4. Revocation is new: it is placed under A4 and A7, since the eleven criteria are frozen, and the architecture table says what revocation exists today. The review asks for an externally validated quickstart; the release gate still accepts a self-timed measure, as decided earlier, and the success criterion is reported unmet if nobody outside the project has run it. The README, the adoption interface's reference and docstrings, the quickstart and ADR 0048 now name week 3 for the shared core. Docs only.
+The project owner shared an updated external review of the roadmap and chose to restructure it into the review's four weekly releases, with two safeguards: independent anchoring starts in week 2 on a local write-once store, labelled as such, unless the cloud account is decided by 20 December; and the second model provider becomes a week 3 stretch goal rather than a commitment. `ROADMAP.md` (here and in vigilant-engine) now has the review's vision, an architecture table with five components (each with where it is today), the architectural principles, the Govern, Verify and Adopt strategy with the verifier as the front door, four releases (W1 adopt and enforce, W2 verify and prove, W3 unify and integrate, W4 trust and release), the review's guardrails and its seven 10 January success criteria. R1 became W1; R2 became W2 with anchoring brought forward from R5; R3 and R4's shared core became W3; R4's execution isolation and R5 became W4. Revocation is new: it is placed under A4 and A7, since the eleven criteria are frozen, and the architecture table says what revocation exists today. The review asks for an externally validated quickstart; the release gate still accepts a self-timed measure, as decided earlier, and the success criterion is reported unmet if nobody outside the project has run it. The README, the adoption interface's reference and docstrings, the quickstart and ADR 0048 now name week 3 for the shared core. Docs only, apart from three docstrings.
+
+The governance reviewer read the branch and confirmed 9 findings. All are fixed.
+
+| Finding | Severity | Outcome |
+|---|---|---|
+| 1. W3's exit check (no vigilant-engine model call bypasses the governed path) could pass only if the second-provider stretch goal was met, since vigilant-engine already calls Bedrock directly | Medium | Fixed: if the stretch goal is not met, vigilant-engine's direct Bedrock option is refused until it is behind the governed path, and the exit check names any provider |
+| 2. This entry said vigilant-engine's ROADMAP.md was updated before it was | Medium | Fixed: vigilant-engine's pull request carries the same text |
+| 3. The adoption reference and a comment in `hall_monitor/adopt/setup.py` still put tools with the shared core and a second provider as certain | Medium | Fixed: tools are planned for week 1, a second provider is a stretch goal |
+| 4. The quickstart promised a slimmer install with the shared core, which the plan doesn't contain (D6 keeps the core inside hall-monitor) | Medium | Fixed: says no slimmer install is planned before v0.2 |
+| 5. The scope-isolation challenge (W3) was in no exit check | Medium | Fixed: added to W3's exit check |
+| 6. The direct SDK call challenge (W2, hall-monitor) was not in W2's exit check | Low | Fixed |
+| 7. W4's exit check left out a revoked approver, and its Standard line left out A4 | Low | Fixed |
+| 8. Old R4's pinned model configuration snapshots were dropped in the mapping | Low | Fixed: in W3's provider adapter item |
+| 9. "Weeks 3 and 4 are where that changes" overstated how model-agnostic the plan makes it | Low | Fixed: "begins to change" |
+
+When main was merged into this branch on 15 December, the merge kept this branch's side of `hall_monitor/adopt/setup.py`, `docs/adoption/api.md`, the README and this log, undoing PR 142's tools and dropping review 88, so CI failed on `AgentManifest`. Those files were restored from main and only this pull request's wording changes reapplied. Finding 3's tools wording is moot now that PR 142 has merged: adopted agents' tool calls go through the gateway.
 
 After the review, at the owner's request, `ROADMAP.md` gained a short competitive note, "Alongside other products", on Ollive, a runtime liability layer that reads agents' traces after the fact. Its description of Ollive follows Ollive's own site as read on 14 December 2026; what it says about this project is limited to what is enforced today, with demonstration keys.
 
 Later, "Where it stands" was brought up to date: the verifier's default branch is now `main` (the owner changed it on 15 December), its `main` has a ruleset (a pull request, no deletion or force push, no required checks, read from GitHub's branch rules), and pull request 140, open, runs the quickstart page from an empty directory in CI.
+
+On 16 December, after pull requests 140, 142 and 143 merged, "Where it stands" and W1 say that CI runs the quickstart page itself (`tests/test_quickstart_page.py`), the latest timing row is 47 seconds plus 86 for step 8, adopted agents' tool calls go through the gateway (ADR 0050, no verifier probe yet), and rendering is bound for the four claim-reading agents (review 88; finding 5 there) but not the recommendation agent, the supervisors or complaint triage.

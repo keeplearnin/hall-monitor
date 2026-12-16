@@ -87,8 +87,9 @@ def manifests(config: AdoptConfig) -> dict[str, tuple[AgentManifest, object]]:
         manifest = AgentManifest(
             id=agent.id,
             status=AgentStatus.ACTIVE,
-            allowed_tools=(),  # no tools yet; planned for roadmap week 1 (docs/adoption/api.md)
-            **entry.model_dump(exclude={"agent"}),
+            allowed_tools=tuple(listed),
+            declared_tools=tuple(t.model_dump(mode="json") for t in entry.tools),
+            **entry.model_dump(exclude={"agent", "tools"}),
         )
         try:
             check_no_send(manifest)

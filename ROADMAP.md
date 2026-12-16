@@ -26,7 +26,7 @@ Bounded Autonomy is meant to be an independent, model-agnostic and framework-agn
 control plane. It governs AI agents rather than building, orchestrating or replacing them. It is
 not that yet: hall-monitor's governed path calls one model provider's client, vigilant-engine
 calls its two providers directly, outside that path, and an adopted agent is governed only for
-the model calls it makes through `Governance.run`, which makes the call itself. Weeks 3 and 4
+what it does through `Governance.run`, which makes its model and tool calls itself. Weeks 3 and 4
 are where that begins to change.
 
 **Principle:** autonomy is a capability, authority is a boundary, and evidence is the proof. The
@@ -49,7 +49,7 @@ gives each component's responsibility and, because this is a plan, where it is t
 | hall-monitor | Runtime governance of autonomous agents performing business operations | Governs the two example workflows and, through the adoption interface, the model calls of an adopter's agent |
 | vigilant-engine | Governance of AI-driven software development, testing and release | Requires a signed release approval from someone who took no part in the run, but promotes to a local `prod` branch in a repository it created, and its model calls do not go through hall-monitor |
 | Independent verifier | Control-effectiveness testing, governance-gap detection and evidence verification | A separate repository that challenges both products and an adopter's agent, run from a clone, not a package |
-| Public governance API | Lightweight integration with existing agents, models, tools and frameworks | `hall_monitor.adopt`, version 0.1, pre-stable: model calls only, no tools, one live provider |
+| Public governance API | Lightweight integration with existing agents, models, tools and frameworks | `hall_monitor.adopt`, version 0.1, pre-stable: model calls, and the agent's own tool functions through the tool gateway (ADR 0050); one live provider |
 
 **Architectural principles:** workload neutrality, least privilege, separation of duties,
 deterministic enforcement, independently verifiable evidence and minimal adoption friction.
@@ -121,25 +121,28 @@ release gate passes.
 
 - hall-monitor's 15-minute quickstart (`docs/adoption/quickstart.md`) on the adoption interface
   (`hall_monitor.adopt`, ADR 0048), with a stop that reaches the step that acts on an agent's
-  answer (`Governance.before_action`, ADR 0049). CI runs the quickstart's command-line steps
-  offline against the shipped example configuration (`tests/test_adopt.py`); the page itself is not
-  yet run from a clean checkout, and the timing run found two places it had drifted. Pull request
-  140 (open) runs the page top to bottom from an empty directory, offline, leaving out only the
-  install and step 8, and fixes the problems a literal run found.
-- A first timing record (hall-monitor's `docs/adoption/timing.md`): a scripted run of steps 1 to 7
-  took 33 seconds of command time, including the install, with the live model call and step 6's CI
-  check skipped. It is machine time, not a person's: reading the page and writing the agent and its
-  configuration are not in it. Step 8, the verifier pointed at the quickstart's agent, took a
-  further 52 seconds and reported 5 PASS.
+  answer (`Governance.before_action`, ADR 0049). CI runs the page itself top to bottom from an
+  empty directory, offline, checking each command's exit code against the page
+  (`tests/test_quickstart_page.py`); it leaves out only the install and step 8.
+- An adopted agent's tool calls go through the same tool gateway as the worked examples' (ADR
+  0050): the approval pins each tool's definition, and every call is checked against the hall
+  pass and recorded. hall-monitor checks a tool's name, definition and data classes, not what the
+  adopter's function does. No verifier probe covers adopted tools yet.
+- Timing records (hall-monitor's `docs/adoption/timing.md`): the latest scripted run of the
+  rewritten page, from an empty directory and an empty package cache, took 47 seconds of command
+  time for steps 1 to 7, including the install, with the live model call and step 6's CI check
+  skipped; step 8, the verifier pointed at the quickstart's agent, took a further 86 seconds and
+  reported 5 PASS. It is machine time, not a person's: reading the page and writing the agent and
+  its configuration are not in it.
 - The afternoon packet (hall-monitor's `docs/adoption/README.md`), linked from the top of
   hall-monitor's README: one page that says what to adopt, verify and read, and what is not
   covered.
 
 Not yet done for W1: no release is tagged; the three-minute demo is not recorded; nobody but the
 script has timed the quickstart (the next row should be a person, ideally from outside the
-project); an adopted agent's tool calls are not governed (the adoption interface covers model
-calls only); and how the claim and earlier answers are rendered into a request (`render_claim`,
-`render_feedback`) is not bound by the approval.
+project); and how the input is rendered into a request is bound by the approval only for the four
+agents that read the claim (intake, coverage, risk and critic, review 88), not yet for the
+recommendation agent, the two supervisors or the complaint triage agent.
 
 **Part of W2's first promise is in place.** The verifier's adoption probes (`python -m
 verifier.adopt`) run against an agent governed through `hall_monitor.adopt` from outside both
@@ -229,8 +232,8 @@ What ships:
   checkout with a scripted model client, so the guide cannot drift from the code.
 - The public governance API: the adopter-facing calls published as a small, documented, pre-stable
   (0.x) interface, with a versioning policy and a changelog of breaking changes.
-- Governed model and tool access for an adopted agent: today the adoption interface governs model
-  calls only, so its tool calls are brought through the tool gateway.
+- Governed model and tool access for an adopted agent: its tool calls go through the tool gateway
+  (done since 15 December, ADR 0050; a verifier probe for them is still to do).
 - Approval binding, stop enforcement and repository safeguards, most of them merged as of 14
   December: the audit key refused beside the log in deployment mode, the stop re-checked before
   automatic outcomes, approvals bound to tool definitions and output schemas, and dependency
@@ -239,9 +242,10 @@ What ships:
   SBOM") and blocks deletion and force pushes; it requires zero approving reviews, there is one
   maintainer, CODEOWNERS still does not bind, and the owner can edit the ruleset in GitHub (the
   verifier records the review count, so requiring one is a deliberate change). Approvals now bind
-  the coverage and critic agents' system prompt with the policy wording filled in. Still to do in
-  W1: how the claim and earlier answers are rendered into the request (`render_claim`,
-  `render_feedback`) is not yet bound by the approval.
+  the coverage and critic agents' system prompt with the policy wording filled in, and, for the
+  four agents that read the claim, how the claim and earlier answers are rendered into the
+  request (review 88). Still to do in W1: the same for the recommendation agent, the two
+  supervisors and the complaint triage agent.
 - The verifier skeleton with the four W1 challenges (it now has more; see "Where it stands").
 
 **Demo moment:** an agent is governed from a clean checkout in under 15 minutes; its owner stops

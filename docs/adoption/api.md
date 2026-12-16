@@ -264,10 +264,9 @@ These change underneath; the names above do not:
   `scope_id`. `verify_audit` and the log's entries keep their meaning.
 - Live runs go through provider adapters instead of one client; `provider` gains documented
   values and the provider interface becomes public. A second live provider is a stretch goal.
-- Tools come through a generic, approved catalogue, with the same allow-list and recording the
-  worked examples have; `Agent` gains an optional `tools` field. The roadmap now plans governed
-  tool calls for adopted agents in week 1, ahead of the core; until they ship, `run` offers no
-  tools.
+- Tools keep the shape they have in 0.1 (`Agent(tools=...)`, the hall pass's `tools`); the
+  core's tool gateway stops sharing the worked examples' claim-scope rule, so `policy_number` is
+  no longer reserved.
 - The governance directory may gain files; `record` writes them.
 
 ## Versioning
